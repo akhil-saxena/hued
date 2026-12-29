@@ -11,6 +11,8 @@ data class PeriodPaletteUi(
     val periodLabel: String,
     val colors: List<Color>,
     val colorNames: List<String>,
+    // "#RRGGBB" for each colour, same order as colors.
+    val hexCodes: List<String> = emptyList(),
     val colorWeights: List<Float> = emptyList(),
     val poeticDescription: String,
     val photoCount: Int,
@@ -19,14 +21,21 @@ data class PeriodPaletteUi(
     // True only when this palette actually covers the live period (this calendar week/month/year).
     // Drives whether the hero shows "this week" vs "most recent".
     val isCurrentPeriod: Boolean = false,
-)
+) {
+    /** The colour that took up the most of the period, or the first one when weights are missing. */
+    val heaviestColor: Color?
+        get() = if (colorWeights.size == colors.size && colors.isNotEmpty()) {
+            colors[colorWeights.indices.maxBy { colorWeights[it] }]
+        } else {
+            colors.firstOrNull()
+        }
+}
 
 data class MainUiState(
     val currentPalette: PeriodPaletteUi? = null,
     val history: List<PeriodPaletteUi> = emptyList(),
     val activePeriod: TimePeriod = TimePeriod.WEEK,
     val useWeightedBands: Boolean = false,
-    val showAllColorNames: Boolean = false,
     val expandedPeriodId: Long? = null,
     val processingState: ProcessingState = ProcessingState.Ready,
     val permissionState: PermissionState = PermissionState.NotRequested,

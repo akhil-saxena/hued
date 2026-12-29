@@ -37,8 +37,8 @@ object ShareCardRenderer {
 
     // App layout values scaled to card pixels
     private const val MARGIN = 24f * S          // 72px — matches app's 24dp horizontal padding
-    private const val STRIP_H = 220f * S         // 660px — >1/3 of 1920px card
-    private const val STRIP_H_YEAR = 250f * S   // 750px — year gets even taller
+    private const val STRIP_H = 300f * S         // 900px — close to half of the 1920px card
+    private const val STRIP_H_YEAR = 330f * S   // 990px — year gets even taller
     private const val STRIP_RADIUS = 4f * S     // 12px — matches app's 4dp corner radius
 
     // Typography — exact 3× of Type.kt values
@@ -60,29 +60,43 @@ object ShareCardRenderer {
     private const val STATS_SIZE = 12f * S      // 36px — bodyMedium
     private const val STATS_LS = 0.017f         // 0.2sp / 12sp in em
 
-    // Colors — from Color.kt
-    private val TEXT = android.graphics.Color.rgb(0x2A, 0x28, 0x26)       // HuedTextPrimary
-    private val MUTED = android.graphics.Color.rgb(0x50, 0x4E, 0x4C)      // HuedTextMutedResting
-    private val MUTED_LIGHT = android.graphics.Color.argb(0xBB, 0x50, 0x4E, 0x4C)
+    // How many of the heaviest colours are named under the strip.
+    private const val NAMED_COLORS = 3
+
+    /** Text colours for one rendering of the card — light canvas or dark. From Color.kt. */
+    private class Ink(val text: Int, val muted: Int, val faint: Int)
+
+    private val LIGHT_INK = Ink(
+        text = android.graphics.Color.rgb(0x2A, 0x28, 0x26),   // HuedTextPrimary
+        muted = android.graphics.Color.rgb(0x50, 0x4E, 0x4C),  // HuedTextMutedResting
+        faint = android.graphics.Color.rgb(0x6E, 0x6B, 0x68),  // HuedTextFaint
+    )
+    private val DARK_INK = Ink(
+        text = android.graphics.Color.rgb(0xED, 0xEB, 0xE8),   // HuedTextPrimaryDark
+        muted = android.graphics.Color.rgb(0x9C, 0x98, 0x93),  // HuedTextMutedDark
+        faint = android.graphics.Color.rgb(0x8A, 0x86, 0x80),  // HuedTextFaintDark
+    )
 
     fun renderBitmap(
         context: Context,
         palette: PeriodPaletteUi,
         period: TimePeriod,
         isCurrent: Boolean,
-    ): Bitmap = renderStory(context, palette, period, isCurrent)
+        dark: Boolean = false,
+    ): Bitmap = renderStory(context, palette, period, isCurrent, dark)
 
     private fun renderStory(
         context: Context,
         palette: PeriodPaletteUi,
         period: TimePeriod,
         isCurrent: Boolean,
+        dark: Boolean,
     ): Bitmap {
         val bitmap = createBitmap(W, H_STORY)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(deriveBgColor(palette))
+        canvas.drawColor(deriveBgColor(palette, dark))
 
-        val fonts = loadFonts(context)
+        val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
 
         when (period) {
             TimePeriod.WEEK, TimePeriod.MONTH -> drawWeekMonthStory(canvas, palette, period, isCurrent, fonts)
@@ -142,7 +156,7 @@ object ShareCardRenderer {
         // Small label — labelSmall: Light 10sp, ls 0.3sp
         paint.typeface = fonts.light
         paint.textSize = LABEL_SIZE
-        paint.color = MUTED
+        paint.color = fonts.ink.muted
         paint.textAlign = Paint.Align.CENTER
         paint.letterSpacing = LABEL_LS
         var y = startY + LABEL_SIZE
@@ -151,7 +165,7 @@ object ShareCardRenderer {
         // Big date — displaySmall: Light 28sp, ls -0.5sp
         paint.typeface = fonts.light
         paint.textSize = DISPLAY_SIZE
-        paint.color = TEXT
+        paint.color = fonts.ink.text
         paint.letterSpacing = DISPLAY_LS
         y += gap1 + DISPLAY_SIZE
         // A week that spans two months ("28 December – 3 January 2027") is wider than the card at
@@ -167,14 +181,14 @@ object ShareCardRenderer {
         // Poetic — bodySmall: Light 10sp italic, ls 1.0sp
         paint.typeface = fonts.lightItalic
         paint.textSize = BODY_SIZE
-        paint.color = MUTED
+        paint.color = fonts.ink.muted
         paint.letterSpacing = BODY_LS
         y = stripY + STRIP_H + gap3 + BODY_SIZE
         canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
 
         // Top color swatch + name
         y += gap3
-        y = drawTopColorSwatches(canvas, palette, 1, cx, y, fonts)
+        y = drawTopColorSwatches(canvas, palette, NAMED_COLORS, cx, y, fonts)
 
         drawWordmark(canvas, fonts)
     }
@@ -206,7 +220,7 @@ object ShareCardRenderer {
         // Year number — large Light
         paint.typeface = fonts.light
         paint.textSize = YEAR_HERO_SIZE
-        paint.color = TEXT
+        paint.color = fonts.ink.text
         paint.textAlign = Paint.Align.CENTER
         paint.letterSpacing = YEAR_HERO_LS
         var y = startY + YEAR_HERO_SIZE
@@ -219,20 +233,20 @@ object ShareCardRenderer {
         // Poetic — bodySmall italic
         paint.typeface = fonts.lightItalic
         paint.textSize = BODY_SIZE
-        paint.color = MUTED
+        paint.color = fonts.ink.muted
         paint.letterSpacing = BODY_LS
         y = stripY + STRIP_H_YEAR + gap2 + BODY_SIZE
         canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
 
         // Top color swatch + name
         y += gap3
-        y = drawTopColorSwatches(canvas, palette, 1, cx, y, fonts)
+        y = drawTopColorSwatches(canvas, palette, NAMED_COLORS, cx, y, fonts)
 
         // Stats — bodyMedium
         if (palette.photoCount > 0) {
             paint.typeface = fonts.regular
             paint.textSize = STATS_SIZE
-            paint.color = MUTED_LIGHT
+            paint.color = fonts.ink.faint
             paint.letterSpacing = STATS_LS
             canvas.drawText("${palette.photoCount} images", cx, y + gap3 + STATS_SIZE, paint)
         }
@@ -281,11 +295,18 @@ object ShareCardRenderer {
         val itemWidths = top.map { (name, _, _) ->
             swatchW + gap + paint.measureText(name.lowercase())
         }
-        val totalWidth = itemWidths.sum() + itemGap * (top.size - 1)
+        var shown = top
+        var widths = itemWidths
+        // Long names can make the row wider than the card; drop the lightest colour until it fits.
+        while (shown.size > 1 && widths.sum() + itemGap * (shown.size - 1) > W - MARGIN * 2) {
+            shown = shown.dropLast(1)
+            widths = widths.dropLast(1)
+        }
+        val totalWidth = widths.sum() + itemGap * (shown.size - 1)
         var x = cx - totalWidth / 2f
         val y = startY + swatchH // baseline for text aligns with swatch bottom
 
-        top.forEachIndexed { i, (name, color, _) ->
+        shown.forEachIndexed { i, (name, color, _) ->
             // Draw swatch
             paint.color = android.graphics.Color.rgb(
                 (color.red * 255).roundToInt(),
@@ -298,12 +319,12 @@ object ShareCardRenderer {
             // Draw name
             paint.typeface = fonts.light
             paint.textSize = LABEL_SIZE
-            paint.color = MUTED_LIGHT
+            paint.color = fonts.ink.faint
             paint.letterSpacing = LABEL_LS
             paint.textAlign = Paint.Align.LEFT
             canvas.drawText(name.lowercase(), x + swatchW + gap, y - 4f * S, paint)
 
-            x += itemWidths[i] + itemGap
+            x += widths[i] + itemGap
         }
 
         // Reset alignment
@@ -357,7 +378,7 @@ object ShareCardRenderer {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = fonts.bold
             textSize = WORDMARK_SIZE
-            color = TEXT
+            color = fonts.ink.text
             textAlign = Paint.Align.CENTER
             letterSpacing = WORDMARK_LS
         }
@@ -366,9 +387,19 @@ object ShareCardRenderer {
 
     // ── Background ──
 
-    private fun deriveBgColor(palette: PeriodPaletteUi): Int {
-        val dominant = palette.colors.firstOrNull()
-            ?: return android.graphics.Color.rgb(0xF8, 0xF7, 0xF5)
+    private fun deriveBgColor(palette: PeriodPaletteUi, dark: Boolean): Int {
+        val dominant = palette.heaviestColor
+        if (dark) {
+            // HuedCanvasDark, leaned a few steps toward the palette's warmth.
+            val warmth = if (dominant == null) 0f else dominant.red - dominant.blue
+            val shift = (warmth * 0.035f * 255).toInt()
+            return android.graphics.Color.rgb(
+                (0x14 + shift).coerceIn(0x0A, 0x22),
+                0x13,
+                (0x12 - shift).coerceIn(0x0A, 0x22),
+            )
+        }
+        if (dominant == null) return android.graphics.Color.rgb(0xF8, 0xF7, 0xF5)
         val warmth = dominant.red - dominant.blue
         val r = (0xF8 + (warmth * 0.08f * 255).toInt()).coerceIn(0xE8, 0xFF)
         val g = 0xF7
@@ -383,9 +414,10 @@ object ShareCardRenderer {
         val lightItalic: Typeface,
         val regular: Typeface,
         val bold: Typeface,
+        val ink: Ink,
     )
 
-    private fun loadFonts(context: Context): Fonts {
+    private fun loadFonts(context: Context, ink: Ink): Fonts {
         val light = ResourcesCompat.getFont(context, R.font.outfit_light)
             ?: Typeface.create("sans-serif-light", Typeface.NORMAL)
         return Fonts(
@@ -395,6 +427,7 @@ object ShareCardRenderer {
                 ?: Typeface.create("sans-serif", Typeface.NORMAL),
             bold = ResourcesCompat.getFont(context, R.font.outfit_bold)
                 ?: Typeface.create("sans-serif", Typeface.BOLD),
+            ink = ink,
         )
     }
 }

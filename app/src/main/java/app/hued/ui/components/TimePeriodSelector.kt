@@ -8,9 +8,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +60,7 @@ fun TimePeriodSelector(
     ) {
         // Tab labels row — fixed height so line never shifts
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             periods.forEach { period ->
@@ -93,10 +95,14 @@ fun TimePeriodSelector(
                     }
                 } else {
                     // Non-selected: vertical label, intrinsic width
+                    // The rotated word is only ~16dp wide; pad it out to a 48dp column so it is
+                    // as easy to hit as any other control.
                     Box(
                         modifier = Modifier
+                            .width(48.dp)
+                            .fillMaxHeight()
                             .pointerInput(period) { detectTapGestures { onSelect(period) } }
-                            .padding(start = 6.dp, end = 6.dp, bottom = 4.dp),
+                            .padding(bottom = 4.dp),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         Text(

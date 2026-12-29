@@ -117,7 +117,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.navigation.compose)
 
     // Hilt
     implementation(libs.hilt.android)
@@ -133,9 +132,6 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
-
-    // Coil
-    implementation(libs.coil.compose)
 
     // Glance (Widget)
     implementation(libs.glance.appwidget)

@@ -49,6 +49,10 @@ object DateUtils {
     fun formatMonth(date: LocalDate): String =
         "${date.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${date.year}"
 
+    /**
+     * A week inside one month reads "10–16 August 2026". A week that crosses into another month
+     * shortens both names ("31 Aug – 6 Sep 2026") so the label still fits on one line as a title.
+     */
     fun formatWeek(startDate: LocalDate): String {
         val end = startDate.plusDays(6)
         val startMonth = startDate.month.name.lowercase().replaceFirstChar { it.uppercase() }
@@ -56,7 +60,7 @@ object DateUtils {
         return if (startDate.month == end.month) {
             "${startDate.dayOfMonth}–${end.dayOfMonth} $startMonth ${end.year}"
         } else {
-            "${startDate.dayOfMonth} $startMonth – ${end.dayOfMonth} $endMonth ${end.year}"
+            "${startDate.dayOfMonth} ${startMonth.take(3)} – ${end.dayOfMonth} ${endMonth.take(3)} ${end.year}"
         }
     }
 }

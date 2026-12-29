@@ -38,6 +38,8 @@
 
     <!-- On this day -->
     <string name="on_this_day">a year ago this week</string>
+    <string name="cd_show_hex">Palette. Tap to switch between color names and hex codes.</string>
+    <string name="eyebrow_with_count">%1$s · %2$s</string>
 
     <!-- Delight moments (period word substituted) -->
     <string name="period_week">week</string>
@@ -58,11 +60,29 @@
     <string name="total_photos">photos in color</string>
     <string name="weeks_tracked">weeks tracked</string>
     <string name="palette_of_the_year">your year in color</string>
+    <string name="last_52_weeks">the last 52 weeks</string>
+    <string name="last_52_weeks_hint">one stripe per week, in its strongest color</string>
+    <string name="longest_streak">longest streak</string>
+    <string name="insights_empty">Your colors will appear here once hued has read some photos.</string>
 
     <!-- Browse / search -->
     <string name="browse">browse</string>
     <string name="search_hint">search a color or period</string>
     <string name="no_results">nothing matches that</string>
+    <string name="cd_filter_by_hue">Show weeks with %s</string>
+    <string name="hue_red">red</string>
+    <string name="hue_orange">orange</string>
+    <string name="hue_yellow">yellow</string>
+    <string name="hue_green">green</string>
+    <string name="hue_teal">teal</string>
+    <string name="hue_blue">blue</string>
+    <string name="hue_purple">purple</string>
+    <string name="hue_pink">pink</string>
+    <string name="hue_neutral">neutral</string>
+    <plurals name="weeks_count">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
 
     <!-- Wallpaper -->
     <string name="set_wallpaper">wallpaper</string>
@@ -80,9 +100,13 @@
     <string name="settings">settings</string>
     <string name="done">done</string>
     <string name="options">options</string>
-    <string name="palette_depth">palette depth</string>
-    <string name="weighted_bands">weighted bands</string>
-    <string name="match_color_list">match color list to depth</string>
+    <string name="palette_depth">colors per palette</string>
+    <string name="palette_depth_hint">how many colors each week, month and year is reduced to</string>
+    <string name="weighted_bands">size bands by share</string>
+    <string name="weighted_bands_hint">a color you photographed more gets a wider band</string>
+    <string name="cd_fewer_colors">fewer colors</string>
+    <string name="cd_more_colors">more colors</string>
+    <string name="developer_tools">developer tools</string>
     <string name="photo_sources">photo sources</string>
     <string name="photo_sources_hint">choose which folders hued reads from</string>
     <string name="apply_changes">apply changes?</string>

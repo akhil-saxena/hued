@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.hued.R
+import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -241,7 +242,7 @@ fun OnboardingScreen(
                     Text(
                         text = stringResource(R.string.dcim_hint),
                         style = MaterialTheme.typography.labelSmall,
-                        color = LocalHuedTextMuted.current.copy(alpha = 0.6f),
+                        color = LocalHuedTextFaint.current,
                         textAlign = TextAlign.Center,
                     )
 
@@ -306,7 +307,7 @@ fun OnboardingScreen(
                 Text(
                     text = "v${app.hued.BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextMuted.current.copy(alpha = 0.5f),
+                    color = LocalHuedTextFaint.current,
                 )
             }
         }

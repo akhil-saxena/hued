@@ -1,5 +1,10 @@
 package app.hued.ui.share
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
@@ -68,10 +73,13 @@ fun ShareOverlay(
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var stage by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(palette) {
+    // The card follows the app: a dark canvas when the app is dark.
+    val dark = isSystemInDarkTheme()
+
+    LaunchedEffect(palette, dark) {
         bitmap = withContext(Dispatchers.Default) {
             try {
-                ShareCardRenderer.renderBitmap(context, palette, period, isCurrent)
+                ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark)
             } catch (e: Exception) {
                 android.util.Log.e("ShareOverlay", "Failed to render share card", e)
                 null
@@ -106,7 +114,8 @@ fun ShareOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) { /* consume */ },
+                    onClick = onDismiss,
+                ),
         )
         // Content layer — card + pills
         Box(
@@ -125,7 +134,7 @@ fun ShareOverlay(
                         bitmap = currentBitmap.asImageBitmap(),
                         contentDescription = stringResource(R.string.cd_share_card),
                         modifier = Modifier
-                            .width(260.dp)
+                            .fillMaxWidth(0.72f)
                             .aspectRatio(9f / 16f)
                             .clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Fit,
@@ -133,45 +142,56 @@ fun ShareOverlay(
                 } else {
                     Box(
                         modifier = Modifier
-                            .width(260.dp)
+                            .fillMaxWidth(0.72f)
                             .aspectRatio(9f / 16f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(HuedCanvasResting.copy(alpha = 0.3f)),
                     )
                 }
 
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
 
                 // PNG-encoding a 1080×1920 bitmap and writing it to disk takes well over a frame
                 // budget. Doing that in onClick froze the UI on every save/share/wallpaper tap.
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // One primary action, two secondary ones, and a quiet way out underneath.
+                val onScrim = Color.White
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     PillButton(
                         text = stringResource(R.string.save),
                         onClick = {
                             bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
                         },
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = onScrim.copy(alpha = 0.85f),
                     )
                     PillButton(
                         text = stringResource(R.string.set_wallpaper),
                         onClick = {
                             bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
                         },
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = onScrim.copy(alpha = 0.85f),
                     )
                     PillButton(
                         text = stringResource(R.string.share),
                         onClick = {
                             bitmap?.let { bmp -> scope.launch { shareBitmap(context, bmp) } }
                         },
-                        color = Color.White.copy(alpha = 0.7f),
-                    )
-                    PillButton(
-                        text = stringResource(R.string.close),
-                        onClick = onDismiss,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = onScrim,
+                        filled = true,
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.close),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onScrim.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                )
             }
         }
     }
