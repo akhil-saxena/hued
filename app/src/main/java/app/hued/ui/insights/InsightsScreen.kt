@@ -39,6 +39,8 @@ import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
 import app.hued.ui.components.PaletteStrip
+import app.hued.ui.main.PaletteMath
+import app.hued.ui.components.PillButton
 import app.hued.ui.components.ScreenHeader
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
@@ -96,8 +98,19 @@ internal fun longestWeekStreak(weekStarts: Collection<Long>): Int {
     return longest
 }
 
+/** The hex (from [dominantHexes]) whose near shades lead the most weeks. */
+internal fun mostSeenColor(dominantHexes: List<String>): String? {
+    val groups = mutableListOf<MutableList<String>>()
+    for (hex in dominantHexes) {
+        val color = hex.toComposeColor()
+        val home = groups.firstOrNull { PaletteMath.distance(it.first().toComposeColor(), color) < PaletteMath.SAME_COLOR }
+        if (home != null) home += hex else groups += mutableListOf(hex)
+    }
+    return groups.maxByOrNull { it.size }?.first()
+}
+
 @Composable
-fun InsightsScreen(onClose: () -> Unit) {
+fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
     BackHandler(onBack = onClose)
 
     val context = LocalContext.current
@@ -117,7 +130,9 @@ fun InsightsScreen(onClose: () -> Unit) {
             val weeks = repository.getAllPalettes(TimePeriod.WEEK).first()
             if (weeks.isEmpty()) return@withContext null
 
-            val favoriteHex = repository.getFavoriteColor()
+            // Group near shades together; counting exact hex codes would call almost every
+            // week's colour unique and crown whichever one happened to repeat.
+            val favoriteHex = mostSeenColor(weeks.map { it.dominantColor })
             val dominantByWeek = weeks.associate { it.startDate to it.dominantColor }
             val thisWeek = DateUtils.startOfWeek(LocalDate.now())
             val barcodeStart = thisWeek.minusWeeks((BARCODE_WEEKS - 1).toLong())
@@ -176,13 +191,13 @@ fun InsightsScreen(onClose: () -> Unit) {
                 color = LocalHuedTextMuted.current,
                 modifier = Modifier.padding(top = 56.dp),
             )
-            else -> InsightsContent(current)
+            else -> InsightsContent(current, onOpenRecap)
         }
     }
 }
 
 @Composable
-private fun InsightsContent(data: InsightsData) {
+private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit) {
     // ── MOST-SEEN COLOR ── a block of the colour itself, carrying its own name.
     if (data.favoriteColor != null) {
         SectionLabel(stringResource(R.string.favorite_color))
@@ -273,6 +288,14 @@ private fun InsightsContent(data: InsightsData) {
             useWeightedBands = true,
             bandLabels = data.yearColorNames,
         )
+        data.yearLabel.toIntOrNull()?.let { year ->
+            Spacer(modifier = Modifier.height(16.dp))
+            PillButton(
+                text = stringResource(R.string.recap_open, year),
+                onClick = { onOpenRecap(year) },
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
     }
     Spacer(modifier = Modifier.height(48.dp))
 }

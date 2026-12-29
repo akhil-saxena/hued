@@ -26,8 +26,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,9 +91,28 @@ fun SettingsScreen(
     val settingsProvider = remember { entryPoint.devToolsSettingsProvider() }
     val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
     var showDoneDialog by remember { mutableStateOf(false) }
-    var hasChanges by remember { mutableStateOf(false) }
 
-    val finish = { if (hasChanges) showDoneDialog = true else onClose() }
+    // Changes that only take effect once the gallery is read again: the palette depth and which
+    // folders are read. They are remembered as they were when the screen opened, so declining the
+    // re-read can put them back — otherwise the settings and the palettes would disagree.
+    var originalDepth by remember { mutableStateOf<Int?>(null) }
+    val originalFolders = remember { mutableStateMapOf<String, Boolean>() }
+    LaunchedEffect(Unit) { originalDepth = settingsProvider.getCurrent().paletteDepth }
+
+    val depthChanged = originalDepth != null && settings.paletteDepth != originalDepth
+    val foldersChanged = folders.any { folder ->
+        originalFolders[folder.path]?.let { it != folder.isIncluded } == true
+    }
+    val needsReprocess = depthChanged || foldersChanged
+
+    val finish = { if (needsReprocess) showDoneDialog = true else onClose() }
+    val undoChanges = {
+        originalDepth?.let { depth -> scope.launch { settingsProvider.setPaletteDepth(depth) } }
+        folders.forEach { folder ->
+            val original = originalFolders[folder.path]
+            if (original != null && original != folder.isIncluded) onToggleFolder(folder.path, original)
+        }
+    }
 
     // System back behaves like "done" instead of leaving the app.
     BackHandler(enabled = !showDoneDialog, onBack = finish)
@@ -124,7 +145,7 @@ fun SettingsScreen(
             dismissButton = {
                 PillButton(
                     text = stringResource(R.string.discard),
-                    onClick = { showDoneDialog = false; onClose() },
+                    onClick = { showDoneDialog = false; undoChanges(); onClose() },
                     color = LocalHuedTextMuted.current,
                 )
             },
@@ -160,7 +181,7 @@ fun SettingsScreen(
             HuedStepper(
                 value = settings.paletteDepth,
                 range = PALETTE_DEPTH_RANGE,
-                onChange = { scope.launch { settingsProvider.setPaletteDepth(it); hasChanges = true } },
+                onChange = { scope.launch { settingsProvider.setPaletteDepth(it) } },
                 decreaseLabel = stringResource(R.string.cd_fewer_colors),
                 increaseLabel = stringResource(R.string.cd_more_colors),
                 modifier = Modifier.semantics { stateDescription = depthDescription },
@@ -175,7 +196,7 @@ fun SettingsScreen(
                 role = Role.Switch,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) { scope.launch { settingsProvider.setWeightedBands(it); hasChanges = true } },
+            ) { scope.launch { settingsProvider.setWeightedBands(it) } },
         ) {
             HuedSwitch(checked = settings.weightedBands)
         }
@@ -197,7 +218,10 @@ fun SettingsScreen(
         folders.forEach { folder ->
             FolderRow(
                 folder = folder,
-                onToggle = { onToggleFolder(folder.path, it); hasChanges = true },
+                onToggle = {
+                    originalFolders.putIfAbsent(folder.path, folder.isIncluded)
+                    onToggleFolder(folder.path, it)
+                },
             )
         }
 

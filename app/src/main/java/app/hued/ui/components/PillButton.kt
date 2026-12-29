@@ -18,6 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import app.hued.ui.theme.inkOn
 
@@ -25,6 +29,21 @@ import app.hued.ui.theme.inkOn
  * @param filled draws a solid pill in [color] for the one primary action on a screen; the default
  * is an outline.
  */
+/**
+ * Outfit's line box has far more room above the baseline than below it, so a label centred by its
+ * line box sits visibly low in a pill. Dropping the font padding and trimming the line to the
+ * glyphs centres on the letters themselves; the small lift then centres the lowercase body, which
+ * is what the eye reads as the middle of an all-lowercase label.
+ */
+internal val CenteredLabel = TextStyle(
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both,
+    ),
+    baselineShift = BaselineShift(0.07f),
+)
+
 @Composable
 fun PillButton(
     text: String,
@@ -53,7 +72,7 @@ fun PillButton(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.merge(CenteredLabel),
             color = if (filled) inkOn(color) else color,
         )
     }

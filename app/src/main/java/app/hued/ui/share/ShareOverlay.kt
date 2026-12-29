@@ -1,5 +1,7 @@
 package app.hued.ui.share
 
+import app.hued.ui.main.PaletteMath
+import app.hued.ui.main.copyToClipboard
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -65,6 +67,28 @@ fun ShareOverlay(
     isCurrent: Boolean,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    ShareOverlay(
+        key = palette,
+        render = { dark -> ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark) },
+        copyText = PaletteMath.asText(palette.periodLabel, palette.colorNames, palette.hexCodes),
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Previews an image made by [render] and offers to save it, set it as wallpaper or share it.
+ *
+ * @param key re-renders when it changes.
+ * @param copyText when given, a "copy colors" link puts this text on the clipboard.
+ */
+@Composable
+fun ShareOverlay(
+    key: Any?,
+    render: (dark: Boolean) -> Bitmap,
+    copyText: String? = null,
+    onDismiss: () -> Unit,
+) {
     // System back closes the overlay instead of leaving the app.
     BackHandler(onBack = onDismiss)
 
@@ -76,10 +100,10 @@ fun ShareOverlay(
     // The card follows the app: a dark canvas when the app is dark.
     val dark = isSystemInDarkTheme()
 
-    LaunchedEffect(palette, dark) {
+    LaunchedEffect(key, dark) {
         bitmap = withContext(Dispatchers.Default) {
             try {
-                ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark)
+                render(dark)
             } catch (e: Exception) {
                 android.util.Log.e("ShareOverlay", "Failed to render share card", e)
                 null
@@ -183,18 +207,31 @@ fun ShareOverlay(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.close),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = onScrim.copy(alpha = 0.7f),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (copyText != null) {
+                        val copied = stringResource(R.string.copied_palette)
+                        QuietLink(stringResource(R.string.copy_colors)) {
+                            copyToClipboard(context, copyText, copied)
+                        }
+                    }
+                    QuietLink(stringResource(R.string.close), onDismiss)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun QuietLink(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.7f),
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    )
 }
 
 private suspend fun shareBitmap(context: Context, bitmap: Bitmap) {
