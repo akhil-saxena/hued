@@ -1,8 +1,10 @@
 package app.hued.ui.share
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,7 @@ import app.hued.ui.main.PeriodPaletteUi
 import app.hued.ui.theme.HuedCanvasResting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -56,7 +60,11 @@ fun ShareOverlay(
     isCurrent: Boolean,
     onDismiss: () -> Unit,
 ) {
+    // System back closes the overlay instead of leaving the app.
+    BackHandler(onBack = onDismiss)
+
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var stage by remember { mutableIntStateOf(0) }
 
@@ -115,7 +123,7 @@ fun ShareOverlay(
                 if (currentBitmap != null) {
                     Image(
                         bitmap = currentBitmap.asImageBitmap(),
-                        contentDescription = "Share card",
+                        contentDescription = stringResource(R.string.cd_share_card),
                         modifier = Modifier
                             .width(260.dp)
                             .aspectRatio(9f / 16f)
@@ -134,20 +142,28 @@ fun ShareOverlay(
 
                 Spacer(Modifier.height(28.dp))
 
+                // PNG-encoding a 1080×1920 bitmap and writing it to disk takes well over a frame
+                // budget. Doing that in onClick froze the UI on every save/share/wallpaper tap.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton(
                         text = stringResource(R.string.save),
-                        onClick = { bitmap?.let { saveBitmapToGallery(context, it) } },
+                        onClick = {
+                            bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
+                        },
                         color = Color.White.copy(alpha = 0.7f),
                     )
                     PillButton(
                         text = stringResource(R.string.set_wallpaper),
-                        onClick = { bitmap?.let { setAsWallpaper(context, it) } },
+                        onClick = {
+                            bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
+                        },
                         color = Color.White.copy(alpha = 0.7f),
                     )
                     PillButton(
                         text = stringResource(R.string.share),
-                        onClick = { bitmap?.let { shareBitmap(context, it) } },
+                        onClick = {
+                            bitmap?.let { bmp -> scope.launch { shareBitmap(context, bmp) } }
+                        },
                         color = Color.White.copy(alpha = 0.7f),
                     )
                     PillButton(
@@ -161,10 +177,21 @@ fun ShareOverlay(
     }
 }
 
-private fun shareBitmap(context: Context, bitmap: Bitmap) {
+private suspend fun shareBitmap(context: Context, bitmap: Bitmap) {
+    val uri = withContext(Dispatchers.IO) {
+        try {
+            val file = writeBitmapToCache(context, bitmap)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } catch (e: Exception) {
+            android.util.Log.e("ShareOverlay", "Failed to write share card", e)
+            null
+        }
+    }
+    if (uri == null) {
+        toast(context, R.string.save_failed)
+        return
+    }
     try {
-        val file = writeBitmapToCache(context, bitmap)
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -176,52 +203,96 @@ private fun shareBitmap(context: Context, bitmap: Bitmap) {
         })
     } catch (e: Exception) {
         android.util.Log.e("ShareOverlay", "Failed to share", e)
-        android.widget.Toast.makeText(context, context.getString(R.string.save_failed), android.widget.Toast.LENGTH_SHORT).show()
+        toast(context, R.string.save_failed)
     }
 }
 
-private fun setAsWallpaper(context: Context, bitmap: Bitmap) {
-    try {
-        android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
-        android.widget.Toast.makeText(context, context.getString(R.string.wallpaper_set), android.widget.Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        android.util.Log.e("ShareOverlay", "Failed to set wallpaper", e)
-        android.widget.Toast.makeText(context, context.getString(R.string.wallpaper_failed), android.widget.Toast.LENGTH_SHORT).show()
+private suspend fun setAsWallpaper(context: Context, bitmap: Bitmap) {
+    val ok = withContext(Dispatchers.IO) {
+        try {
+            android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
+            true
+        } catch (e: Exception) {
+            android.util.Log.e("ShareOverlay", "Failed to set wallpaper", e)
+            false
+        }
     }
+    toast(context, if (ok) R.string.wallpaper_set else R.string.wallpaper_failed)
 }
 
-private fun saveBitmapToGallery(context: Context, bitmap: Bitmap) {
-    try {
-        val values = android.content.ContentValues().apply {
-            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "hued_palette_${System.currentTimeMillis()}.png")
-            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/hued")
-            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+private suspend fun saveBitmapToGallery(context: Context, bitmap: Bitmap) {
+    val ok = withContext(Dispatchers.IO) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                saveViaMediaStore(context, bitmap)
+            } else {
+                saveViaLegacyFile(context, bitmap)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("ShareOverlay", "Failed to save to gallery", e)
+            false
         }
-        val uri = context.contentResolver.insert(
-            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values,
-        )
-        if (uri == null) {
-            android.widget.Toast.makeText(context, "Could not save image", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        context.contentResolver.openOutputStream(uri)?.use { stream ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
-        }
-        values.clear()
-        values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
-        context.contentResolver.update(uri, values, null, null)
-        android.widget.Toast.makeText(context, "Saved to Pictures/hued", android.widget.Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        android.util.Log.e("ShareOverlay", "Failed to save to gallery", e)
-        android.widget.Toast.makeText(context, "Could not save image", android.widget.Toast.LENGTH_SHORT).show()
     }
+    toast(context, if (ok) R.string.saved_to_gallery else R.string.save_failed)
+}
+
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+private fun saveViaMediaStore(context: Context, bitmap: Bitmap): Boolean {
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, shareFileName())
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/hued")
+        put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    val uri = context.contentResolver.insert(
+        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values,
+    ) ?: return false
+
+    context.contentResolver.openOutputStream(uri)?.use { stream ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
+    } ?: return false
+
+    values.clear()
+    values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+    context.contentResolver.update(uri, values, null, null)
+    return true
+}
+
+/**
+ * Pre-Android-10 path. RELATIVE_PATH and IS_PENDING only exist from API 29, so on API 23–28 the
+ * MediaStore insert above threw and "save" reported failure for every user on those releases.
+ */
+private fun saveViaLegacyFile(context: Context, bitmap: Bitmap): Boolean {
+    @Suppress("DEPRECATION")
+    val picturesDir = android.os.Environment.getExternalStoragePublicDirectory(
+        android.os.Environment.DIRECTORY_PICTURES,
+    )
+    val dir = File(picturesDir, "hued")
+    if (!dir.exists() && !dir.mkdirs()) return false
+
+    val file = File(dir, shareFileName())
+    FileOutputStream(file).use { stream ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
+    }
+    // Without this the file exists but never shows up in the gallery.
+    android.media.MediaScannerConnection.scanFile(
+        context, arrayOf(file.absolutePath), arrayOf("image/png"), null,
+    )
+    return true
+}
+
+private fun shareFileName(): String = "hued_palette_${System.currentTimeMillis()}.png"
+
+private suspend fun toast(context: Context, resId: Int) = withContext(Dispatchers.Main) {
+    android.widget.Toast.makeText(context, context.getString(resId), android.widget.Toast.LENGTH_SHORT).show()
 }
 
 private fun writeBitmapToCache(context: Context, bitmap: Bitmap): File {
     val cachePath = File(context.cacheDir, "share_cards")
     cachePath.mkdirs()
-    val file = File(cachePath, "hued_palette.png")
+    // A unique name per share: reusing one filename meant a receiving app that had already cached
+    // the previous card by URI could re-attach the stale image.
+    val file = File(cachePath, shareFileName())
     FileOutputStream(file).use { stream ->
         bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
     }

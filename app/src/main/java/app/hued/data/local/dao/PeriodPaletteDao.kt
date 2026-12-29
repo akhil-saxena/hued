@@ -16,9 +16,6 @@ interface PeriodPaletteDao {
     @Query("SELECT * FROM PeriodPalette WHERE periodType = :type ORDER BY startDate DESC")
     fun getAllByType(type: String): Flow<List<PeriodPaletteEntity>>
 
-    @Query("SELECT * FROM PeriodPalette WHERE periodType = :type AND startDate = :startDate AND endDate = :endDate LIMIT 1")
-    suspend fun getForPeriod(type: String, startDate: Long, endDate: Long): PeriodPaletteEntity?
-
     @Query("SELECT * FROM PeriodPalette WHERE periodType = :type ORDER BY startDate DESC LIMIT 1")
     fun getLatestByType(type: String): Flow<PeriodPaletteEntity?>
 
@@ -36,7 +33,11 @@ interface PeriodPaletteDao {
     @Query("SELECT COALESCE(SUM(photoCount), 0) FROM PeriodPalette WHERE periodType = 'WEEK' AND startDate >= :startDate AND endDate <= :endDate")
     suspend fun getPhotoCountForPeriod(startDate: Long, endDate: Long): Int
 
-    @Query("SELECT dominantColor FROM PeriodPalette GROUP BY dominantColor ORDER BY COUNT(*) DESC LIMIT 1")
+    // Restricted to WEEK rows. Counting every period type together triple-counted each colour —
+    // a week's dominant colour also appears as its month's and its year's dominant colour — so the
+    // "most-seen colour" was really "the colour that happened to dominate the coarsest buckets".
+    // Weeks are the finest grain stored, which makes them the honest sample.
+    @Query("SELECT dominantColor FROM PeriodPalette WHERE periodType = 'WEEK' GROUP BY dominantColor ORDER BY COUNT(*) DESC LIMIT 1")
     suspend fun getFavoriteColor(): String?
 
     @Query("DELETE FROM PeriodPalette WHERE periodType = :type AND startDate = :startDate")

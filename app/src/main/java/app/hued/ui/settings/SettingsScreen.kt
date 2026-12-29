@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -29,7 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,6 +72,11 @@ fun SettingsScreen(
     val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
     var showDoneDialog by remember { mutableStateOf(false) }
     var hasChanges by remember { mutableStateOf(false) }
+
+    // System back behaves like "done" instead of leaving the app.
+    BackHandler(enabled = !showDoneDialog) {
+        if (hasChanges) showDoneDialog = true else onClose()
+    }
 
     // Done confirmation dialog — only if changes were made
     if (showDoneDialog) {
@@ -144,7 +154,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.palette_depth), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
-            Text(stringResource(R.string.palette_depth_value, settings.paletteDepth), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextMuted.current.copy(alpha = 0.5f))
+            Text(pluralStringResource(R.plurals.palette_depth_value, settings.paletteDepth, settings.paletteDepth), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextMuted.current.copy(alpha = 0.5f))
         }
         Slider(
             value = settings.paletteDepth.toFloat(),
@@ -168,6 +178,11 @@ fun SettingsScreen(
 
         // ── PHOTO SOURCES ──
         SectionLabel(stringResource(R.string.photo_sources))
+        Text(
+            text = stringResource(R.string.photo_sources_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalHuedTextMuted.current.copy(alpha = 0.5f),
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         folders.forEach { folder ->
@@ -227,10 +242,13 @@ private fun CompactToggle(label: String, checked: Boolean, onToggle: () -> Unit)
 
 @Composable
 private fun CompactFolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit) {
+    val included = stringResource(R.string.cd_folder_included)
+    val excluded = stringResource(R.string.cd_folder_excluded)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = folder.isIncluded, role = Role.Checkbox) { onToggle(it) }
+            .semantics { stateDescription = if (folder.isIncluded) included else excluded }
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -243,7 +261,7 @@ private fun CompactFolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit)
                 text = if (folder.isIncluded) "\u2713" else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                modifier = Modifier.width(16.dp),
+                modifier = Modifier.width(16.dp).clearAndSetSemantics { },
             )
             Text(
                 text = folder.displayName,

@@ -21,13 +21,23 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
+import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.ui.theme.HuedTheme
 import app.hued.ui.theme.LocalHuedTextMuted
+
+@StringRes
+private fun TimePeriod.labelRes(): Int = when (this) {
+    TimePeriod.WEEK -> R.string.period_week
+    TimePeriod.MONTH -> R.string.period_month
+    TimePeriod.YEAR -> R.string.period_year
+}
 
 @Composable
 fun TimePeriodSelector(
@@ -36,13 +46,15 @@ fun TimePeriodSelector(
     modifier: Modifier = Modifier,
 ) {
     val periods = TimePeriod.entries
+    // Enum names are identifiers, not copy: period.name.lowercase() rendered "week"/"month"/"year"
+    // untranslated (and via the default locale) even though the strings already exist.
+    val selectedLabel = stringResource(selected.labelRes())
+    val selectorDescription = stringResource(R.string.cd_time_period_selected, selectedLabel)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics {
-                contentDescription = "Time period: ${selected.name.lowercase()} selected"
-            },
+            .semantics { contentDescription = selectorDescription },
     ) {
         // Tab labels row — fixed height so line never shifts
         Row(
@@ -65,7 +77,7 @@ fun TimePeriodSelector(
                             .pointerInput(period) { detectTapGestures { onSelect(period) } },
                     ) {
                         Text(
-                            text = period.name.lowercase(),
+                            text = stringResource(period.labelRes()),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier
@@ -88,7 +100,7 @@ fun TimePeriodSelector(
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         Text(
-                            text = period.name.lowercase(),
+                            text = stringResource(period.labelRes()),
                             style = MaterialTheme.typography.labelMedium,
                             color = LocalHuedTextMuted.current,
                             maxLines = 1,

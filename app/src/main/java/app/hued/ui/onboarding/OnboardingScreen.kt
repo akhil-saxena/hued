@@ -104,10 +104,15 @@ fun OnboardingScreen(
     // Footer wordmark
     val footerAlpha = remember { Animatable(0f) }
 
+    // Denying used to leave the user on an unchanged screen with no explanation of why nothing
+    // happened. permission_denied_message was written for this state but never rendered.
+    var permissionDenied by remember { mutableStateOf(false) }
+
     val galleryPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { permissions ->
         val granted = permissions.values.any { it }
+        permissionDenied = !granted
         onPermissionResult(granted)
         onComplete()
     }
@@ -231,6 +236,15 @@ fun OnboardingScreen(
                         textAlign = TextAlign.Center,
                     )
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = stringResource(R.string.dcim_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalHuedTextMuted.current.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center,
+                    )
+
                     Spacer(modifier = Modifier.height(32.dp))
 
                     Box(
@@ -259,6 +273,16 @@ fun OnboardingScreen(
                             text = stringResource(R.string.show_me_my_colors),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.background,
+                        )
+                    }
+
+                    if (permissionDenied) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = stringResource(R.string.permission_denied_message),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalHuedTextMuted.current,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }

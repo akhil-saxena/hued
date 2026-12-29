@@ -5,7 +5,6 @@
 
     <!-- Notifications -->
     <string name="notification_weekly_title">Your week in color is ready</string>
-    <string name="notification_year_title">Your %d in Color is ready</string>
 
     <!-- Permission -->
     <string name="privacy_message">All processing happens on your device.</string>
@@ -22,7 +21,6 @@
     <!-- Processing -->
     <string name="processing_notification">Building your color history\u2026</string>
     <string name="scanning_gallery">Scanning your gallery\u2026</string>
-    <string name="processing_progress">%1$d of %2$d images</string>
 
     <!-- Periods -->
     <string name="this_week">this week</string>
@@ -33,7 +31,6 @@
 
     <!-- Hero / dashboard -->
     <string name="building_color_history">building your color history</string>
-    <string name="images_count">%d images</string>
     <string name="few_photos">few photos</string>
     <string name="few_photos_note">few photos — palette may not fully represent this period</string>
     <string name="processing_earlier">processing earlier photos…</string>
@@ -52,7 +49,6 @@
     <string name="delight_neutral">a quiet, neutral %s</string>
 
     <!-- Streak -->
-    <string name="streak_weeks">%d-week streak</string>
     <string name="streak_one_week">first week captured</string>
 
     <!-- Insights -->
@@ -85,7 +81,6 @@
     <string name="done">done</string>
     <string name="options">options</string>
     <string name="palette_depth">palette depth</string>
-    <string name="palette_depth_value">%d colors</string>
     <string name="weighted_bands">weighted bands</string>
     <string name="match_color_list">match color list to depth</string>
     <string name="photo_sources">photo sources</string>
@@ -105,7 +100,34 @@
     <string name="process">process</string>
     <string name="skip">skip</string>
 
+    <!-- Notification channels (shown in system settings) -->
+    <string name="channel_processing_name">Processing</string>
+    <string name="channel_processing_description">Gallery processing progress</string>
+    <string name="channel_weekly_name">Weekly Palette</string>
+    <string name="channel_weekly_description">Your weekly color palette notification</string>
+
+    <!-- Widget -->
+    <string name="widget_latest_week">latest week</string>
+
     <!-- Accessibility -->
     <string name="cd_folder_included">included</string>
     <string name="cd_folder_excluded">excluded</string>
+    <string name="cd_share_card">Share card</string>
+    <string name="cd_time_period_selected">Time period: %s selected</string>
+    <plurals name="images_count">
+        <item quantity="one">%d image</item>
+        <item quantity="other">%d images</item>
+    </plurals>
+    <plurals name="processing_progress">
+        <item quantity="one">%1$d of %2$d image</item>
+        <item quantity="other">%1$d of %2$d images</item>
+    </plurals>
+    <plurals name="palette_depth_value">
+        <item quantity="one">%d color</item>
+        <item quantity="other">%d colors</item>
+    </plurals>
+    <plurals name="streak_weeks">
+        <item quantity="one">%d-week streak</item>
+        <item quantity="other">%d-week streak</item>
+    </plurals>
 </resources>

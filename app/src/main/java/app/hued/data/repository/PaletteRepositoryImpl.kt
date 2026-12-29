@@ -26,13 +26,6 @@ class PaletteRepositoryImpl @Inject constructor(
     override fun getLatestPalette(type: TimePeriod): Flow<PeriodPaletteEntity?> =
         periodPaletteDao.getLatestByType(type.name)
 
-    override suspend fun getPaletteForPeriod(
-        type: TimePeriod,
-        startEpochDay: Long,
-        endEpochDay: Long,
-    ): PeriodPaletteEntity? =
-        periodPaletteDao.getForPeriod(type.name, startEpochDay, endEpochDay)
-
     override suspend fun getPaletteByStart(type: TimePeriod, startEpochDay: Long): PeriodPaletteEntity? =
         periodPaletteDao.getByStart(type.name, startEpochDay)
 
@@ -56,9 +49,6 @@ class PaletteRepositoryImpl @Inject constructor(
 
     override suspend fun savePaletteResult(result: PaletteResultEntity) =
         paletteResultDao.insert(result)
-
-    override suspend fun savePaletteResults(results: List<PaletteResultEntity>) =
-        paletteResultDao.insertAll(results)
 
     override suspend fun getResultsForPeriod(
         startTimestamp: Long,

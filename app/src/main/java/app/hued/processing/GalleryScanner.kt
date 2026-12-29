@@ -1,6 +1,7 @@
 package app.hued.processing
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -83,7 +84,7 @@ class GalleryScanner @Inject constructor(
 
                 if (excludedFolders.any { folderPath.contains(it, ignoreCase = true) }) continue
 
-                val contentUri = Uri.withAppendedPath(collection, id.toString())
+                val contentUri = ContentUris.withAppendedId(collection, id)
                 images.add(ImageReference(contentUri, timestamp, folderPath, dateAdded))
             }
         }

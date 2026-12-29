@@ -26,8 +26,10 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.hued.MainActivity
+import app.hued.R
 import app.hued.data.local.HuedDatabase
 import app.hued.data.model.TimePeriod
+import app.hued.util.DateUtils
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -36,6 +38,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import androidx.core.graphics.toColorInt
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -49,7 +53,8 @@ class HuedWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         var hexColors = emptyList<String>()
-        var label = "hued"
+        var label = context.getString(R.string.app_name)
+        var tagline = context.getString(R.string.tagline)
 
         try {
             val entryPoint = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
@@ -61,7 +66,15 @@ class HuedWidget : GlanceAppWidget() {
 
             if (paletteEntity != null) {
                 hexColors = json.decodeFromString<List<String>>(paletteEntity.colors)
-                label = "This week"
+                // "This week" was hardcoded — both untranslated and untrue whenever the newest
+                // stored week is an older one (no photos yet this week).
+                val isCurrentWeek =
+                    paletteEntity.startDate == DateUtils.startOfWeek(LocalDate.now()).toEpochDay()
+                label = if (isCurrentWeek) {
+                    context.getString(R.string.this_week)
+                } else {
+                    context.getString(R.string.widget_latest_week)
+                }
             }
         } catch (e: Exception) {
             android.util.Log.w("HuedWidget", "Failed to load palette", e)
@@ -73,13 +86,13 @@ class HuedWidget : GlanceAppWidget() {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
 
         provideContent {
-            WidgetContent(label = label, hexColors = hexColors, isDark = isDark)
+            WidgetContent(label = label, tagline = tagline, hexColors = hexColors, isDark = isDark)
         }
     }
 }
 
 @Composable
-private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolean) {
+private fun WidgetContent(label: String, tagline: String, hexColors: List<String>, isDark: Boolean) {
     val bgColor = ColorProvider(if (isDark) Color(0xFF141312) else Color(0xFFF8F7F5))
     val textColor = ColorProvider(if (isDark) Color(0xFFEDEBE8) else Color(0xFF2A2826))
     val mutedColor = ColorProvider(if (isDark) Color(0xFF9C9893) else Color(0xFF504E4C))
@@ -99,7 +112,7 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
                 style = TextStyle(color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Normal),
             )
             Text(
-                text = "your life in color",
+                text = tagline,
                 style = TextStyle(color = mutedColor, fontSize = 9.sp, fontWeight = FontWeight.Normal),
             )
         }
@@ -108,7 +121,7 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
             if (hexColors.isNotEmpty()) {
                 hexColors.forEach { hex ->
                     val color = try {
-                        Color(android.graphics.Color.parseColor(hex))
+                        Color(hex.toColorInt())
                     } catch (_: Exception) { Color.Gray }
                     Spacer(
                         modifier = GlanceModifier.defaultWeight().height(36.dp).background(ColorProvider(color)),

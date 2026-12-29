@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import kotlin.math.absoluteValue
+import androidx.core.graphics.toColorInt
 
 @Serializable
 data class PoeticTemplate(
@@ -104,7 +105,7 @@ class PoeticDescriptionMatcher @Inject constructor(
     private fun analyzeLightness(hexColors: List<String>): String {
         val lightnesses = hexColors.mapNotNull { hex ->
             try {
-                val color = Color.parseColor(hex)
+                val color = hex.toColorInt()
                 val lab = DoubleArray(3)
                 androidx.core.graphics.ColorUtils.colorToLAB(color, lab)
                 lab[0] // L* in CIELAB, 0=black, 100=white
@@ -121,7 +122,7 @@ class PoeticDescriptionMatcher @Inject constructor(
 
     private fun hexToHsv(hex: String): FloatArray? {
         return try {
-            val color = Color.parseColor(hex)
+            val color = hex.toColorInt()
             val hsv = FloatArray(3)
             Color.RGBToHSV(Color.red(color), Color.green(color), Color.blue(color), hsv)
             hsv

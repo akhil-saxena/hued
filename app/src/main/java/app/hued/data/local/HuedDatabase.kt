@@ -5,31 +5,23 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import app.hued.data.local.dao.DelightStateDao
 import app.hued.data.local.dao.ExcludedFolderDao
 import app.hued.data.local.dao.PaletteResultDao
 import app.hued.data.local.dao.PeriodPaletteDao
 import app.hued.data.local.dao.ProcessingCheckpointDao
-import app.hued.data.local.dao.StreakDao
-import app.hued.data.local.entity.ColorNameCacheEntity
-import app.hued.data.local.entity.DelightStateEntity
 import app.hued.data.local.entity.ExcludedFolderEntity
 import app.hued.data.local.entity.PaletteResultEntity
 import app.hued.data.local.entity.PeriodPaletteEntity
 import app.hued.data.local.entity.ProcessingCheckpointEntity
-import app.hued.data.local.entity.StreakDataEntity
 
 @Database(
     entities = [
         PaletteResultEntity::class,
         PeriodPaletteEntity::class,
-        ColorNameCacheEntity::class,
-        StreakDataEntity::class,
-        DelightStateEntity::class,
         ProcessingCheckpointEntity::class,
         ExcludedFolderEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -64,12 +56,24 @@ abstract class HuedDatabase : RoomDatabase() {
                 )
             }
         }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // StreakData, DelightState and ColorNameCache were declared and wired all the way
+                // through DAOs and repositories but never read or written by any feature — streaks
+                // are derived from PeriodPalette week rows and delight messages are computed in the
+                // ViewModel. Dropping the tables reclaims the space they occupied on every install.
+                db.execSQL("DROP TABLE IF EXISTS StreakData")
+                db.execSQL("DROP TABLE IF EXISTS DelightState")
+                db.execSQL("DROP TABLE IF EXISTS ColorNameCache")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 
     abstract fun paletteResultDao(): PaletteResultDao
     abstract fun periodPaletteDao(): PeriodPaletteDao
-    abstract fun streakDao(): StreakDao
-    abstract fun delightStateDao(): DelightStateDao
     abstract fun processingCheckpointDao(): ProcessingCheckpointDao
     abstract fun excludedFolderDao(): ExcludedFolderDao
 }
