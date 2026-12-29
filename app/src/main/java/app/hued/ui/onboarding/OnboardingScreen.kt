@@ -1,5 +1,21 @@
 package app.hued.ui.onboarding
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
+import app.hued.ui.components.PillButton
+import app.hued.ui.theme.inkOn
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,20 +90,26 @@ private val resultPalette = listOf(
 )
 
 private val SWATCH_COUNT = 5
-private val SWATCH_SIZE = 64.dp
+private val SWATCH_SIZE = 56.dp
 private val INNER_GAP = 3.dp
 private val INNER_RADIUS = 3.dp
 private val OUTER_RADIUS = 6.dp
 
+private val resultNames = listOf("Terracotta", "Harbour Blue", "Fern", "Dusk Violet", "Amber")
+
+/**
+ * One screen: a short animation shows what hued does (several colours in, one palette out), then
+ * the promise, the three things worth knowing, and the button that asks for photo access. Tapping
+ * anywhere skips the animation.
+ */
 @Composable
 fun OnboardingScreen(
     onPermissionResult: (granted: Boolean) -> Unit,
     onComplete: () -> Unit,
 ) {
-    var showSwatches by remember { mutableStateOf(false) }
-    var selectingIndex by remember { mutableIntStateOf(-1) }
-    var landedBands by remember { mutableIntStateOf(0) }
-    var hideSwatches by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var skipped by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
 
     // Per-swatch stagger appearance
     val swatchAppeared = remember { List(SWATCH_COUNT) { Animatable(0f) } }
@@ -97,16 +119,14 @@ fun OnboardingScreen(
     val dominantScale = remember { List(SWATCH_COUNT) { Animatable(1f) } }
     // Per-band: strip band alpha
     val bandAlpha = remember { List(SWATCH_COUNT) { Animatable(0f) } }
-    // Swatch area fade-out
+    // Swatch row: collapses once every colour has been picked
     val swatchAreaAlpha = remember { Animatable(1f) }
-    // Phase 3: text + button entrance
+    // Copy + button entrance
     val ctaAlpha = remember { Animatable(0f) }
-    val ctaOffsetY = remember { Animatable(40f) }
-    // Footer wordmark
-    val footerAlpha = remember { Animatable(0f) }
+    val ctaOffsetY = remember { Animatable(24f) }
 
     // Denying used to leave the user on an unchanged screen with no explanation of why nothing
-    // happened. permission_denied_message was written for this state but never rendered.
+    // happened.
     var permissionDenied by remember { mutableStateOf(false) }
 
     val galleryPermissionLauncher = rememberLauncherForActivityResult(
@@ -118,199 +138,232 @@ fun OnboardingScreen(
         onComplete()
     }
 
-    LaunchedEffect(Unit) {
-        delay(400)
+    // Restarting on `skipped` cancels the running sequence, so a tap jumps straight to the end.
+    LaunchedEffect(skipped) {
+        if (skipped) {
+            swatchAppeared.forEach { it.snapTo(1f) }
+            bandAlpha.forEach { it.snapTo(1f) }
+            swatchAreaAlpha.snapTo(0f)
+            ctaOffsetY.snapTo(0f)
+            ctaAlpha.animateTo(1f, tween(200))
+            finished = true
+            return@LaunchedEffect
+        }
+
+        delay(300)
 
         // Phase 1: Swatches appear with stagger
-        showSwatches = true
         for (i in 0 until SWATCH_COUNT) {
-            launch { swatchAppeared[i].animateTo(1f, tween(350, easing = FastOutSlowInEasing)) }
-            delay(100)
+            launch { swatchAppeared[i].animateTo(1f, tween(300, easing = FastOutSlowInEasing)) }
+            delay(80)
         }
-        delay(600)
+        delay(350)
 
         // Phase 2: Select dominant from each swatch, one at a time
         for (i in 0 until SWATCH_COUNT) {
-            selectingIndex = i
-
             // Non-dominant cubes fade out, dominant scales up
-            launch { nonDominantAlpha[i].animateTo(0.15f, tween(500)) }
-            launch { dominantScale[i].animateTo(1.15f, tween(400, easing = FastOutSlowInEasing)) }
-            delay(350)
+            launch { nonDominantAlpha[i].animateTo(0.15f, tween(350)) }
+            launch { dominantScale[i].animateTo(1.15f, tween(280, easing = FastOutSlowInEasing)) }
+            delay(220)
 
             // Band appears in strip
-            launch { bandAlpha[i].animateTo(1f, tween(400, easing = FastOutSlowInEasing)) }
-            landedBands = i + 1
-            delay(300)
+            launch { bandAlpha[i].animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+            delay(180)
 
             // Dominant settles back
-            launch { dominantScale[i].animateTo(1f, tween(250)) }
-            delay(250)
+            launch { dominantScale[i].animateTo(1f, tween(200)) }
+            delay(120)
         }
 
-        delay(500)
-
-        // Phase 3: Swatches fade out, CTA fades/slides in, footer appears
-        launch { swatchAreaAlpha.animateTo(0f, tween(600, easing = FastOutSlowInEasing)) }
         delay(300)
-        launch { ctaAlpha.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-        launch { ctaOffsetY.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) }
-        launch { footerAlpha.animateTo(1f, tween(1000, delayMillis = 200, easing = FastOutSlowInEasing)) }
+
+        // Phase 3: Swatches fade out, copy and button fade/slide in
+        launch { swatchAreaAlpha.animateTo(0f, tween(450, easing = FastOutSlowInEasing)) }
+        delay(200)
+        launch { ctaOffsetY.animateTo(0f, tween(600, easing = FastOutSlowInEasing)) }
+        ctaAlpha.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+        finished = true
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .clickable(
+                enabled = !finished,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { skipped = true }
+            .padding(horizontal = 24.dp),
     ) {
-        Column(
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = 20.dp),
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Phase 1-2: the "photos" the palette is drawn from. Stays in the layout while it fades
+        // so nothing below it jumps.
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .fillMaxWidth()
+                .alpha(swatchAreaAlpha.value),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Phase 1-2: Swatches (kept in layout tree to avoid jump on fade-out)
-            if (showSwatches) {
-                Row(
-                    modifier = Modifier.alpha(swatchAreaAlpha.value),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (i in 0 until SWATCH_COUNT) {
-                        SwatchCell(
-                            colors = swatchColors[i],
-                            dominantIndex = dominantIndices[i],
-                            appeared = swatchAppeared[i].value,
-                            nonDominantAlpha = nonDominantAlpha[i].value,
-                            dominantScale = dominantScale[i].value,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
+            for (i in 0 until SWATCH_COUNT) {
+                SwatchCell(
+                    colors = swatchColors[i],
+                    dominantIndex = dominantIndices[i],
+                    appeared = swatchAppeared[i].value,
+                    nonDominantAlpha = nonDominantAlpha[i].value,
+                    dominantScale = dominantScale[i].value,
+                )
             }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
 
-            // Palette strip — bands appear as they're selected
-            if (landedBands > 0) {
-                Row(
+        // The palette they become — the same labelled strip the home screen shows.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .clip(RoundedCornerShape(OUTER_RADIUS)),
+        ) {
+            resultPalette.forEachIndexed { index, color ->
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .clip(RoundedCornerShape(OUTER_RADIUS)),
-                ) {
-                    resultPalette.forEachIndexed { index, color ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(72.dp)
-                                .alpha(bandAlpha[index].value)
-                                .background(color),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(40.dp))
-            }
-
-            // Phase 3: Text + button (manual animation — no AnimatedVisibility)
-            if (ctaAlpha.value > 0.01f) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .alpha(ctaAlpha.value)
-                        .offset { IntOffset(0, ctaOffsetY.value.dp.roundToPx()) },
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .alpha(bandAlpha[index].value)
+                        .background(color),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
                     Text(
-                        text = stringResource(R.string.tagline),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = stringResource(R.string.privacy_message),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = LocalHuedTextMuted.current,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = stringResource(R.string.dcim_hint),
+                        text = resultNames[index],
                         style = MaterialTheme.typography.labelSmall,
-                        color = LocalHuedTextFaint.current,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    Box(
+                        color = inkOn(color).copy(alpha = 0.86f),
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.onBackground)
-                            .clickable {
-                                val permissions = when {
-                                    Build.VERSION.SDK_INT >= 34 -> arrayOf(
-                                        Manifest.permission.READ_MEDIA_IMAGES,
-                                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-                                    )
-                                    Build.VERSION.SDK_INT >= 33 -> arrayOf(
-                                        Manifest.permission.READ_MEDIA_IMAGES,
-                                    )
-                                    else -> arrayOf(
-                                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                            .padding(bottom = 12.dp)
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                                layout(placeable.height, placeable.width) {
+                                    placeable.place(
+                                        x = -(placeable.width - placeable.height) / 2,
+                                        y = -(placeable.height - placeable.width) / 2,
                                     )
                                 }
-                                galleryPermissionLauncher.launch(permissions)
                             }
-                            .padding(horizontal = 32.dp, vertical = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.show_me_my_colors),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.background,
-                        )
-                    }
-
-                    if (permissionDenied) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.permission_denied_message),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalHuedTextMuted.current,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                            .rotate(-90f),
+                    )
                 }
             }
         }
+        Spacer(modifier = Modifier.height(28.dp))
 
-        // Footer wordmark — appears with CTA
-        if (footerAlpha.value > 0.01f) {
-            Column(
+        // Phase 3: promise, the three things worth knowing, and the ask.
+        Column(
+            modifier = Modifier
+                .alpha(ctaAlpha.value)
+                .offset { IntOffset(0, ctaOffsetY.value.dp.roundToPx()) },
+        ) {
+            Text(
+                text = stringResource(R.string.tagline),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Promise(resultPalette[1], stringResource(R.string.onboarding_point_reads))
+            Promise(resultPalette[2], stringResource(R.string.onboarding_point_private))
+            Promise(resultPalette[4], stringResource(R.string.onboarding_point_rhythm))
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            PillButton(
+                text = stringResource(R.string.show_me_my_colors),
+                onClick = {
+                    val permissions = when {
+                        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+                            Manifest.permission.READ_MEDIA_IMAGES,
+                            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                        )
+                        Build.VERSION.SDK_INT >= 33 -> arrayOf(
+                            Manifest.permission.READ_MEDIA_IMAGES,
+                        )
+                        else -> arrayOf(
+                            Manifest.permission.READ_EXTERNAL_STORAGE,
+                        )
+                    }
+                    galleryPermissionLauncher.launch(permissions)
+                },
+                color = MaterialTheme.colorScheme.onBackground,
+                filled = true,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .alpha(footerAlpha.value)
-                    .padding(bottom = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+                    .fillMaxWidth()
+                    .height(52.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (permissionDenied) {
+                // After a refusal Android may not show its dialog again, so offer the way to the
+                // app's permission page as well.
                 Text(
-                    text = "hued",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = stringResource(R.string.permission_denied_message),
+                    style = MaterialTheme.typography.labelSmall,
                     color = LocalHuedTextMuted.current,
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                PillButton(
+                    text = stringResource(R.string.open_app_settings),
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    },
+                    color = LocalHuedTextMuted.current,
+                )
+            } else {
                 Text(
-                    text = "v${app.hued.BuildConfig.VERSION_NAME}",
+                    text = stringResource(R.string.dcim_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalHuedTextFaint.current,
                 )
             }
         }
+
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+/** One line of the onboarding promise, led by a dot in one of the palette's colours. */
+@Composable
+private fun Promise(dot: Color, text: String) {
+    Row(
+        modifier = Modifier.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dot),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = LocalHuedTextMuted.current,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }
 

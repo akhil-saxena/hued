@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -19,6 +20,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
@@ -29,7 +31,6 @@ import app.hued.MainActivity
 import app.hued.R
 import app.hued.data.local.HuedDatabase
 import app.hued.data.model.TimePeriod
-import app.hued.ui.theme.inkOn
 import app.hued.util.DateUtils
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -54,7 +55,8 @@ class HuedWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         var hexColors = emptyList<String>()
-        var label = context.getString(R.string.app_name)
+        // Until there is a palette, the caption is the tagline beside the mark.
+        var label = context.getString(R.string.tagline)
 
         try {
             val entryPoint = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
@@ -71,7 +73,7 @@ class HuedWidget : GlanceAppWidget() {
                 val isCurrentWeek =
                     paletteEntity.startDate == DateUtils.startOfWeek(LocalDate.now()).toEpochDay()
                 label = if (isCurrentWeek) {
-                    context.getString(R.string.this_week)
+                    context.getString(R.string.widget_this_week)
                 } else {
                     context.getString(R.string.widget_latest_week)
                 }
@@ -92,8 +94,8 @@ class HuedWidget : GlanceAppWidget() {
 }
 
 /**
- * The palette is the widget: the bands fill it edge to edge, and the label sits on the first band
- * in whichever of black or white reads on that colour.
+ * The palette is the widget: the bands fill it edge to edge. A translucent footer carries the
+ * caption and the hued mark, so both stay readable whatever colours sit behind them.
  */
 @Composable
 private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolean) {
@@ -105,10 +107,14 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
             Color.Gray
         }
     }
-    val labelColor = if (colors.isEmpty()) {
-        if (isDark) Color(0xFFEDEBE8) else Color(0xFF2A2826)
-    } else {
-        inkOn(colors.first())
+    val hasPalette = colors.isNotEmpty()
+    // On a palette the footer is a dark veil with white text; with nothing to show yet it is
+    // plain text on the canvas.
+    val footerBackground = if (hasPalette) Color(0x52000000) else Color.Transparent
+    val footerText = when {
+        hasPalette -> Color.White
+        isDark -> Color(0xFFEDEBE8)
+        else -> Color(0xFF2A2826)
     }
 
     Box(
@@ -129,16 +135,25 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
                 )
             }
         }
-        Text(
-            text = label,
-            maxLines = 1,
-            style = TextStyle(
-                color = ColorProvider(labelColor),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            modifier = GlanceModifier.padding(horizontal = 12.dp, vertical = 9.dp),
-        )
+        Row(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .background(ColorProvider(footerBackground))
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                maxLines = 1,
+                style = TextStyle(color = ColorProvider(footerText), fontSize = 12.sp, fontWeight = FontWeight.Normal),
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            Text(
+                text = LocalContext.current.getString(R.string.app_name),
+                maxLines = 1,
+                style = TextStyle(color = ColorProvider(footerText), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            )
+        }
     }
 }
 

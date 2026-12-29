@@ -150,6 +150,9 @@ fun SettingsScreen(
         SectionLabel(stringResource(R.string.options))
         Spacer(modifier = Modifier.height(8.dp))
 
+        val depthDescription = pluralStringResource(
+            R.plurals.palette_depth_value, settings.paletteDepth, settings.paletteDepth,
+        )
         SettingRow(
             title = stringResource(R.string.palette_depth),
             hint = stringResource(R.string.palette_depth_hint),
@@ -160,11 +163,7 @@ fun SettingsScreen(
                 onChange = { scope.launch { settingsProvider.setPaletteDepth(it); hasChanges = true } },
                 decreaseLabel = stringResource(R.string.cd_fewer_colors),
                 increaseLabel = stringResource(R.string.cd_more_colors),
-                modifier = Modifier.semantics {
-                    stateDescription = context.resources.getQuantityString(
-                        R.plurals.palette_depth_value, settings.paletteDepth, settings.paletteDepth,
-                    )
-                },
+                modifier = Modifier.semantics { stateDescription = depthDescription },
             )
         }
 

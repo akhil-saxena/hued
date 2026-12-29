@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.hued.ui.theme.LocalHuedTextFaint
 
@@ -60,7 +61,7 @@ fun HuedSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .offset(x = offset)
+                .offset { IntOffset(offset.roundToPx(), 0) }
                 .size(16.dp)
                 .clip(CircleShape)
                 .background(thumb),
