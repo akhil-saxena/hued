@@ -161,7 +161,7 @@
     <string name="auto_wallpaper_hint">each new week\u2019s palette becomes your wallpaper, on its own</string>
     <string name="auto_wallpaper_off">off</string>
     <string name="auto_wallpaper_lock">lock screen</string>
-    <string name="auto_wallpaper_both">lock + home</string>
+    <string name="auto_wallpaper_both">both</string>
     <string name="photo_sources">photo folders</string>
     <string name="photo_sources_hint">tap a folder to leave it out</string>
     <string name="apply_changes">redo your palettes?</string>

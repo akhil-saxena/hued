@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -51,6 +52,7 @@ import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
+import app.hued.ui.components.ContentMaxWidth
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.PillButton
 import app.hued.ui.share.ShareCardRenderer
@@ -174,10 +176,17 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
         MaterialTheme.colorScheme.onBackground
     }
 
-    Column(
+    // The colour fills the whole display; the pages keep to a readable column inside it.
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(pageBackground)
+            .background(pageBackground),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = ContentMaxWidth)
+            .fillMaxHeight()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         // Progress segments + close
@@ -260,6 +269,7 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
             }
         }
     }
+    } // Box
 
     if (sharing && recap != null) {
         ShareOverlay(

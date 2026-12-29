@@ -1,5 +1,9 @@
 package app.hued.ui.share
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
@@ -151,10 +155,15 @@ fun ShareOverlay(
                 ),
         )
         // Content layer — card + pills
-        Box(
-            modifier = Modifier.fillMaxSize(),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.Center,
         ) {
+            // The preview must leave room for the controls under it, so it is sized by whichever
+            // runs out first: the width of a phone, or the height of a wide, short display.
+            val previewWidth = minOf(maxWidth * 0.72f, 320.dp, (maxHeight - 190.dp) * 9f / 16f)
             Column(
                 modifier = Modifier
                     .scale(cardScale)
@@ -165,7 +174,7 @@ fun ShareOverlay(
                 // format, so switching between them never moves the buttons underneath.
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.72f)
+                        .width(previewWidth)
                         .aspectRatio(9f / 16f),
                     contentAlignment = Alignment.Center,
                 ) {

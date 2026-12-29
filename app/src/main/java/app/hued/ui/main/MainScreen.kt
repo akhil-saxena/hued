@@ -75,6 +75,7 @@ import app.hued.data.model.PermissionState
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
 import app.hued.ui.browse.BrowseScreen
+import app.hued.ui.components.CenteredContent
 import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.PillButton
@@ -131,6 +132,14 @@ fun MainScreen(
             .background(MaterialTheme.colorScheme.background),
         label = "screen",
     ) { current ->
+        // The recap paints whole pages in colour, so it lays itself out edge to edge. Every other
+        // screen is a column, held to a readable width on tablets and unfolded phones.
+        if (current == Screen.RECAP) {
+            RecapScreen(
+                year = recapYear ?: java.time.LocalDate.now().year,
+                onClose = { screen = recapFrom },
+            )
+        } else CenteredContent {
         when (current) {
             Screen.HOME -> HomeContent(
                 state = state,
@@ -151,10 +160,7 @@ fun MainScreen(
             )
             Screen.BROWSE -> BrowseScreen(onClose = { screen = Screen.HOME })
             Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
-            Screen.RECAP -> RecapScreen(
-                year = recapYear ?: java.time.LocalDate.now().year,
-                onClose = { screen = recapFrom },
-            )
+            Screen.RECAP -> Unit // drawn full-bleed below
             Screen.SETTINGS -> SettingsScreen(
                 folders = state.folders,
                 onToggleFolder = { path, include ->
@@ -172,6 +178,7 @@ fun MainScreen(
                 BackHandler { screen = Screen.SETTINGS }
                 DevToolsScreen(onClose = { screen = Screen.SETTINGS })
             }
+        }
         }
     }
 

@@ -1,5 +1,6 @@
 package app.hued
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,6 +18,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Default edge-to-edge uses auto system-bar styles that adapt icon colors to light/dark.
         enableEdgeToEdge()
+        // Phones stay upright: the layouts are built for a tall screen. Tablets and unfolded
+        // phones are free to turn, since holding those sideways is normal.
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         cleanShareCache()
         val openWeekly = intent?.getBooleanExtra("open_weekly", false) ?: false
         setContent {
