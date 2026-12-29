@@ -41,8 +41,49 @@
     <string name="count_of_total">%1$d of %2$d</string>
 
     <!-- On this day -->
-    <string name="on_this_day">a year ago this week</string>
-    <string name="cd_show_hex">Palette. Tap to switch between color names and hex codes.</string>
+    <string name="year_ago">a year ago this %s</string>
+    <string name="compare_warmer">This %s is warmer than last year\u2019s.</string>
+    <string name="compare_cooler">This %s is cooler than last year\u2019s.</string>
+    <string name="compare_brighter">This %s is brighter than last year\u2019s.</string>
+    <string name="compare_softer">This %s is softer than last year\u2019s.</string>
+    <string name="compare_similar">Much the same mood as last year.</string>
+
+    <!-- One colour up close -->
+    <string name="cd_open_color">see this color and its photos</string>
+    <string name="cd_copy_palette">copy this palette</string>
+    <string name="copy_hex">copy</string>
+    <string name="copied_hex">Copied %s</string>
+    <string name="copy_colors">copy colors</string>
+    <string name="copied_palette">Palette copied</string>
+    <string name="color_sheet_where">where it showed up \u00B7 %s</string>
+    <string name="color_sheet_empty">Couldn\u2019t find the photos behind this one \u2014 they may have been moved or deleted.</string>
+
+    <!-- Home cards -->
+    <string name="notify_card_title">want a nudge on Mondays?</string>
+    <string name="notify_card_body">hued can let you know when last week\u2019s colors are ready. One note a week, nothing else.</string>
+    <string name="notify_card_yes">yes please</string>
+    <string name="no_thanks">no thanks</string>
+    <string name="later">later</string>
+    <string name="recap_card_title">your %d in color</string>
+    <string name="recap_card_body">The whole year, a stripe for every week. Come have a look.</string>
+    <string name="recap_card_open">show me</string>
+
+    <!-- Year recap -->
+    <string name="recap_open">see your %d, page by page</string>
+    <string name="recap_empty">There aren\u2019t any palettes from %d yet.</string>
+    <string name="recap_totals">%1$s across %2$s</string>
+    <string name="recap_tap_hint">tap to keep going</string>
+    <string name="recap_week_by_week">week by week</string>
+    <string name="recap_stripes_caption">Every stripe is one week, in the color that led it. Gaps are weeks without photos.</string>
+    <string name="recap_brightest_week">your brightest week</string>
+    <string name="recap_quietest_week">your quietest week</string>
+    <string name="recap_month_by_month">month by month</string>
+    <string name="recap_share">share your %d</string>
+    <string name="recap_poster_caption">\u201Ca year, one stripe a week\u201D</string>
+    <plurals name="recap_top_color_weeks">
+        <item quantity="one">It led %d week of your year.</item>
+        <item quantity="other">It led %d weeks of your year.</item>
+    </plurals>
     <string name="eyebrow_with_count">%1$s · %2$s</string>
 
     <!-- Delight moments (period word substituted) -->
@@ -116,7 +157,7 @@
     <string name="apply_changes">redo your palettes?</string>
     <string name="reprocess_message">hued will go back through your photos with the new settings. It can take a minute.</string>
     <string name="reprocess_all">go ahead</string>
-    <string name="discard">not now</string>
+    <string name="discard">undo changes</string>
     <string name="version">hued v%s</string>
 
     <!-- Onboarding -->

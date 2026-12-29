@@ -133,6 +133,9 @@ dependencies {
     implementation(libs.hilt.work)
     ksp(libs.hilt.work.compiler)
 
+    // Coil — thumbnails of the photos behind a colour
+    implementation(libs.coil.compose)
+
     // Glance (Widget)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)

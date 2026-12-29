@@ -21,6 +21,9 @@ data class PeriodPaletteUi(
     // True only when this palette actually covers the live period (this calendar week/month/year).
     // Drives whether the hero shows "this week" vs "most recent".
     val isCurrentPeriod: Boolean = false,
+    // The period this palette covers, as epoch days: [startEpochDay, endEpochDay).
+    val startEpochDay: Long = 0,
+    val endEpochDay: Long = 0,
 ) {
     /** The colour that took up the most of the period, or the first one when weights are missing. */
     val heaviestColor: Color?
@@ -54,6 +57,23 @@ data class MainUiState(
     val delightMessage: String? = null,
     // The palette from this week, one year ago (on-this-day memory). Null = none.
     val onThisDay: PeriodPaletteUi? = null,
+    // The palette from this month, one year ago. Null = none.
+    val yearAgoMonth: PeriodPaletteUi? = null,
+    // The colour sheet: one colour of one palette, and the photos it came from. Null = closed.
+    val colorSheet: ColorSheetUi? = null,
+    // Offer the Monday notification, once, after the first palette exists.
+    val showNotificationNudge: Boolean = false,
+    // The year whose recap is on offer on the home screen (around the turn of the year). Null = none.
+    val recapYear: Int? = null,
+)
+
+data class ColorSheetUi(
+    val name: String,
+    val hex: String,
+    val color: Color,
+    val periodLabel: String,
+    // Content URIs of the photos in the period that contain this colour. Null while loading.
+    val photoUris: List<String>? = null,
 )
 
 sealed interface MainEvent {
@@ -71,4 +91,8 @@ sealed interface MainEvent {
     data class ToggleNewFolder(val path: String, val include: Boolean) : MainEvent
     data object ConfirmNewFolders : MainEvent
     data object DismissNewFolders : MainEvent
+    data class OpenColor(val paletteId: Long, val colorIndex: Int) : MainEvent
+    data object CloseColor : MainEvent
+    data class NotificationNudgeAnswered(val accepted: Boolean) : MainEvent
+    data object DismissRecapCard : MainEvent
 }

@@ -1,6 +1,10 @@
 package app.hued.ui.main
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -55,6 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -70,17 +75,19 @@ import app.hued.data.model.PermissionState
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
 import app.hued.ui.browse.BrowseScreen
+import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.TimePeriodSelector
 import app.hued.ui.devtools.DevToolsScreen
 import app.hued.ui.insights.InsightsScreen
+import app.hued.ui.recap.RecapScreen
 import app.hued.ui.settings.SettingsScreen
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 /** The screens reachable from home. Order matters: a later screen slides in from the right. */
-private enum class Screen { HOME, BROWSE, INSIGHTS, SETTINGS, DEV_TOOLS }
+private enum class Screen { HOME, BROWSE, INSIGHTS, RECAP, SETTINGS, DEV_TOOLS }
 
 @Composable
 fun MainScreen(
@@ -88,6 +95,20 @@ fun MainScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    // The year the recap is showing, and the screen to go back to when it closes.
+    var recapYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    var recapFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
+    val openRecap = { year: Int ->
+        recapYear = year
+        recapFrom = screen
+        screen = Screen.RECAP
+    }
+
+    // The Monday notification is offered by a card on the home screen; only a "yes" there
+    // brings up the system's own permission dialog.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { /* either answer is fine — the notification is optional */ }
 
     val closeSettings = {
         viewModel.onEvent(MainEvent.HideSettings)
@@ -120,9 +141,20 @@ fun MainScreen(
                     viewModel.onEvent(MainEvent.ShowSettings)
                     screen = Screen.SETTINGS
                 },
+                onOpenRecap = openRecap,
+                onAcceptNotifications = {
+                    viewModel.onEvent(MainEvent.NotificationNudgeAnswered(accepted = true))
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
             )
             Screen.BROWSE -> BrowseScreen(onClose = { screen = Screen.HOME })
-            Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME })
+            Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
+            Screen.RECAP -> RecapScreen(
+                year = recapYear ?: java.time.LocalDate.now().year,
+                onClose = { screen = recapFrom },
+            )
             Screen.SETTINGS -> SettingsScreen(
                 folders = state.folders,
                 onToggleFolder = { path, include ->
@@ -142,6 +174,10 @@ fun MainScreen(
             }
         }
     }
+
+    state.colorSheet?.let { sheet ->
+        ColorSheet(sheet = sheet, onDismiss = { viewModel.onEvent(MainEvent.CloseColor) })
+    }
 }
 
 @Composable
@@ -151,9 +187,11 @@ private fun HomeContent(
     onOpenBrowse: () -> Unit,
     onOpenInsights: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenRecap: (year: Int) -> Unit,
+    onAcceptNotifications: () -> Unit,
 ) {
-    // Tapping the hero strip flips its band labels between colour names and hex codes.
-    var showHex by rememberSaveable { mutableStateOf(false) }
+    // Whether the "a year ago" palette is opened up into a labelled strip.
+    var yearAgoOpen by rememberSaveable { mutableStateOf(false) }
 
     val periods = TimePeriod.entries
     val currentIndex = periods.indexOf(state.activePeriod)
@@ -230,35 +268,62 @@ private fun HomeContent(
                         Hero(
                             palette = current,
                             state = state,
-                            showHex = showHex,
-                            onToggleHex = { showHex = !showHex },
+                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
                             onShare = { onEvent(MainEvent.SharePalette(current.id)) },
                         )
+                    }
+
+                    // Around the turn of the year: the recap of the year that is ending.
+                    val recapYear = state.recapYear
+                    if (recapYear != null) {
+                        item(key = "recap") {
+                            NudgeCard(
+                                title = stringResource(R.string.recap_card_title, recapYear),
+                                body = stringResource(R.string.recap_card_body),
+                                acceptLabel = stringResource(R.string.recap_card_open),
+                                onAccept = { onOpenRecap(recapYear) },
+                                declineLabel = stringResource(R.string.later),
+                                onDecline = { onEvent(MainEvent.DismissRecapCard) },
+                            )
+                            Spacer(modifier = Modifier.height(28.dp))
+                        }
+                    }
+
+                    // Asked once, here, with a reason — not by a system dialog out of nowhere.
+                    // One invitation at a time: this one waits until the recap card is gone.
+                    if (state.showNotificationNudge && recapYear == null) {
+                        item(key = "notify") {
+                            NudgeCard(
+                                title = stringResource(R.string.notify_card_title),
+                                body = stringResource(R.string.notify_card_body),
+                                acceptLabel = stringResource(R.string.notify_card_yes),
+                                onAccept = onAcceptNotifications,
+                                declineLabel = stringResource(R.string.no_thanks),
+                                onDecline = { onEvent(MainEvent.NotificationNudgeAnswered(accepted = false)) },
+                            )
+                            Spacer(modifier = Modifier.height(28.dp))
+                        }
                     }
                 } else {
                     item(key = "empty") { EmptyHero(state) }
                 }
 
-                // A year ago this week — only meaningful beside the weekly palette.
-                val onThisDay = state.onThisDay
-                if (onThisDay != null && state.activePeriod == TimePeriod.WEEK) {
-                    item(key = "onThisDay") {
-                        SectionLabel(stringResource(R.string.on_this_day))
-                        PaletteStrip(
-                            colors = onThisDay.colors,
-                            height = 32.dp,
-                            colorNames = onThisDay.colorNames,
-                            cornerRadius = 4.dp,
+                // Then and now: the same week, or the same month, one year back.
+                val yearAgo = when (state.activePeriod) {
+                    TimePeriod.WEEK -> state.onThisDay
+                    TimePeriod.MONTH -> state.yearAgoMonth
+                    TimePeriod.YEAR -> null
+                }
+                if (yearAgo != null) {
+                    item(key = "yearAgo") {
+                        YearAgo(
+                            then = yearAgo,
+                            now = current,
+                            period = state.activePeriod,
+                            isOpen = yearAgoOpen,
+                            onToggle = { yearAgoOpen = !yearAgoOpen },
+                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(yearAgo.id, index)) },
                         )
-                        if (onThisDay.poeticDescription.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = onThisDay.poeticDescription,
-                                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                                color = LocalHuedTextMuted.current,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(28.dp))
                     }
                 }
 
@@ -271,6 +336,7 @@ private fun HomeContent(
                             isExpanded = state.expandedPeriodId == palette.id,
                             useWeightedBands = state.useWeightedBands,
                             onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
+                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
                             onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
                         )
                     }
@@ -317,8 +383,7 @@ private fun HomeContent(
 private fun Hero(
     palette: PeriodPaletteUi,
     state: MainUiState,
-    showHex: Boolean,
-    onToggleHex: () -> Unit,
+    onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
 ) {
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
@@ -365,8 +430,10 @@ private fun Hero(
     }
     Spacer(modifier = Modifier.height(10.dp))
 
-    // The palette is the screen: a tall strip whose bands name themselves.
-    val toggleLabel = stringResource(R.string.cd_show_hex)
+    // The palette is the screen: a tall strip whose bands name themselves. Tap a band for that
+    // colour and its photos; press and hold to copy the whole palette.
+    val context = LocalContext.current
+    val copied = stringResource(R.string.copied_palette)
     PaletteStrip(
         colors = palette.colors,
         height = 248.dp,
@@ -374,18 +441,17 @@ private fun Hero(
         colorNames = palette.colorNames,
         colorWeights = palette.colorWeights,
         useWeightedBands = state.useWeightedBands,
-        bandLabels = if (showHex && palette.hexCodes.size == palette.colors.size) {
-            palette.hexCodes
-        } else {
-            palette.colorNames
+        bandLabels = palette.colorNames,
+        onBandClick = onOpenColor,
+        onBandClickLabel = stringResource(R.string.cd_open_color),
+        onLongClick = {
+            copyToClipboard(
+                context,
+                PaletteMath.asText(palette.periodLabel, palette.colorNames, palette.hexCodes),
+                copied,
+            )
         },
-        modifier = Modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClickLabel = toggleLabel,
-                onClick = onToggleHex,
-            ),
+        onLongClickLabel = stringResource(R.string.cd_copy_palette),
     )
     Spacer(modifier = Modifier.height(18.dp))
 
@@ -464,12 +530,89 @@ private fun EmptyHero(state: MainUiState) {
     Spacer(modifier = Modifier.height(32.dp))
 }
 
+/**
+ * The same week or month a year back. Closed it is a slim strip with one line on how the mood has
+ * moved; a tap opens it into a labelled strip like the hero.
+ */
+@Composable
+private fun YearAgo(
+    then: PeriodPaletteUi,
+    now: PeriodPaletteUi?,
+    period: TimePeriod,
+    isOpen: Boolean,
+    onToggle: () -> Unit,
+    onOpenColor: (index: Int) -> Unit,
+) {
+    val stripHeight by animateDpAsState(if (isOpen) 168.dp else 32.dp, tween(280), label = "yearAgo")
+    val periodWord = stringResource(if (period == TimePeriod.MONTH) R.string.period_month else R.string.period_week)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onToggle,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.year_ago, periodWord),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalHuedTextFaint.current,
+            )
+            Text(
+                text = then.periodLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextFaint.current,
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        PaletteStrip(
+            colors = then.colors,
+            height = stripHeight,
+            colorNames = then.colorNames,
+            cornerRadius = 4.dp,
+            bandLabels = if (isOpen) then.colorNames else emptyList(),
+            onBandClick = if (isOpen) onOpenColor else null,
+            onBandClickLabel = stringResource(R.string.cd_open_color),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (now != null) {
+            val comparison = when (PaletteMath.compare(now.colors, then.colors)) {
+                Comparison.WARMER -> R.string.compare_warmer
+                Comparison.COOLER -> R.string.compare_cooler
+                Comparison.BRIGHTER -> R.string.compare_brighter
+                Comparison.SOFTER -> R.string.compare_softer
+                Comparison.SIMILAR -> R.string.compare_similar
+            }
+            Text(
+                text = stringResource(comparison, periodWord),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        if (then.poeticDescription.isNotBlank()) {
+            Text(
+                text = then.poeticDescription,
+                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                color = LocalHuedTextMuted.current,
+            )
+        }
+        Spacer(modifier = Modifier.height(28.dp))
+    }
+}
+
 @Composable
 private fun HistoryRow(
     palette: PeriodPaletteUi,
     isExpanded: Boolean,
     useWeightedBands: Boolean,
     onToggle: () -> Unit,
+    onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
@@ -512,6 +655,9 @@ private fun HistoryRow(
             cornerRadius = 4.dp,
             // Opening a row turns it into a small version of the hero.
             bandLabels = if (isExpanded) palette.colorNames else emptyList(),
+            // Closed, a tap anywhere opens the row; open, each band is its own button.
+            onBandClick = if (isExpanded) onOpenColor else null,
+            onBandClickLabel = stringResource(R.string.cd_open_color),
         )
 
         AnimatedVisibility(

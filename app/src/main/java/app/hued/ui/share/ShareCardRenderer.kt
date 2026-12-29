@@ -10,6 +10,7 @@ import androidx.core.content.res.ResourcesCompat
 import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.ui.main.PeriodPaletteUi
+import app.hued.ui.recap.RecapData
 import androidx.core.graphics.createBitmap
 import kotlin.math.roundToInt
 import androidx.core.graphics.withSave
@@ -103,6 +104,94 @@ object ShareCardRenderer {
             TimePeriod.YEAR -> drawYearStory(canvas, palette, fonts)
         }
 
+        return bitmap
+    }
+
+    /**
+     * The year as a poster: the year, a stripe for every week in that week's strongest colour, the
+     * year's palette under it, and the names of its heaviest colours.
+     */
+    fun renderYearPoster(context: Context, recap: RecapData, dark: Boolean = false): Bitmap {
+        val bitmap = createBitmap(W, H_STORY)
+        val canvas = Canvas(bitmap)
+        val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
+        canvas.drawColor(
+            if (dark) android.graphics.Color.rgb(0x14, 0x13, 0x12) else android.graphics.Color.rgb(0xF8, 0xF7, 0xF5),
+        )
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cx = W / 2f
+        val contentW = W - MARGIN * 2
+
+        // Year
+        paint.typeface = fonts.light
+        paint.textSize = YEAR_HERO_SIZE
+        paint.color = fonts.ink.text
+        paint.textAlign = Paint.Align.CENTER
+        paint.letterSpacing = YEAR_HERO_LS
+        var y = 110f * S
+        canvas.drawText(recap.year.toString(), cx, y, paint)
+
+        // One stripe per week
+        val stripesTop = y + 28f * S
+        val stripesH = 290f * S
+        val stripes = recap.weeklyStripes
+        if (stripes.isNotEmpty()) {
+            val gap = if (dark) android.graphics.Color.rgb(0x24, 0x22, 0x20) else android.graphics.Color.rgb(0xEC, 0xEA, 0xE6)
+            val stripeW = contentW / stripes.size
+            canvas.withSave {
+                val path = android.graphics.Path()
+                path.addRoundRect(
+                    RectF(MARGIN, stripesTop, MARGIN + contentW, stripesTop + stripesH),
+                    STRIP_RADIUS, STRIP_RADIUS,
+                    android.graphics.Path.Direction.CW,
+                )
+                clipPath(path)
+                stripes.forEachIndexed { index, color ->
+                    paint.color = color?.let {
+                        android.graphics.Color.rgb(
+                            (it.red * 255).roundToInt(),
+                            (it.green * 255).roundToInt(),
+                            (it.blue * 255).roundToInt(),
+                        )
+                    } ?: gap
+                    // Overlap by half a pixel so anti-aliasing leaves no hairline between stripes.
+                    drawRect(
+                        MARGIN + index * stripeW, stripesTop,
+                        MARGIN + (index + 1) * stripeW + 0.5f, stripesTop + stripesH,
+                        paint,
+                    )
+                }
+            }
+        }
+
+        // The year's palette
+        val stripTop = stripesTop + stripesH + 14f * S
+        val stripH = 56f * S
+        drawStrip(canvas, recap.yearColors, MARGIN, stripTop, contentW, stripH, STRIP_RADIUS)
+
+        // Caption
+        paint.typeface = fonts.lightItalic
+        paint.textSize = BODY_SIZE
+        paint.color = fonts.ink.muted
+        paint.letterSpacing = BODY_LS
+        y = stripTop + stripH + 22f * S + BODY_SIZE
+        canvas.drawText(context.getString(R.string.recap_poster_caption), cx, y, paint)
+
+        // Heaviest colours by name
+        val yearPalette = PeriodPaletteUi(
+            id = 0,
+            periodLabel = recap.year.toString(),
+            colors = recap.yearColors,
+            colorNames = recap.yearColorNames,
+            colorWeights = recap.yearColorWeights,
+            poeticDescription = "",
+            photoCount = recap.totalPhotos,
+            dominantColorName = null,
+        )
+        drawTopColorSwatches(canvas, yearPalette, NAMED_COLORS, cx, y + 12f * S, fonts)
+
+        drawWordmark(canvas, fonts)
         return bitmap
     }
 
