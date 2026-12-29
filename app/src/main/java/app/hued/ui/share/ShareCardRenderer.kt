@@ -154,6 +154,10 @@ object ShareCardRenderer {
         paint.color = TEXT
         paint.letterSpacing = DISPLAY_LS
         y += gap1 + DISPLAY_SIZE
+        // A week that spans two months ("28 December – 3 January 2027") is wider than the card at
+        // full size, so shrink the label until it fits between the strip edges.
+        val labelWidth = paint.measureText(bigLabel)
+        if (labelWidth > stripW) paint.textSize = DISPLAY_SIZE * stripW / labelWidth
         canvas.drawText(bigLabel, cx, y, paint)
 
         // Strip

@@ -1,5 +1,6 @@
 package app.hued.ui.share
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -59,6 +60,9 @@ fun ShareOverlay(
     isCurrent: Boolean,
     onDismiss: () -> Unit,
 ) {
+    // System back closes the overlay instead of leaving the app.
+    BackHandler(onBack = onDismiss)
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }

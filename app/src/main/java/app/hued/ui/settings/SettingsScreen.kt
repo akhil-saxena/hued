@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -71,6 +72,11 @@ fun SettingsScreen(
     val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
     var showDoneDialog by remember { mutableStateOf(false) }
     var hasChanges by remember { mutableStateOf(false) }
+
+    // System back behaves like "done" instead of leaving the app.
+    BackHandler(enabled = !showDoneDialog) {
+        if (hasChanges) showDoneDialog = true else onClose()
+    }
 
     // Done confirmation dialog — only if changes were made
     if (showDoneDialog) {

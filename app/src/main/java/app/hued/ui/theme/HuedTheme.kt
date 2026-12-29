@@ -1,6 +1,7 @@
 package app.hued.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -52,6 +53,9 @@ fun HuedTheme(
         LocalHuedCanvas provides canvas,
         LocalHuedTextMuted provides textMuted,
         LocalHuedAccent provides Color.Unspecified,
+        // Screens draw on a plain background, not a Surface, so text with no explicit colour
+        // would otherwise fall back to black and vanish on the dark canvas.
+        LocalContentColor provides textPrimary,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

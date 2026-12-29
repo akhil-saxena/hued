@@ -243,7 +243,7 @@ private fun MainScreenContent(
                         )
                     }
                 }
-                if (state.streakWeeks >= 1) {
+                if (state.streakWeeks >= 1 && state.activePeriod == TimePeriod.WEEK) {
                     Text(
                         text = if (state.streakWeeks == 1) {
                             stringResource(R.string.streak_one_week)
@@ -388,7 +388,7 @@ private fun MainScreenContent(
 
         // On this day — palette from this week, a year ago
         val onThisDay = state.onThisDay
-        if (onThisDay != null) {
+        if (onThisDay != null && state.activePeriod == TimePeriod.WEEK) {
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
