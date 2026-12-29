@@ -1,19 +1,18 @@
 package app.hued.ui.share
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.ui.main.PeriodPaletteUi
-import java.io.File
-import java.io.FileOutputStream
+import androidx.core.graphics.createBitmap
+import kotlin.math.roundToInt
+import androidx.core.graphics.withSave
 
 /**
  * Share card renderer that matches the in-app Compose typography exactly.
@@ -66,17 +65,6 @@ object ShareCardRenderer {
     private val MUTED = android.graphics.Color.rgb(0x50, 0x4E, 0x4C)      // HuedTextMutedResting
     private val MUTED_LIGHT = android.graphics.Color.argb(0xBB, 0x50, 0x4E, 0x4C)
 
-    fun renderAndShare(
-        context: Context,
-        palette: PeriodPaletteUi,
-        period: TimePeriod,
-        isCurrent: Boolean,
-    ) {
-        val bitmap = renderStory(context, palette, period, isCurrent)
-        shareBitmap(context, bitmap)
-        bitmap.recycle()
-    }
-
     fun renderBitmap(
         context: Context,
         palette: PeriodPaletteUi,
@@ -90,7 +78,7 @@ object ShareCardRenderer {
         period: TimePeriod,
         isCurrent: Boolean,
     ): Bitmap {
-        val bitmap = Bitmap.createBitmap(W, H_STORY, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(W, H_STORY)
         val canvas = Canvas(bitmap)
         canvas.drawColor(deriveBgColor(palette))
 
@@ -296,9 +284,9 @@ object ShareCardRenderer {
         top.forEachIndexed { i, (name, color, _) ->
             // Draw swatch
             paint.color = android.graphics.Color.rgb(
-                (color.red * 255).toInt(),
-                (color.green * 255).toInt(),
-                (color.blue * 255).toInt(),
+                (color.red * 255).roundToInt(),
+                (color.green * 255).roundToInt(),
+                (color.blue * 255).roundToInt(),
             )
             val rect = RectF(x, startY, x + swatchW, startY + swatchH)
             canvas.drawRoundRect(rect, swatchRadius, swatchRadius, paint)
@@ -335,28 +323,30 @@ object ShareCardRenderer {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val bandWidth = width / colors.size
 
-        canvas.save()
-        val path = android.graphics.Path()
-        path.addRoundRect(
-            RectF(x, y, x + width, y + height),
-            cornerRadius, cornerRadius,
-            android.graphics.Path.Direction.CW,
-        )
-        canvas.clipPath(path)
+        // withSave restores the clip in a finally block, so a throw mid-draw can't leak the
+        // clip onto whatever is painted next.
+        canvas.withSave {
+            val path = android.graphics.Path()
+            path.addRoundRect(
+                RectF(x, y, x + width, y + height),
+                cornerRadius, cornerRadius,
+                android.graphics.Path.Direction.CW,
+            )
+            clipPath(path)
 
-        colors.forEachIndexed { index, color ->
-            paint.color = android.graphics.Color.rgb(
-                (color.red * 255).toInt(),
-                (color.green * 255).toInt(),
-                (color.blue * 255).toInt(),
-            )
-            canvas.drawRect(
-                x + index * bandWidth, y,
-                x + (index + 1) * bandWidth, y + height,
-                paint,
-            )
+            colors.forEachIndexed { index, color ->
+                paint.color = android.graphics.Color.rgb(
+                    (color.red * 255).roundToInt(),
+                    (color.green * 255).roundToInt(),
+                    (color.blue * 255).roundToInt(),
+                )
+                drawRect(
+                    x + index * bandWidth, y,
+                    x + (index + 1) * bandWidth, y + height,
+                    paint,
+                )
+            }
         }
-        canvas.restore()
     }
 
     private fun drawWordmark(canvas: Canvas, fonts: Fonts) {
@@ -402,34 +392,5 @@ object ShareCardRenderer {
             bold = ResourcesCompat.getFont(context, R.font.outfit_bold)
                 ?: Typeface.create("sans-serif", Typeface.BOLD),
         )
-    }
-
-    // ── Share Intent ──
-
-    private fun shareBitmap(context: Context, bitmap: Bitmap) {
-        val cachePath = File(context.cacheDir, "share_cards")
-        cachePath.mkdirs()
-        val file = File(cachePath, "hued_palette.png")
-
-        FileOutputStream(file).use { stream ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 95, stream)
-        }
-
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file,
-        )
-
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-
-        context.startActivity(Intent.createChooser(shareIntent, null).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        })
     }
 }

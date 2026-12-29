@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -123,7 +124,7 @@ private fun MainScreenContent(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = if (processing.totalFound > 0) {
-                        stringResource(R.string.processing_progress, processing.totalProcessed, processing.totalFound)
+                        pluralStringResource(R.plurals.processing_progress, processing.totalFound, processing.totalProcessed, processing.totalFound)
                     } else {
                         stringResource(R.string.scanning_gallery)
                     },
@@ -236,15 +237,19 @@ private fun MainScreenContent(
                     )
                     if (current.photoCount > 0) {
                         Text(
-                            text = stringResource(R.string.images_count, current.photoCount),
+                            text = pluralStringResource(R.plurals.images_count, current.photoCount, current.photoCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalHuedTextMuted.current.copy(alpha = 0.6f),
                         )
                     }
                 }
-                if (state.streakWeeks >= 2) {
+                if (state.streakWeeks >= 1) {
                     Text(
-                        text = stringResource(R.string.streak_weeks, state.streakWeeks),
+                        text = if (state.streakWeeks == 1) {
+                            stringResource(R.string.streak_one_week)
+                        } else {
+                            pluralStringResource(R.plurals.streak_weeks, state.streakWeeks, state.streakWeeks)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = LocalHuedTextMuted.current.copy(alpha = 0.7f),
                     )

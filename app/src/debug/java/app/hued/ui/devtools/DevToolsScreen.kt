@@ -180,7 +180,7 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
         Button(
             onClick = {
                 val intent = android.content.Intent(context, app.hued.processing.ProcessingService::class.java)
-                context.startForegroundService(intent)
+                androidx.core.content.ContextCompat.startForegroundService(context, intent)
                 onClose()
             },
         ) {

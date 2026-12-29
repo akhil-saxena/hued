@@ -20,8 +20,10 @@ import app.hued.util.DateUtils
 import app.hued.widget.HuedWidget
 import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -56,16 +58,40 @@ class ProcessingService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification("Building your color history..."))
+        startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.processing_notification)))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        serviceScope.launch {
-            processGallery()
-            stopSelf()
+        // A second start request while a run is in flight (new folders confirmed, reprocess tapped,
+        // app relaunched) must NOT start a parallel processGallery() — two runs race on the singleton
+        // checkpoint row and double-extract the same images. Queue a re-run instead.
+        if (processingJob?.isActive == true) {
+            rerunRequested = true
+            return START_STICKY
+        }
+        processingJob = serviceScope.launch {
+            try {
+                do {
+                    rerunRequested = false
+                    processGallery()
+                } while (rerunRequested)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Without this the coroutine dies before stopSelf() and the service is stranded in
+                // the foreground with a permanent "Building your color history…" notification.
+                android.util.Log.e("ProcessingService", "Gallery processing failed", e)
+            } finally {
+                stopSelf()
+            }
         }
         return START_STICKY
     }
+
+    private var processingJob: Job? = null
+
+    @Volatile
+    private var rerunRequested = false
 
     private var paletteDepth: Int = 5
 
@@ -115,6 +141,11 @@ class ProcessingService : Service() {
         val totalFound = allImages.size + alreadyProcessed
         var totalProcessed = alreadyProcessed
 
+        // The watermark already earned by previous runs. Every intermediate checkpoint write has to
+        // carry it forward — writing a checkpoint without it resets the column to its 0 default and
+        // the next launch re-scans and re-extracts the entire gallery.
+        val baseDateAdded = checkpoint?.lastDateAdded ?: 0L
+
         // ── Phase 1: Process current year ──
         // Process current-year images when this is a fresh/complete state (covers incremental new
         // photos). Only skip them while *resuming* an interrupted initial run that already finished
@@ -124,7 +155,9 @@ class ProcessingService : Service() {
         if (shouldProcessCurrentYear) {
             for ((index, image) in currentYearImages.withIndex()) {
                 totalProcessed = processImage(image, totalProcessed, totalFound,
-                    isLast = index == currentYearImages.lastIndex && olderImages.isEmpty())
+                    isLast = index == currentYearImages.lastIndex && olderImages.isEmpty(),
+                    currentYearDone = false,
+                    watermark = baseDateAdded)
             }
 
             // Aggregate current year periods immediately
@@ -141,6 +174,7 @@ class ProcessingService : Service() {
                         totalFound = totalFound,
                         isComplete = olderImages.isEmpty(),
                         currentYearDone = true,
+                        lastDateAdded = baseDateAdded,
                     )
                 )
             }
@@ -150,7 +184,9 @@ class ProcessingService : Service() {
         if (olderImages.isNotEmpty()) {
             for ((index, image) in olderImages.withIndex()) {
                 totalProcessed = processImage(image, totalProcessed, totalFound,
-                    isLast = index == olderImages.lastIndex)
+                    isLast = index == olderImages.lastIndex,
+                    currentYearDone = true,
+                    watermark = baseDateAdded)
             }
 
             // Final full aggregation
@@ -189,6 +225,8 @@ class ProcessingService : Service() {
         currentProcessed: Int,
         totalFound: Int,
         isLast: Boolean,
+        currentYearDone: Boolean,
+        watermark: Long,
     ): Int {
         val extracted = withContext(defaultDispatcher) {
             paletteExtractor.extract(image.uri, paletteDepth)
@@ -216,10 +254,18 @@ class ProcessingService : Service() {
                         totalProcessed = totalProcessed,
                         totalFound = totalFound,
                         isComplete = isLast,
+                        // Both of these were previously left at their defaults, so every 5th image
+                        // wiped the watermark and flipped currentYearDone back to false — which also
+                        // made the UI flap between "initial processing" and "updating history".
+                        currentYearDone = currentYearDone,
+                        lastDateAdded = watermark,
                     )
                 )
             }
-            updateNotification("Building your color history... ${totalProcessed}/${totalFound}")
+            updateNotification(
+                getString(R.string.processing_notification) + "  " +
+                    getString(R.string.count_of_total, totalProcessed, totalFound),
+            )
         }
 
         // Aggregate periodically for older images
@@ -331,10 +377,10 @@ class ProcessingService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Processing",
+                getString(R.string.channel_processing_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Gallery processing progress"
+                description = getString(R.string.channel_processing_description)
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)

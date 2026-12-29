@@ -3,12 +3,10 @@ package app.hued.di
 import android.content.Context
 import androidx.room.Room
 import app.hued.data.local.HuedDatabase
-import app.hued.data.local.dao.DelightStateDao
 import app.hued.data.local.dao.ExcludedFolderDao
 import app.hued.data.local.dao.PaletteResultDao
 import app.hued.data.local.dao.PeriodPaletteDao
 import app.hued.data.local.dao.ProcessingCheckpointDao
-import app.hued.data.local.dao.StreakDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -28,11 +26,9 @@ object DatabaseModule {
             HuedDatabase::class.java,
             "hued-database",
         )
-            .addMigrations(
-                HuedDatabase.MIGRATION_1_2,
-                HuedDatabase.MIGRATION_2_3,
-                HuedDatabase.MIGRATION_3_4,
-            )
+            // Spread the canonical list so a new migration is picked up by declaring it once,
+            // rather than having to remember to add it here as well.
+            .addMigrations(*HuedDatabase.ALL_MIGRATIONS)
             .build()
 
     @Provides
@@ -40,12 +36,6 @@ object DatabaseModule {
 
     @Provides
     fun providePeriodPaletteDao(db: HuedDatabase): PeriodPaletteDao = db.periodPaletteDao()
-
-    @Provides
-    fun provideStreakDao(db: HuedDatabase): StreakDao = db.streakDao()
-
-    @Provides
-    fun provideDelightStateDao(db: HuedDatabase): DelightStateDao = db.delightStateDao()
 
     @Provides
     fun provideProcessingCheckpointDao(db: HuedDatabase): ProcessingCheckpointDao = db.processingCheckpointDao()

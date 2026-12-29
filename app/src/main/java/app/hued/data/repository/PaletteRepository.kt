@@ -14,8 +14,6 @@ interface PaletteRepository {
 
     fun getLatestPalette(type: TimePeriod): Flow<PeriodPaletteEntity?>
 
-    suspend fun getPaletteForPeriod(type: TimePeriod, startEpochDay: Long, endEpochDay: Long): PeriodPaletteEntity?
-
     suspend fun getPaletteByStart(type: TimePeriod, startEpochDay: Long): PeriodPaletteEntity?
 
     suspend fun getWeekStartDates(): List<Long>
@@ -31,8 +29,6 @@ interface PaletteRepository {
     suspend fun savePalette(palette: PeriodPaletteEntity)
 
     suspend fun savePaletteResult(result: PaletteResultEntity)
-
-    suspend fun savePaletteResults(results: List<PaletteResultEntity>)
 
     suspend fun getResultsForPeriod(startTimestamp: Long, endTimestamp: Long): List<PaletteResultEntity>
 

@@ -86,10 +86,10 @@ class MondayNotificationWorker @AssistedInject constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Weekly Palette",
+                context.getString(R.string.channel_weekly_name),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Your weekly color palette notification"
+                description = context.getString(R.string.channel_weekly_description)
             }
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)

@@ -12,6 +12,9 @@ import androidx.core.content.res.ResourcesCompat
 import app.hued.R
 import java.io.File
 import java.io.FileOutputStream
+import androidx.core.graphics.createBitmap
+import kotlin.math.roundToInt
+import androidx.core.graphics.withSave
 
 /**
  * Exports all share card layout variants as PNGs for review.
@@ -63,13 +66,19 @@ object ShareCardExporter {
     )
     private const val poetic = "dust and gold and quiet blue"
 
+    /** Returns the directory the cards were written to, or null if it could not be created. */
+    fun exportDir(context: Context): File? {
+        // getExternalStoragePublicDirectory(DIRECTORY_DOWNLOADS) is unwritable under scoped storage
+        // from API 29 without extra permissions, so every export silently failed on modern devices.
+        // The app-specific external dir needs no permission on any API level and is still reachable
+        // over adb/Files for reviewing the output.
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "hued_share_exports")
+        return if (dir.exists() || dir.mkdirs()) dir else null
+    }
+
     fun exportAll(context: Context): Int {
         val fonts = loadFonts(context)
-        val dir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "hued_share_exports",
-        )
-        dir.mkdirs()
+        val dir = exportDir(context) ?: return 0
 
         val cards = listOf(
             "01_this_week" to renderWeekMonth(fonts, smallLabel = "This Week", bigLabel = "Mar 31 \u2013 Apr 6"),
@@ -92,7 +101,7 @@ object ShareCardExporter {
     // ── A1: Week/Month ──
 
     private fun renderWeekMonth(fonts: Fonts, smallLabel: String, bigLabel: String): Bitmap {
-        val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(W, H)
         val canvas = Canvas(bitmap)
         canvas.drawColor(BG)
 
@@ -145,7 +154,7 @@ object ShareCardExporter {
     // ── D1: Year ──
 
     private fun renderYear(fonts: Fonts, year: String, photoCount: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(W, H)
         val canvas = Canvas(bitmap)
         canvas.drawColor(BG)
 
@@ -205,20 +214,20 @@ object ShareCardExporter {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val bandW = width / colors.size
 
-        canvas.save()
-        val path = android.graphics.Path()
-        path.addRoundRect(RectF(x, y, x + width, y + height), cornerRadius, cornerRadius, android.graphics.Path.Direction.CW)
-        canvas.clipPath(path)
+        canvas.withSave {
+            val path = android.graphics.Path()
+            path.addRoundRect(RectF(x, y, x + width, y + height), cornerRadius, cornerRadius, android.graphics.Path.Direction.CW)
+            clipPath(path)
 
-        colors.forEachIndexed { i, color ->
-            paint.color = android.graphics.Color.rgb(
-                (color.red * 255).toInt(),
-                (color.green * 255).toInt(),
-                (color.blue * 255).toInt(),
-            )
-            canvas.drawRect(x + i * bandW, y, x + (i + 1) * bandW, y + height, paint)
+            colors.forEachIndexed { i, color ->
+                paint.color = android.graphics.Color.rgb(
+                    (color.red * 255).roundToInt(),
+                    (color.green * 255).roundToInt(),
+                    (color.blue * 255).roundToInt(),
+                )
+                drawRect(x + i * bandW, y, x + (i + 1) * bandW, y + height, paint)
+            }
         }
-        canvas.restore()
     }
 
     private fun drawWordmark(canvas: Canvas, fonts: Fonts) {

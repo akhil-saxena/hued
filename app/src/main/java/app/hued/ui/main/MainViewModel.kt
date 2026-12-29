@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -237,7 +238,7 @@ class MainViewModel @Inject constructor(
                         )
                     }
                     val intent = Intent(context, ProcessingService::class.java)
-                    context.startForegroundService(intent)
+                    ContextCompat.startForegroundService(context, intent)
                 }
             }
             is MainEvent.ToggleNewFolder -> {
@@ -299,7 +300,7 @@ class MainViewModel @Inject constructor(
     private fun startProcessing() {
         _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
         val intent = Intent(context, ProcessingService::class.java)
-        context.startForegroundService(intent)
+        ContextCompat.startForegroundService(context, intent)
         // Schedule weekly Monday notifications
         notificationScheduler.scheduleWeeklyRefresh()
     }
@@ -353,10 +354,14 @@ class MainViewModel @Inject constructor(
         } else {
             // No new folders — check if there are actually new images before starting service
             val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
-            val sinceTimestamp = checkpoint?.lastTimestamp ?: 0L
+            // scanGallery() filters on DATE_ADDED, so it needs the DATE_ADDED watermark. Passing
+            // lastTimestamp (a DATE_TAKEN value) compared two different clocks: photos whose
+            // DATE_TAKEN is older than their DATE_ADDED (imports, restored backups) looked "new"
+            // forever, so every launch kicked off a pointless processing run.
+            val sinceDateAdded = checkpoint?.lastDateAdded ?: 0L
             val excludedFolders = withContext(Dispatchers.IO) { paletteRepository.getExcludedFolders() }
             val newImages = withContext(Dispatchers.IO) {
-                galleryScanner.scanGallery(excludedFolders, sinceTimestamp)
+                galleryScanner.scanGallery(excludedFolders, sinceDateAdded)
             }
             if (newImages.isNotEmpty()) {
                 startIncrementalProcessing()
@@ -366,7 +371,7 @@ class MainViewModel @Inject constructor(
 
     private fun startIncrementalProcessing() {
         val intent = Intent(context, ProcessingService::class.java)
-        context.startForegroundService(intent)
+        ContextCompat.startForegroundService(context, intent)
     }
 
     /** Recompute the streak count and the "a year ago this week" memory. */

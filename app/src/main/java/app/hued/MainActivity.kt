@@ -4,8 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import app.hued.ui.HuedApp
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -21,10 +24,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Share cards are throwaway files handed to other apps. Clearing them is housekeeping, not
+     * startup work — doing the listFiles()/delete() walk inline on the main thread delayed the
+     * first frame for as long as the directory took to enumerate.
+     */
     private fun cleanShareCache() {
-        val cacheDir = java.io.File(cacheDir, "share_cards")
-        if (cacheDir.exists()) {
-            cacheDir.listFiles()?.forEach { it.delete() }
+        val dir = java.io.File(cacheDir, "share_cards")
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                if (dir.exists()) dir.listFiles()?.forEach { it.delete() }
+            }.onFailure {
+                android.util.Log.w("MainActivity", "Failed to clean share cache", it)
+            }
         }
     }
 }

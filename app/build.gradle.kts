@@ -66,6 +66,10 @@ android {
     }
 
     compileOptions {
+        // java.time is API 26+, but minSdk is 23. Without desugaring, every LocalDate/Duration call
+        // — DateUtils, the ViewModel, the processing service, the widget — throws
+        // NoClassDefFoundError on Android 6.0/7.0/7.1, so the app cannot start at all there.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -82,9 +86,21 @@ android {
     room {
         schemaDirectory("$projectDir/schemas")
     }
+
+    testOptions {
+        unitTests {
+            // junit-jupiter was on the test classpath but Gradle still ran the JUnit 4 runner, so
+            // every JUnit 5 test was silently skipped — `test` reported success having executed
+            // nothing. Without this the unit tests below do not run.
+            all { it.useJUnitPlatform() }
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
     // Compose BOM
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)
@@ -140,11 +156,17 @@ dependencies {
     // Testing
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.mockk)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Robolectric was declared here but cannot run under the JUnit 5 platform without a separate
+    // extension, so it was dead weight on the test classpath. Anything needing real Android
+    // framework classes (Color, Palette, SQLite) lives in androidTest instead.
     androidTestImplementation(composeBom)
     androidTestImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
     androidTestImplementation(libs.benchmark.macro.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    // room-testing was declared for unit tests only, so MigrationTestHelper — which needs a real
+    // device/emulator SQLite — had no way to run.
+    androidTestImplementation(libs.room.testing)
 }

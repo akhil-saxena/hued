@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.sqrt
+import androidx.core.graphics.toColorInt
 
 class ColorAggregator @Inject constructor(
     private val colorNamer: ColorNamer,
@@ -56,7 +57,7 @@ class ColorAggregator @Inject constructor(
         // 3. Separate colorful clusters from grey/neutral ones
         val (colorful, neutral) = clusters.partition { cluster ->
             val hsl = FloatArray(3)
-            ColorUtils.colorToHSL(Color.parseColor(cluster.representativeHex), hsl)
+            ColorUtils.colorToHSL(cluster.representativeHex.toColorInt(), hsl)
             hsl[1] >= 0.15f && hsl[2] in 0.10f..0.90f
         }
 
@@ -64,7 +65,7 @@ class ColorAggregator @Inject constructor(
         val ranked = colorful
             .sortedByDescending { cluster ->
                 val hsl = FloatArray(3)
-                ColorUtils.colorToHSL(Color.parseColor(cluster.representativeHex), hsl)
+                ColorUtils.colorToHSL(cluster.representativeHex.toColorInt(), hsl)
                 val satBoost = 1.0 + hsl[1].toDouble() * hsl[1].toDouble() * 4.0
                 cluster.totalCount * satBoost
             }
@@ -138,7 +139,7 @@ class ColorAggregator @Inject constructor(
 
     private fun hexToLab(hex: String): DoubleArray? {
         return try {
-            val color = Color.parseColor(hex)
+            val color = hex.toColorInt()
             val lab = DoubleArray(3)
             ColorUtils.colorToLAB(color, lab)
             lab

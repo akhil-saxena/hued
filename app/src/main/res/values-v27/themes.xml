@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- windowLightNavigationBar only exists from API 27; declaring it in values/ made lint fail
+         the build and had no effect on older platforms anyway. -->
+    <style name="Theme.Hued" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F8F7F5</item>
+        <item name="android:statusBarColor">#F8F7F5</item>
+        <item name="android:navigationBarColor">#F8F7F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import app.hued.data.DevToolsSettingsProvider
 import app.hued.data.local.entity.PaletteResultEntity
+import app.hued.data.local.entity.ProcessingCheckpointEntity
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.util.DateUtils
@@ -53,14 +54,28 @@ class ProcessingWorker @AssistedInject constructor(
             paletteRepository.savePaletteResult(entity)
         }
 
-        // Advance the watermark so we don't re-scan these next week
+        // Advance the watermark so we don't re-scan these next week. When no checkpoint exists yet
+        // (the weekly worker beat the initial ProcessingService run, or that run never completed)
+        // the old `checkpoint != null` guard silently skipped the write, so the watermark stayed at
+        // 0 and this worker re-extracted the entire gallery every single week.
         val maxDateAdded = images.maxOfOrNull { it.dateAdded } ?: 0L
-        if (checkpoint != null && maxDateAdded > checkpoint.lastDateAdded) {
-            paletteRepository.saveCheckpoint(checkpoint.copy(lastDateAdded = maxDateAdded))
+        if (maxDateAdded > (checkpoint?.lastDateAdded ?: 0L)) {
+            paletteRepository.saveCheckpoint(
+                checkpoint?.copy(lastDateAdded = maxDateAdded) ?: ProcessingCheckpointEntity(
+                    lastMediaStoreId = 0,
+                    lastTimestamp = images.maxOfOrNull { it.timestamp } ?: 0L,
+                    totalProcessed = images.size,
+                    totalFound = images.size,
+                    isComplete = true,
+                    currentYearDone = true,
+                    lastDateAdded = maxDateAdded,
+                ),
+            )
         }
 
-        // Re-aggregate current week + refresh the widget
-        aggregateCurrentWeek(paletteDepth)
+        // Re-aggregate the periods the new photos land in, then refresh the widget. Re-aggregating
+        // only the week left the month and year views stale until a full reprocess.
+        aggregateCurrentPeriods(paletteDepth)
         try {
             HuedWidget().updateAll(applicationContext)
         } catch (e: Exception) {
@@ -70,18 +85,31 @@ class ProcessingWorker @AssistedInject constructor(
         return Result.success()
     }
 
-    private suspend fun aggregateCurrentWeek(maxColors: Int) {
+    private suspend fun aggregateCurrentPeriods(maxColors: Int) {
         val now = LocalDate.now()
-        val startOfWeek = DateUtils.startOfWeek(now)
-        val endOfWeek = startOfWeek.plusDays(7)
+        val weekStart = DateUtils.startOfWeek(now)
+        val monthStart = DateUtils.startOfMonth(now)
+        val yearStart = DateUtils.startOfYear(now)
 
-        val startTimestamp = startOfWeek.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val endTimestamp = endOfWeek.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        aggregatePeriod(TimePeriod.WEEK, weekStart, weekStart.plusDays(7), maxColors)
+        aggregatePeriod(TimePeriod.MONTH, monthStart, monthStart.plusMonths(1), maxColors)
+        aggregatePeriod(TimePeriod.YEAR, yearStart, yearStart.plusYears(1), maxColors)
+    }
+
+    private suspend fun aggregatePeriod(
+        type: TimePeriod,
+        start: LocalDate,
+        end: LocalDate,
+        maxColors: Int,
+    ) {
+        val zone = ZoneId.systemDefault()
+        val startTimestamp = start.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endTimestamp = end.atStartOfDay(zone).toInstant().toEpochMilli()
 
         val results = paletteRepository.getResultsForPeriod(startTimestamp, endTimestamp)
         if (results.isNotEmpty()) {
-            val palette = colorAggregator.aggregate(results, TimePeriod.WEEK, startOfWeek, endOfWeek, maxColors)
-            paletteRepository.deletePaletteForPeriod(TimePeriod.WEEK, startOfWeek.toEpochDay())
+            val palette = colorAggregator.aggregate(results, type, start, end, maxColors)
+            paletteRepository.deletePaletteForPeriod(type, start.toEpochDay())
             paletteRepository.savePalette(palette)
         }
     }
