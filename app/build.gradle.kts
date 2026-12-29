@@ -23,7 +23,8 @@ android {
 
     defaultConfig {
         applicationId = "app.hued"
-        minSdk = 23
+        // 24, not lower: Play's automatic protection refuses bundles below Android 7.0.
+        minSdk = 24
         targetSdk = 36
         versionCode = 10
         versionName = "1.2.0"
@@ -66,9 +67,9 @@ android {
     }
 
     compileOptions {
-        // java.time is API 26+, but minSdk is 23. Without desugaring, every LocalDate/Duration call
+        // java.time is API 26+, but minSdk is 24. Without desugaring, every LocalDate/Duration call
         // — DateUtils, the ViewModel, the processing service, the widget — throws
-        // NoClassDefFoundError on Android 6.0/7.0/7.1, so the app cannot start at all there.
+        // NoClassDefFoundError on Android 7.0/7.1, so the app cannot start at all there.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
