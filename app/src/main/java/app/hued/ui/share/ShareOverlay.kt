@@ -1,5 +1,8 @@
 package app.hued.ui.share
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import app.hued.ui.main.PaletteMath
 import app.hued.ui.main.copyToClipboard
 import androidx.compose.foundation.layout.padding
@@ -70,7 +73,10 @@ fun ShareOverlay(
     val context = LocalContext.current
     ShareOverlay(
         key = palette,
-        render = { dark -> ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark) },
+        formats = ShareFormat.entries,
+        render = { format, dark ->
+            ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark, format)
+        },
         copyText = PaletteMath.asText(palette.periodLabel, palette.colorNames, palette.hexCodes),
         onDismiss = onDismiss,
     )
@@ -80,12 +86,14 @@ fun ShareOverlay(
  * Previews an image made by [render] and offers to save it, set it as wallpaper or share it.
  *
  * @param key re-renders when it changes.
+ * @param formats the shapes on offer; with more than one, a row of choices appears under the preview.
  * @param copyText when given, a "copy colors" link puts this text on the clipboard.
  */
 @Composable
 fun ShareOverlay(
     key: Any?,
-    render: (dark: Boolean) -> Bitmap,
+    formats: List<ShareFormat> = listOf(ShareFormat.STORY),
+    render: (format: ShareFormat, dark: Boolean) -> Bitmap,
     copyText: String? = null,
     onDismiss: () -> Unit,
 ) {
@@ -96,14 +104,15 @@ fun ShareOverlay(
     val scope = rememberCoroutineScope()
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var stage by remember { mutableIntStateOf(0) }
+    var format by remember { mutableStateOf(formats.first()) }
 
     // The card follows the app: a dark canvas when the app is dark.
     val dark = isSystemInDarkTheme()
 
-    LaunchedEffect(key, dark) {
+    LaunchedEffect(key, dark, format) {
         bitmap = withContext(Dispatchers.Default) {
             try {
-                render(dark)
+                render(format, dark)
             } catch (e: Exception) {
                 android.util.Log.e("ShareOverlay", "Failed to render share card", e)
                 null
@@ -114,7 +123,7 @@ fun ShareOverlay(
     }
 
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (stage >= 1) 0.85f else 0f,
+        targetValue = if (stage >= 1) 0.93f else 0f,
         animationSpec = tween(300),
         label = "scrim",
     )
@@ -152,28 +161,61 @@ fun ShareOverlay(
                     .alpha(cardAlpha),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val currentBitmap = bitmap
-                if (currentBitmap != null) {
-                    Image(
-                        bitmap = currentBitmap.asImageBitmap(),
-                        contentDescription = stringResource(R.string.cd_share_card),
-                        modifier = Modifier
-                            .fillMaxWidth(0.72f)
-                            .aspectRatio(9f / 16f)
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Fit,
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.72f)
-                            .aspectRatio(9f / 16f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(HuedCanvasResting.copy(alpha = 0.3f)),
-                    )
+                // The preview takes the shape of the image itself, inside a box that fits every
+                // format, so switching between them never moves the buttons underneath.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .aspectRatio(9f / 16f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val currentBitmap = bitmap
+                    if (currentBitmap != null) {
+                        Image(
+                            bitmap = currentBitmap.asImageBitmap(),
+                            contentDescription = stringResource(R.string.cd_share_card),
+                            modifier = Modifier
+                                .aspectRatio(
+                                    ratio = currentBitmap.width.toFloat() / currentBitmap.height,
+                                    // Taller than the box (a long phone screen): fit by height.
+                                    matchHeightConstraintsFirst = currentBitmap.width * 16 < currentBitmap.height * 9,
+                                )
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Fit,
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(HuedCanvasResting.copy(alpha = 0.3f)),
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                if (formats.size > 1) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        formats.forEach { option ->
+                            val selected = option == format
+                            Text(
+                                text = stringResource(option.labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = if (selected) 1f else 0.55f),
+                                textDecoration = if (selected) TextDecoration.Underline else null,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .selectable(selected = selected, role = Role.Tab) { format = option }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                } else {
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                Spacer(Modifier.height(10.dp))
 
                 // PNG-encoding a 1080×1920 bitmap and writing it to disk takes well over a frame
                 // budget. Doing that in onClick froze the UI on every save/share/wallpaper tap.

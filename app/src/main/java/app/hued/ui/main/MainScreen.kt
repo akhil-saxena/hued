@@ -309,11 +309,7 @@ private fun HomeContent(
                 }
 
                 // Then and now: the same week, or the same month, one year back.
-                val yearAgo = when (state.activePeriod) {
-                    TimePeriod.WEEK -> state.onThisDay
-                    TimePeriod.MONTH -> state.yearAgoMonth
-                    TimePeriod.YEAR -> null
-                }
+                val yearAgo = state.yearAgo[state.activePeriod]
                 if (yearAgo != null) {
                     item(key = "yearAgo") {
                         YearAgo(
@@ -392,6 +388,7 @@ private fun Hero(
         when (state.activePeriod) {
             TimePeriod.WEEK -> stringResource(R.string.this_week)
             TimePeriod.MONTH -> stringResource(R.string.this_month)
+            TimePeriod.SEASON -> stringResource(R.string.this_season)
             TimePeriod.YEAR -> stringResource(R.string.this_year)
         }
     } else {
@@ -544,7 +541,14 @@ private fun YearAgo(
     onOpenColor: (index: Int) -> Unit,
 ) {
     val stripHeight by animateDpAsState(if (isOpen) 168.dp else 32.dp, tween(280), label = "yearAgo")
-    val periodWord = stringResource(if (period == TimePeriod.MONTH) R.string.period_month else R.string.period_week)
+    val periodWord = stringResource(
+        when (period) {
+            TimePeriod.WEEK -> R.string.period_week
+            TimePeriod.MONTH -> R.string.period_month
+            TimePeriod.SEASON -> R.string.period_season
+            TimePeriod.YEAR -> R.string.period_year
+        },
+    )
 
     Column(
         modifier = Modifier

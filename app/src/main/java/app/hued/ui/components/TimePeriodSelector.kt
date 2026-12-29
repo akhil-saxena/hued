@@ -38,6 +38,7 @@ import app.hued.ui.theme.LocalHuedTextMuted
 private fun TimePeriod.labelRes(): Int = when (this) {
     TimePeriod.WEEK -> R.string.period_week
     TimePeriod.MONTH -> R.string.period_month
+    TimePeriod.SEASON -> R.string.period_season
     TimePeriod.YEAR -> R.string.period_year
 }
 

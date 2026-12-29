@@ -48,14 +48,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.hued.BuildConfig
 import app.hued.R
+import app.hued.data.AutoWallpaper
 import app.hued.data.DevToolsSettings
 import app.hued.data.DevToolsSettingsProvider
+import app.hued.ui.components.HuedSegmented
 import app.hued.ui.components.HuedStepper
 import app.hued.ui.components.HuedSwitch
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.ScreenHeader
 import app.hued.ui.folders.FolderUiState
 import app.hued.ui.theme.LocalHuedTextFaint
+import app.hued.wallpaper.WallpaperUpdater
 import app.hued.ui.theme.LocalHuedTextMuted
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -67,6 +70,7 @@ import kotlinx.coroutines.launch
 @InstallIn(SingletonComponent::class)
 interface SettingsEntryPoint {
     fun devToolsSettingsProvider(): DevToolsSettingsProvider
+    fun wallpaperUpdater(): WallpaperUpdater
 }
 
 private val PALETTE_DEPTH_RANGE = 3..15
@@ -199,6 +203,37 @@ fun SettingsScreen(
             ) { scope.launch { settingsProvider.setWeightedBands(it) } },
         ) {
             HuedSwitch(checked = settings.weightedBands)
+        }
+
+        // The wallpaper follows the week. Nothing changes until this is switched on, and the first
+        // palette is applied the moment it is.
+        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+            Text(
+                stringResource(R.string.auto_wallpaper),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                stringResource(R.string.auto_wallpaper_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextFaint.current,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            HuedSegmented(
+                options = listOf(
+                    stringResource(R.string.auto_wallpaper_off),
+                    stringResource(R.string.auto_wallpaper_lock),
+                    stringResource(R.string.auto_wallpaper_both),
+                ),
+                selectedIndex = settings.autoWallpaper.ordinal,
+                onSelect = { index ->
+                    scope.launch {
+                        settingsProvider.setAutoWallpaper(AutoWallpaper.entries[index])
+                        entryPoint.wallpaperUpdater().refresh()
+                    }
+                },
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

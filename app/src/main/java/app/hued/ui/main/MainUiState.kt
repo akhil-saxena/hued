@@ -55,10 +55,8 @@ data class MainUiState(
     val streakWeeks: Int = 0,
     // A gentle "delight moment" for the current hero palette (monochrome week, new year, …). Null = none.
     val delightMessage: String? = null,
-    // The palette from this week, one year ago (on-this-day memory). Null = none.
-    val onThisDay: PeriodPaletteUi? = null,
-    // The palette from this month, one year ago. Null = none.
-    val yearAgoMonth: PeriodPaletteUi? = null,
+    // The same week, month and season one year back, where a palette exists for it.
+    val yearAgo: Map<TimePeriod, PeriodPaletteUi> = emptyMap(),
     // The colour sheet: one colour of one palette, and the photos it came from. Null = closed.
     val colorSheet: ColorSheetUi? = null,
     // Offer the Monday notification, once, after the first palette exists.
