@@ -1,49 +1,44 @@
-# Play Store Screenshots Guide
+# Play Store screenshots
 
-Generate these 5-8 screenshots at 1080x1920 (9:16 portrait).
-Use the actual app on a device with real photo data for authentic palettes.
+Each store image is a capture of the app in a dark rounded frame on a soft tint, with a headline
+above and a line of explanation below. They are built, along with the feature graphic, by:
 
-## Screenshot 1: Hero
-**What to capture:** Main screen with current week palette, color names expanded, poetic description visible
-**Text overlay:** "your life in color"
-**Why:** First impression. Shows the core value immediately.
+```
+python3 publishing/compose_store_screenshots.py
+```
 
-## Screenshot 2: Time Periods
-**What to capture:** Month view showing a rich palette, then swipe to year view
-**Text overlay:** "week. month. year."
-**Why:** Shows the time-switching feature.
+The script reads `publishing/screenshots/raw/` and writes `phone/`, `tablet/` and `foldable/`
+beside it. Headlines, tints and sizes are all in the script. It needs Pillow (`pip install pillow`).
 
-## Screenshot 3: Color Names
-**What to capture:** Expanded hero card showing top 3 color swatches + full 5-color list with names
-**Text overlay:** "31,000 color names"
-**Why:** The naming feature is a differentiator.
+## What Play accepts
 
-## Screenshot 4: Share Card
-**What to capture:** Share overlay showing the rendered 9:16 card with save/share/close pills
-**Text overlay:** "share your palette"
-**Why:** Shareability is a core feature.
+- Phone images may be at most twice as tall as they are wide, so a 20:9 screen is framed inside a
+  1080x2160 canvas; the raw capture is never uploaded as it is.
+- Foldables want the unfolded screen at 1:1 and at 4:3, and the folded cover screen in portrait at
+  10:16. The script outputs exactly those shapes.
 
-## Screenshot 5: History
-**What to capture:** Scrolled down to earlier section showing multiple historical palette strips
-**Text overlay:** "scroll through your color history"
-**Why:** Shows depth and the chronological story.
+## Capturing a new raw set
 
-## Screenshot 6: Settings
-**What to capture:** Settings page showing palette depth slider, weighted bands, folder toggles
-**Text overlay:** "your colors, your way"
-**Why:** Shows customization without complexity.
+Set the emulator to each size, then capture with `adb exec-out screencap -p > name.png`.
 
-## Screenshot 7: Processing
-**What to capture:** Initial processing screen showing "247 of 789 images"
-**Text overlay:** "all processing on-device"
-**Why:** Privacy messaging.
+| Prefix | `adb shell wm size` | `adb shell wm density` |
+|---|---|---|
+| `phone_` | 1080x2400 | reset |
+| `tab_` | 1600x2560 | 320 |
+| `sq_` | 1840x1840 | 420 |
+| `f43_` | 2208x1656 | 420 |
+| `cover_` | 1080x2092 | 420 |
 
-## Screenshot 8: Widget
-**What to capture:** Home screen with hued widget showing weekly palette strip
-**Text overlay:** "always on your home screen"
-**Why:** Widget is a retention feature.
+Clean the status bar first with Android's demo mode:
 
----
+```
+adb shell settings put global sysui_demo_allowed 1
+adb shell am broadcast -a com.android.systemui.demo -e command enter
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+```
 
-## Feature Graphic (1024x500)
-**Design:** Cream background (#F8F7F5), five-color palette strip across the center, "hued" wordmark in Outfit Light above, "your life in color" tagline below in muted text. Same aesthetic as the share cards.
+Leave it with `-e command exit`, and put the emulator back with `adb shell wm size reset`.
+
+The 1.2.0 set was captured with generated palettes, not a real photo library. Replace it with
+captures from a real library when one is to hand.

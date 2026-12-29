@@ -12,5 +12,5 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="86400000"
     android:widgetCategory="home_screen"
-    android:previewImage="@drawable/widget_preview"
+    android:previewImage="@drawable/widget_preview_square"
     android:description="@string/widget_square_description" />

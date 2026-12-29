@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Splash screen / system theme only — Compose handles all UI theming -->
+    <!-- Splash screen / system theme only — Compose handles all UI theming.
+         No statusBarColor or navigationBarColor: the app draws edge to edge, those attributes are
+         deprecated from Android 15, and enableEdgeToEdge() keeps the bars transparent. -->
     <style name="Theme.Hued" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F8F7F5</item>
-        <item name="android:statusBarColor">#F8F7F5</item>
-        <item name="android:navigationBarColor">#F8F7F5</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

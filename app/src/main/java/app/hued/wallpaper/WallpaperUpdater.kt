@@ -3,7 +3,6 @@ package app.hued.wallpaper
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Rect
-import android.os.Build
 import android.util.Log
 import app.hued.data.AutoWallpaper
 import app.hued.data.DevToolsSettingsProvider
@@ -54,20 +53,13 @@ class WallpaperUpdater @Inject constructor(
 
             val manager = WallpaperManager.getInstance(context)
             val bitmap = ShareCardRenderer.renderWallpaper(context, colors, weights)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                val where = when (target) {
-                    AutoWallpaper.LOCK_AND_HOME -> WallpaperManager.FLAG_LOCK or WallpaperManager.FLAG_SYSTEM
-                    else -> WallpaperManager.FLAG_LOCK
-                }
-                // Name the whole image as the part to show. Left to itself the system picks its own
-                // crop, which can zoom in and push the outer colours off screen.
-                manager.setBitmap(bitmap, Rect(0, 0, bitmap.width, bitmap.height), true, where)
-            } else {
-                // Android 6 has one wallpaper for both screens, so "lock screen only" can't be
-                // honoured there; leave the wallpaper alone rather than change the home screen.
-                if (target != AutoWallpaper.LOCK_AND_HOME) return@withContext false
-                manager.setBitmap(bitmap)
+            val where = when (target) {
+                AutoWallpaper.LOCK_AND_HOME -> WallpaperManager.FLAG_LOCK or WallpaperManager.FLAG_SYSTEM
+                else -> WallpaperManager.FLAG_LOCK
             }
+            // Name the whole image as the part to show. Left to itself the system picks its own
+            // crop, which can zoom in and push the outer colours off screen.
+            manager.setBitmap(bitmap, Rect(0, 0, bitmap.width, bitmap.height), true, where)
             bitmap.recycle()
             settingsProvider.setLastAppliedWallpaper(key)
             true

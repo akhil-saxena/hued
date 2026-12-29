@@ -4,8 +4,6 @@
          flash before Compose draws. Compose handles all in-app theming. -->
     <style name="Theme.Hued" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#141312</item>
-        <item name="android:statusBarColor">#141312</item>
-        <item name="android:navigationBarColor">#141312</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
