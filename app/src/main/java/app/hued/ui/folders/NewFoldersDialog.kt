@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.ui.components.PillButton
+import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 @Composable
@@ -95,13 +96,13 @@ private fun FolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit) {
                 text = folder.displayName,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (folder.isIncluded) MaterialTheme.colorScheme.onBackground
-                    else LocalHuedTextMuted.current.copy(alpha = 0.35f),
+                    else LocalHuedTextFaint.current,
             )
         }
         Text(
             text = "${folder.photoCount}",
             style = MaterialTheme.typography.bodySmall,
-            color = LocalHuedTextMuted.current.copy(alpha = if (folder.isIncluded) 0.5f else 0.2f),
+            color = LocalHuedTextFaint.current,
         )
     }
 }

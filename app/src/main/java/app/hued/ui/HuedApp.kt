@@ -42,6 +42,7 @@ import app.hued.ui.onboarding.OnboardingScreen
 import app.hued.ui.folders.NewFoldersDialog
 import app.hued.ui.share.ShareOverlay
 import app.hued.ui.theme.HuedTheme
+import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 @Composable
@@ -80,7 +81,7 @@ fun HuedApp(openWeekly: Boolean = false) {
         state.currentPalette == null &&
         state.processingState is app.hued.data.model.ProcessingState.Ready
 
-    HuedTheme {
+    HuedTheme(dominantColor = state.currentPalette?.heaviestColor) {
         if (!state.isInitialized) {
             SplashScreen()
             return@HuedTheme
@@ -188,7 +189,7 @@ private fun SplashScreen() {
             Text(
                 text = "v${app.hued.BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextMuted.current.copy(alpha = 0.5f),
+                color = LocalHuedTextFaint.current,
             )
         }
     }

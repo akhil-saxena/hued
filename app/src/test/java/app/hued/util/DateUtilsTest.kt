@@ -140,15 +140,15 @@ class DateUtilsTest {
         }
 
         @Test
-        fun `week spanning two months names both`() {
+        fun `week spanning two months shortens both names`() {
             // Mon 2026-08-31 → Sun 2026-09-06
-            assertEquals("31 August – 6 September 2026", DateUtils.formatWeek(LocalDate.of(2026, 8, 31)))
+            assertEquals("31 Aug – 6 Sep 2026", DateUtils.formatWeek(LocalDate.of(2026, 8, 31)))
         }
 
         @Test
         fun `week spanning a year boundary reports the ending year`() {
             // Mon 2026-12-28 → Sun 2027-01-03
-            assertEquals("28 December – 3 January 2027", DateUtils.formatWeek(LocalDate.of(2026, 12, 28)))
+            assertEquals("28 Dec – 3 Jan 2027", DateUtils.formatWeek(LocalDate.of(2026, 12, 28)))
         }
 
         @Test

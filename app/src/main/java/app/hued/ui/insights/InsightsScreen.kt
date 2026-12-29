@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,14 +32,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
 import app.hued.ui.components.PaletteStrip
-import app.hued.ui.components.PillButton
+import app.hued.ui.components.ScreenHeader
+import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
+import app.hued.ui.theme.inkOn
+import app.hued.util.DateUtils
 import app.hued.util.toComposeColor
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -50,6 +53,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -58,14 +64,37 @@ interface InsightsEntryPoint {
     fun colorNamer(): ColorNamer
 }
 
+private const val BARCODE_WEEKS = 52
+
 private data class InsightsData(
-    val favoriteColorHex: String?,
+    val favoriteColor: Color?,
     val favoriteColorName: String?,
+    val favoriteColorHex: String?,
     val totalPhotos: Int,
     val weeksTracked: Int,
-    val yearColorsHex: List<String>,
+    val longestStreak: Int,
+    // Oldest first. Null marks a week with no photos.
+    val weeklyColors: List<Color?>,
+    val barcodeStart: LocalDate,
+    val barcodeEnd: LocalDate,
+    val yearLabel: String,
+    val yearColors: List<Color>,
     val yearColorNames: List<String>,
+    val yearColorWeights: List<Float>,
 )
+
+/** The longest run of back-to-back weeks in [weekStarts] (epoch days of each week's Monday). */
+internal fun longestWeekStreak(weekStarts: Collection<Long>): Int {
+    var longest = 0
+    var run = 0
+    var previous: Long? = null
+    for (start in weekStarts.sorted()) {
+        run = if (previous != null && start - previous == 7L) run + 1 else 1
+        if (run > longest) longest = run
+        previous = start
+    }
+    return longest
+}
 
 @Composable
 fun InsightsScreen(onClose: () -> Unit) {
@@ -79,187 +108,200 @@ fun InsightsScreen(onClose: () -> Unit) {
     val colorNamer = remember { entryPoint.colorNamer() }
 
     var data by remember { mutableStateOf<InsightsData?>(null) }
+    var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val loaded = withContext(Dispatchers.IO) {
+        data = withContext(Dispatchers.IO) {
             val json = Json { ignoreUnknownKeys = true }
 
+            val weeks = repository.getAllPalettes(TimePeriod.WEEK).first()
+            if (weeks.isEmpty()) return@withContext null
+
             val favoriteHex = repository.getFavoriteColor()
-            val favoriteName = favoriteHex?.let { colorNamer.getName(it) }
-            val totalPhotos = repository.getTotalPhotoCount()
-            val weeksTracked = repository.getWeekCount()
+            val dominantByWeek = weeks.associate { it.startDate to it.dominantColor }
+            val thisWeek = DateUtils.startOfWeek(LocalDate.now())
+            val barcodeStart = thisWeek.minusWeeks((BARCODE_WEEKS - 1).toLong())
+            val weeklyColors = (0 until BARCODE_WEEKS).map { i ->
+                dominantByWeek[barcodeStart.plusWeeks(i.toLong()).toEpochDay()]?.toComposeColor()
+            }
 
             val yearPalette = repository.getLatestPalette(TimePeriod.YEAR).first()
-            val yearColors: List<String> = yearPalette?.colors?.let { raw ->
+            val yearHexes: List<String> = yearPalette?.colors?.let { raw ->
                 runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
             } ?: emptyList()
-            val yearColorNames = yearColors.map { colorNamer.getName(it) }
+            val yearWeights: List<Float> = yearPalette?.colorWeights?.let { raw ->
+                runCatching { json.decodeFromString<List<Float>>(raw) }.getOrDefault(emptyList())
+            } ?: emptyList()
 
             InsightsData(
-                favoriteColorHex = favoriteHex,
-                favoriteColorName = favoriteName,
-                totalPhotos = totalPhotos,
-                weeksTracked = weeksTracked,
-                yearColorsHex = yearColors,
-                yearColorNames = yearColorNames,
+                favoriteColor = favoriteHex?.toComposeColor(),
+                favoriteColorName = favoriteHex?.let { colorNamer.getName(it) },
+                favoriteColorHex = favoriteHex?.uppercase(),
+                totalPhotos = repository.getTotalPhotoCount(),
+                weeksTracked = weeks.size,
+                longestStreak = longestWeekStreak(weeks.map { it.startDate }),
+                weeklyColors = weeklyColors,
+                barcodeStart = barcodeStart,
+                barcodeEnd = thisWeek,
+                yearLabel = yearPalette?.let { LocalDate.ofEpochDay(it.startDate).year.toString() } ?: "",
+                yearColors = yearHexes.map { it.toComposeColor() },
+                yearColorNames = yearHexes.map { colorNamer.getName(it) },
+                yearColorWeights = yearWeights,
             )
         }
-        data = loaded
+        loaded = true
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 24.dp)
             .verticalScroll(rememberScrollState()),
     ) {
-        // Header
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.insights_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            PillButton(
-                text = stringResource(R.string.close),
-                onClick = onClose,
-                color = LocalHuedTextMuted.current,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
+        ScreenHeader(
+            title = stringResource(R.string.insights_title),
+            actionLabel = stringResource(R.string.close),
+            onAction = onClose,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
 
         val current = data
-        if (current == null) {
-            // Subtle loading state
-            Text(
-                text = "…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalHuedTextMuted.current.copy(alpha = 0.4f),
-            )
-        } else {
-            // ── MOST-SEEN COLOR ──
-            Text(
-                text = stringResource(R.string.favorite_color),
-                style = MaterialTheme.typography.labelMedium,
+        when {
+            // Hold the space quietly while loading; the read takes a few milliseconds.
+            !loaded -> Unit
+            current == null -> Text(
+                text = stringResource(R.string.insights_empty),
+                style = MaterialTheme.typography.bodyLarge,
                 color = LocalHuedTextMuted.current,
+                modifier = Modifier.padding(top = 56.dp),
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(
-                            current.favoriteColorHex?.toComposeColor()
-                                ?: LocalHuedTextMuted.current.copy(alpha = 0.15f),
-                        ),
-                )
-                Text(
-                    text = current.favoriteColorName
-                        ?: stringResource(R.string.insights_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // ── STAT ROWS ──
-            StatRow(
-                label = stringResource(R.string.total_photos),
-                value = current.totalPhotos.toString(),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            StatRow(
-                label = stringResource(R.string.weeks_tracked),
-                value = current.weeksTracked.toString(),
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // ── YEAR IN COLOR ──
-            Text(
-                text = stringResource(R.string.palette_of_the_year),
-                style = MaterialTheme.typography.labelMedium,
-                color = LocalHuedTextMuted.current,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (current.yearColorsHex.isNotEmpty()) {
-                PaletteStrip(
-                    colors = current.yearColorsHex.map { it.toComposeColor() },
-                    height = 64.dp,
-                    colorNames = current.yearColorNames,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                current.yearColorsHex.forEachIndexed { index, hex ->
-                    ColorNameRow(
-                        color = hex.toComposeColor(),
-                        name = current.yearColorNames.getOrElse(index) { hex },
-                    )
-                }
-            } else {
-                Text(
-                    text = "—",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalHuedTextMuted.current.copy(alpha = 0.4f),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(48.dp))
+            else -> InsightsContent(current)
         }
     }
 }
 
 @Composable
-private fun StatRow(label: String, value: String) {
+private fun InsightsContent(data: InsightsData) {
+    // ── MOST-SEEN COLOR ── a block of the colour itself, carrying its own name.
+    if (data.favoriteColor != null) {
+        SectionLabel(stringResource(R.string.favorite_color))
+        val ink = inkOn(data.favoriteColor)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(data.favoriteColor)
+                .padding(16.dp),
+            contentAlignment = Alignment.BottomStart,
+        ) {
+            Column {
+                Text(
+                    text = data.favoriteColorName.orEmpty(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = ink,
+                )
+                Text(
+                    text = data.favoriteColorHex.orEmpty(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ink.copy(alpha = 0.8f),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(28.dp))
+    }
+
+    // ── NUMBERS ──
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Stat(data.totalPhotos, stringResource(R.string.total_photos), Modifier.weight(1f))
+        Stat(data.weeksTracked, stringResource(R.string.weeks_tracked), Modifier.weight(1f))
+        Stat(data.longestStreak, stringResource(R.string.longest_streak), Modifier.weight(1f))
+    }
+    Spacer(modifier = Modifier.height(36.dp))
+
+    // ── THE LAST 52 WEEKS ── one stripe per week.
+    SectionLabel(stringResource(R.string.last_52_weeks))
+    val gap = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clearAndSetSemantics { },
+    ) {
+        data.weeklyColors.forEach { color ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(color ?: gap),
+            )
+        }
+    }
+    Spacer(modifier = Modifier.height(8.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = LocalHuedTextMuted.current,
+        Text(monthYear(data.barcodeStart), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
+        Text(monthYear(data.barcodeEnd), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
+    }
+    Spacer(modifier = Modifier.height(6.dp))
+    Text(
+        text = stringResource(R.string.last_52_weeks_hint),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalHuedTextFaint.current,
+    )
+    Spacer(modifier = Modifier.height(36.dp))
+
+    // ── YEAR IN COLOR ──
+    if (data.yearColors.isNotEmpty()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            SectionLabel(stringResource(R.string.palette_of_the_year))
+            Text(data.yearLabel, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextFaint.current)
+        }
+        PaletteStrip(
+            colors = data.yearColors,
+            height = 200.dp,
+            cornerRadius = 6.dp,
+            colorNames = data.yearColorNames,
+            colorWeights = data.yearColorWeights,
+            useWeightedBands = true,
+            bandLabels = data.yearColorNames,
         )
     }
+    Spacer(modifier = Modifier.height(48.dp))
+}
+
+private fun monthYear(date: LocalDate): String =
+    "${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${date.year}"
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalHuedTextFaint.current,
+        modifier = Modifier.padding(bottom = 10.dp),
+    )
 }
 
 @Composable
-private fun ColorNameRow(color: Color, name: String) {
-    Row(
-        modifier = Modifier.padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .width(28.dp)
-                .height(14.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(color),
+private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            text = name,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalHuedTextFaint.current,
         )
     }
 }

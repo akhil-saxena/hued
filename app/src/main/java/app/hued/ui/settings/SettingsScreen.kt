@@ -1,24 +1,29 @@
 package app.hued.ui.settings
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,20 +34,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.hued.BuildConfig
 import app.hued.R
 import app.hued.data.DevToolsSettings
 import app.hued.data.DevToolsSettingsProvider
+import app.hued.ui.components.HuedStepper
+import app.hued.ui.components.HuedSwitch
 import app.hued.ui.components.PillButton
+import app.hued.ui.components.ScreenHeader
 import app.hued.ui.folders.FolderUiState
+import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -56,12 +67,19 @@ interface SettingsEntryPoint {
     fun devToolsSettingsProvider(): DevToolsSettingsProvider
 }
 
+private val PALETTE_DEPTH_RANGE = 3..15
+
+/**
+ * @param onOpenDevTools when non-null (debug builds), a row at the bottom opens the developer
+ * tools screen.
+ */
 @Composable
 fun SettingsScreen(
     folders: List<FolderUiState>,
     onToggleFolder: (path: String, include: Boolean) -> Unit,
     onReprocess: () -> Unit,
     onClose: () -> Unit,
+    onOpenDevTools: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -73,10 +91,10 @@ fun SettingsScreen(
     var showDoneDialog by remember { mutableStateOf(false) }
     var hasChanges by remember { mutableStateOf(false) }
 
+    val finish = { if (hasChanges) showDoneDialog = true else onClose() }
+
     // System back behaves like "done" instead of leaving the app.
-    BackHandler(enabled = !showDoneDialog) {
-        if (hasChanges) showDoneDialog = true else onClose()
-    }
+    BackHandler(enabled = !showDoneDialog, onBack = finish)
 
     // Done confirmation dialog — only if changes were made
     if (showDoneDialog) {
@@ -116,90 +134,98 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 24.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 24.dp)
+            .verticalScroll(rememberScrollState()),
     ) {
-        // Header
-        Spacer(modifier = Modifier.height(48.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.settings),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            PillButton(
-                text = stringResource(R.string.done),
-                onClick = {
-                    if (hasChanges) showDoneDialog = true
-                    else onClose()
-                },
-                color = LocalHuedTextMuted.current,
-            )
-        }
+        ScreenHeader(
+            title = stringResource(R.string.settings),
+            actionLabel = stringResource(R.string.done),
+            onAction = finish,
+        )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // ── OPTIONS ──
         SectionLabel(stringResource(R.string.options))
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Palette depth
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.palette_depth), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
-            Text(pluralStringResource(R.plurals.palette_depth_value, settings.paletteDepth, settings.paletteDepth), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextMuted.current.copy(alpha = 0.5f))
-        }
-        Slider(
-            value = settings.paletteDepth.toFloat(),
-            onValueChange = { scope.launch { settingsProvider.setPaletteDepth(it.toInt()); hasChanges = true } },
-            valueRange = 3f..15f,
-            steps = 11,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.onBackground,
-                activeTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                inactiveTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
-            ),
+        val depthDescription = pluralStringResource(
+            R.plurals.palette_depth_value, settings.paletteDepth, settings.paletteDepth,
         )
+        SettingRow(
+            title = stringResource(R.string.palette_depth),
+            hint = stringResource(R.string.palette_depth_hint),
+        ) {
+            HuedStepper(
+                value = settings.paletteDepth,
+                range = PALETTE_DEPTH_RANGE,
+                onChange = { scope.launch { settingsProvider.setPaletteDepth(it); hasChanges = true } },
+                decreaseLabel = stringResource(R.string.cd_fewer_colors),
+                increaseLabel = stringResource(R.string.cd_more_colors),
+                modifier = Modifier.semantics { stateDescription = depthDescription },
+            )
+        }
 
-        CompactToggle(stringResource(R.string.weighted_bands), settings.weightedBands) { scope.launch { settingsProvider.setWeightedBands(!settings.weightedBands); hasChanges = true } }
-
-        CompactToggle(stringResource(R.string.match_color_list), settings.showAllColorNames) { scope.launch { settingsProvider.setShowAllColorNames(!settings.showAllColorNames) } }
+        SettingRow(
+            title = stringResource(R.string.weighted_bands),
+            hint = stringResource(R.string.weighted_bands_hint),
+            modifier = Modifier.toggleable(
+                value = settings.weightedBands,
+                role = Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { scope.launch { settingsProvider.setWeightedBands(it); hasChanges = true } },
+        ) {
+            HuedSwitch(checked = settings.weightedBands)
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
         SectionDivider()
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // ── PHOTO SOURCES ──
         SectionLabel(stringResource(R.string.photo_sources))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = stringResource(R.string.photo_sources_hint),
             style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextMuted.current.copy(alpha = 0.5f),
+            color = LocalHuedTextFaint.current,
         )
         Spacer(modifier = Modifier.height(8.dp))
 
         folders.forEach { folder ->
-            CompactFolderRow(
+            FolderRow(
                 folder = folder,
                 onToggle = { onToggleFolder(folder.path, it); hasChanges = true },
             )
         }
 
+        if (onOpenDevTools != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            SectionDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenDevTools)
+                    .padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.developer_tools),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text("\u203A", style = MaterialTheme.typography.bodyMedium, color = LocalHuedTextFaint.current)
+            }
+        }
+
         // Footer
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(40.dp))
         Text(
-            text = stringResource(R.string.version, app.hued.BuildConfig.VERSION_NAME),
+            text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextMuted.current.copy(alpha = 0.3f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            color = LocalHuedTextFaint.current,
         )
         Spacer(modifier = Modifier.height(32.dp))
     }
@@ -207,73 +233,83 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextMuted.current)
+    Text(text, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextFaint.current)
 }
 
 @Composable
 private fun SectionDivider() {
-    HorizontalDivider(thickness = 0.5.dp, color = LocalHuedTextMuted.current.copy(alpha = 0.1f))
+    HorizontalDivider(thickness = 0.5.dp, color = LocalHuedTextMuted.current.copy(alpha = 0.18f))
 }
 
+/** A setting: its name and a one-line explanation on the left, its control on the right. */
 @Composable
-private fun CompactToggle(label: String, checked: Boolean, onToggle: () -> Unit) {
+private fun SettingRow(
+    title: String,
+    hint: String,
+    modifier: Modifier = Modifier,
+    control: @Composable () -> Unit,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch) { onToggle() }
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
-        Switch(
-            checked = checked,
-            // Row owns the toggle semantics/click; null here prevents a double-fire.
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
-                checkedThumbColor = MaterialTheme.colorScheme.onBackground,
-                uncheckedTrackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
-                uncheckedThumbColor = LocalHuedTextMuted.current.copy(alpha = 0.4f),
-            ),
-        )
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(hint, style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
+        }
+        control()
     }
 }
 
 @Composable
-private fun CompactFolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit) {
+private fun FolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit) {
     val included = stringResource(R.string.cd_folder_included)
     val excluded = stringResource(R.string.cd_folder_excluded)
+    val ink = MaterialTheme.colorScheme.onBackground
+    val faint = LocalHuedTextFaint.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = folder.isIncluded, role = Role.Checkbox) { onToggle(it) }
+            .toggleable(
+                value = folder.isIncluded,
+                role = Role.Checkbox,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onToggle(it) }
             .semantics { stateDescription = if (folder.isIncluded) included else excluded }
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // A ring that fills in when the folder is read. An excluded folder stays readable —
+        // struck through, not faded out.
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(CircleShape)
+                .border(1.dp, if (folder.isIncluded) ink else faint, CircleShape)
+                .clearAndSetSemantics { },
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = if (folder.isIncluded) "\u2713" else "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                modifier = Modifier.width(16.dp).clearAndSetSemantics { },
-            )
-            Text(
-                text = folder.displayName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (folder.isIncluded) MaterialTheme.colorScheme.onBackground
-                    else LocalHuedTextMuted.current.copy(alpha = 0.35f),
-            )
+            if (folder.isIncluded) {
+                Text("\u2713", style = MaterialTheme.typography.labelSmall, color = ink)
+            }
         }
         Text(
-            text = "${folder.photoCount}",
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalHuedTextMuted.current.copy(alpha = if (folder.isIncluded) 0.5f else 0.2f),
+            text = folder.displayName,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (folder.isIncluded) ink else faint,
+            textDecoration = if (folder.isIncluded) null else TextDecoration.LineThrough,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        )
+        Text(
+            text = pluralStringResource(R.plurals.images_count, folder.photoCount, folder.photoCount),
+            style = MaterialTheme.typography.labelSmall,
+            color = faint,
         )
     }
 }

@@ -73,19 +73,21 @@ val HuedTypography = Typography(
         fontSize = 14.sp,
         letterSpacing = 0.2.sp,
     ),
-    // Tagline — 12sp Light
+    // Poetic line, period labels in lists — 14sp Light
     bodySmall = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Light,
-        fontSize = 12.sp,
-        letterSpacing = 1.sp,
+        fontSize = 14.sp,
+        letterSpacing = 0.6.sp,
+        lineHeight = 20.sp,
     ),
-    // Color name — 12sp Light
+    // Counts, hints, colour names — 12sp Regular. Light is too thin to read at this size.
     labelSmall = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.4.sp,
+        lineHeight = 16.sp,
     ),
     // Time period selector — 12sp Regular
     labelMedium = TextStyle(
