@@ -55,12 +55,10 @@ passes, unless managed publishing is switched on.
 
 ## 4. Store listing
 
-Text is in `publishing/play-store-listing.md`; screenshots for each version are in
-`publishing/screenshots/<version>/`. Listing changes are reviewed separately from the release and
-can be sent at the same time.
-
-Phone screenshots must be no more than twice as tall as they are wide, so capture at 1080×1920,
-not on a tall 20:9 screen.
+Text and the list of graphics are in `publishing/play-store-listing.md`. The icon, feature graphic
+and screenshots for phones, tablets and foldables are in `publishing/`; see
+`publishing/screenshot-guide.md` for how they are built. Listing changes are reviewed separately
+from the release and can be sent at the same time.
 
 ## 5. If something goes wrong after release
 

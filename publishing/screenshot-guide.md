@@ -1,38 +1,44 @@
 # Play Store screenshots
 
-Screenshots for each version live in `publishing/screenshots/<version>/`.
+Each store image is a capture of the app in a dark rounded frame on a soft tint, with a headline
+above and a line of explanation below. They are built, along with the feature graphic, by:
 
-## Size
+```
+python3 publishing/compose_store_screenshots.py
+```
 
-Capture at **1080×1920**. Play refuses phone screenshots more than twice as tall as they are
-wide, so a 20:9 phone screen (1080×2400) is too tall.
+The script reads `publishing/screenshots/raw/` and writes `phone/`, `tablet/` and `foldable/`
+beside it. Headlines, tints and sizes are all in the script. It needs Pillow (`pip install pillow`).
 
-## The 1.2.0 set, in listing order
+## What Play accepts
 
-| File | What it shows | Why it is here |
+- Phone images may be at most twice as tall as they are wide, so a 20:9 screen is framed inside a
+  1080x2160 canvas; the raw capture is never uploaded as it is.
+- Foldables want the unfolded screen at 1:1 and at 4:3, and the folded cover screen in portrait at
+  10:16. The script outputs exactly those shapes.
+
+## Capturing a new raw set
+
+Set the emulator to each size, then capture with `adb exec-out screencap -p > name.png`.
+
+| Prefix | `adb shell wm size` | `adb shell wm density` |
 |---|---|---|
-| `01-week.png` | Home: this week's palette filling the screen, colors named on the bands | The whole idea in one picture |
-| `04-recap.png` | The year recap's first page | The headline feature of this release |
-| `05-stripes.png` | A stripe for every week of the year | The most striking image in the app |
-| `02-season.png` | The season tab | Shows the four time scales |
-| `06-share.png` | The share preview with story, square and wallpaper | Shows what you can take out of the app |
-| `07-widgets.png` | Three widgets on a palette wallpaper | Shows the app outside the app |
-| `08-dark.png` | Home in dark mode | Dark mode exists and looks right |
+| `phone_` | 1080x2400 | reset |
+| `tab_` | 1600x2560 | 320 |
+| `sq_` | 1840x1840 | 420 |
+| `f43_` | 2208x1656 | 420 |
+| `cover_` | 1080x2092 | 420 |
 
-## Capturing a new set
+Clean the status bar first with Android's demo mode:
 
-1. Use an emulator or phone set to 1080×1920 with a believable amount of history.
-2. Clean the status bar with Android's demo mode:
+```
+adb shell settings put global sysui_demo_allowed 1
+adb shell am broadcast -a com.android.systemui.demo -e command enter
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+```
 
-   ```
-   adb shell settings put global sysui_demo_allowed 1
-   adb shell am broadcast -a com.android.systemui.demo -e command enter
-   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
-   adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
-   ```
-
-3. Capture with `adb exec-out screencap -p > name.png`.
-4. Leave demo mode: `adb shell am broadcast -a com.android.systemui.demo -e command exit`.
+Leave it with `-e command exit`, and put the emulator back with `adb shell wm size reset`.
 
 The 1.2.0 set was captured with generated palettes, not a real photo library. Replace it with
 captures from a real library when one is to hand.

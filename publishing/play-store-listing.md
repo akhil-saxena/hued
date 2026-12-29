@@ -57,3 +57,19 @@ Everyone
 
 ## Contact Email
 saxena.akhil42@gmail.com
+
+## Graphics
+
+| Slot in Play Console | Files | Size |
+|---|---|---|
+| App icon | `icon-512.png` | 512 x 512 |
+| Feature graphic | `feature-graphic.png` | 1024 x 500 |
+| Phone screenshots | `screenshots/phone/` (8) | 1080 x 2160 |
+| 7-inch tablet screenshots | `screenshots/tablet/` (5, same set) | 1600 x 2560 |
+| 10-inch tablet screenshots | `screenshots/tablet/` (5) | 1600 x 2560 |
+| Foldable, unfolded 1:1 | `screenshots/foldable/unfolded-1x1-*.png` (3) | 2000 x 2000 |
+| Foldable, unfolded 4:3 | `screenshots/foldable/unfolded-4x3-*.png` (3) | 2400 x 1800 |
+| Foldable, folded portrait 10:16 | `screenshots/foldable/folded-10x16-*.png` (3) | 1200 x 1920 |
+
+Upload each folder's files in the order of their numbers. The screenshots and the feature graphic
+are built by `compose_store_screenshots.py` from the captures in `screenshots/raw/`.
