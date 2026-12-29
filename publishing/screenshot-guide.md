@@ -1,49 +1,38 @@
-# Play Store Screenshots Guide
+# Play Store screenshots
 
-Generate these 5-8 screenshots at 1080x1920 (9:16 portrait).
-Use the actual app on a device with real photo data for authentic palettes.
+Screenshots for each version live in `publishing/screenshots/<version>/`.
 
-## Screenshot 1: Hero
-**What to capture:** Main screen with current week palette, color names expanded, poetic description visible
-**Text overlay:** "your life in color"
-**Why:** First impression. Shows the core value immediately.
+## Size
 
-## Screenshot 2: Time Periods
-**What to capture:** Month view showing a rich palette, then swipe to year view
-**Text overlay:** "week. month. year."
-**Why:** Shows the time-switching feature.
+Capture at **1080×1920**. Play refuses phone screenshots more than twice as tall as they are
+wide, so a 20:9 phone screen (1080×2400) is too tall.
 
-## Screenshot 3: Color Names
-**What to capture:** Expanded hero card showing top 3 color swatches + full 5-color list with names
-**Text overlay:** "31,000 color names"
-**Why:** The naming feature is a differentiator.
+## The 1.2.0 set, in listing order
 
-## Screenshot 4: Share Card
-**What to capture:** Share overlay showing the rendered 9:16 card with save/share/close pills
-**Text overlay:** "share your palette"
-**Why:** Shareability is a core feature.
+| File | What it shows | Why it is here |
+|---|---|---|
+| `01-week.png` | Home: this week's palette filling the screen, colors named on the bands | The whole idea in one picture |
+| `04-recap.png` | The year recap's first page | The headline feature of this release |
+| `05-stripes.png` | A stripe for every week of the year | The most striking image in the app |
+| `02-season.png` | The season tab | Shows the four time scales |
+| `06-share.png` | The share preview with story, square and wallpaper | Shows what you can take out of the app |
+| `07-widgets.png` | Three widgets on a palette wallpaper | Shows the app outside the app |
+| `08-dark.png` | Home in dark mode | Dark mode exists and looks right |
 
-## Screenshot 5: History
-**What to capture:** Scrolled down to earlier section showing multiple historical palette strips
-**Text overlay:** "scroll through your color history"
-**Why:** Shows depth and the chronological story.
+## Capturing a new set
 
-## Screenshot 6: Settings
-**What to capture:** Settings page showing palette depth slider, weighted bands, folder toggles
-**Text overlay:** "your colors, your way"
-**Why:** Shows customization without complexity.
+1. Use an emulator or phone set to 1080×1920 with a believable amount of history.
+2. Clean the status bar with Android's demo mode:
 
-## Screenshot 7: Processing
-**What to capture:** Initial processing screen showing "247 of 789 images"
-**Text overlay:** "all processing on-device"
-**Why:** Privacy messaging.
+   ```
+   adb shell settings put global sysui_demo_allowed 1
+   adb shell am broadcast -a com.android.systemui.demo -e command enter
+   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+   adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+   ```
 
-## Screenshot 8: Widget
-**What to capture:** Home screen with hued widget showing weekly palette strip
-**Text overlay:** "always on your home screen"
-**Why:** Widget is a retention feature.
+3. Capture with `adb exec-out screencap -p > name.png`.
+4. Leave demo mode: `adb shell am broadcast -a com.android.systemui.demo -e command exit`.
 
----
-
-## Feature Graphic (1024x500)
-**Design:** Cream background (#F8F7F5), five-color palette strip across the center, "hued" wordmark in Outfit Light above, "your life in color" tagline below in muted text. Same aesthetic as the share cards.
+The 1.2.0 set was captured with generated palettes, not a real photo library. Replace it with
+captures from a real library when one is to hand.

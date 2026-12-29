@@ -1,6 +1,6 @@
 # Privacy Policy for hued
 
-**Last updated:** April 5, 2026
+**Last updated:** December 29, 2026
 
 ## Overview
 
@@ -22,23 +22,27 @@ Specifically, hued does **not**:
 
 hued stores the following data locally on your device:
 
-- **Color data**: Dominant colors extracted from your photos (hex color codes only, not image data)
+- **Color data**: The main colors of each photo (hex color codes), with a reference to where that photo is on your device. The photo itself is never copied
 - **Palette metadata**: Aggregated color palettes per time period, photo counts, poetic descriptions
 - **Processing state**: Checkpoint data to resume scanning after interruption
-- **Settings**: Your preferences for palette depth, weighted bands, and folder exclusions
+- **Settings**: Your preferences for palette depth, weighted bands, folder exclusions, and whether your wallpaper follows your week
 - **Folder paths**: Which folders to include or exclude from scanning
 
 All data is stored in an app-private Room database that other apps cannot access.
 
 ## Photo Access
 
-hued requests permission to read your photo gallery in order to extract color information. hued reads image pixels only to determine dominant colors. No image data is stored, cached, or transmitted. Only the extracted hex color codes are saved.
+hued requests permission to read your photo gallery in order to extract color information. It reads image pixels to work out each photo's main colors. No image data is stored or transmitted. Only the color codes, and a reference to the photo they came from, are saved.
+
+When you tap a color, hued shows small previews of the photos that color was found in. These are read from your gallery at that moment, shown on screen, and not kept.
 
 On Android 14+, hued supports partial photo access. You can choose which photos hued can see.
 
-## Share Cards
+## Share Cards and Wallpaper
 
-When you share a palette card, hued generates a PNG image containing only color data and text (no photos). This image is shared via Android's standard share intent. The image is temporarily cached on device and cleaned up on next app launch.
+When you share a palette, hued makes a PNG image containing only colors and text (no photos). It is shared through Android's standard share sheet. The image is held briefly on your device and cleared the next time the app opens.
+
+If you switch on "wallpaper follows your week", or choose "use as wallpaper", hued sets your device wallpaper to an image made only of your palette's colors. Nothing leaves your device.
 
 ## Data Deletion
 
