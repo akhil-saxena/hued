@@ -4,55 +4,43 @@
 hued - your life in color
 
 ## Short Description (80 chars max)
-See your life through color. Beautiful palettes from your photo gallery.
+The colors of your week, month and year, pulled from the photos you take.
 
 ## Full Description (4000 chars max)
 
-Every photo you take carries color. Over weeks and months, those colors tell a story you've never seen: muted greys through a quiet winter, vibrant greens from a trip abroad, warm amber from evenings at home.
+Every photo you take has color in it. Put a week of them together and you get a palette. Put a year together and you get something you have never seen before: the grey of a quiet winter, the greens of a trip away, the warm amber of evenings at home.
 
-hued reveals that story.
+hued shows you that.
 
-Open the app and your current week's palette is already waiting. Five dominant colors extracted from your photos, ordered by when they appeared, with a poetic one-liner that captures the mood. Scroll to see your color history across weeks, months, and years.
+Open the app and this week's palette is already there, filling the screen, with each color named right on it. Scroll down for the weeks before. Switch to months, seasons or years to step back.
 
-Your palette strip is more than data. It's a fingerprint of how you see the world.
+YOUR PHOTOS STAY ON YOUR PHONE
 
-WHAT MAKES HUED DIFFERENT
+hued can't go online. It has no internet permission, no account, no analytics and no ads. It looks at your photos, keeps only the colors, and leaves the photos where they are.
 
-Privacy is structural, not a setting. All color extraction happens on your device. Your photos never leave your phone. No accounts, no cloud, no analytics.
+WHAT YOU CAN DO
 
-The output is inherently beautiful. The palette strip IS the visual. No decoration needed, no filters applied. What you see is genuinely yours.
+• See your week, month, season and year as a palette
+• Tap a color to see its name, its hex code and the photos it came from
+• Compare this week with the same week last year
+• Look back on a whole year, page by page: the color that led it, a stripe for every week, your brightest and quietest weeks
+• Share a palette as a story, a square or a wallpaper, or copy its colors as text
+• Let your wallpaper follow your week, on its own
+• Put this week or this month on your home screen with a widget
+• Find past weeks by color
+• Choose which folders hued reads, and how many colors each palette has
 
-FEATURES
+A FEW NICE TOUCHES
 
-Instant palette on launch. No taps, no navigation. Your colors are waiting.
+Every color gets a name, from a list of more than 31,000. Every palette gets one short line to go with it, like "A swimming pool from above" or "Coffee, no milk".
 
-Time views. Switch between week, month, and year to see your color story at different scales.
-
-31,000+ color names. Every color gets an evocative name matched by perceptual distance in CIELAB color space.
-
-Poetic descriptions. Each palette gets a one-line description matched to its warmth, saturation, and lightness. 270 handwritten descriptions across 27 mood categories.
-
-Share cards. Beautiful 9:16 story cards with your palette strip, poetic text, and top colors. Preview before sharing. Save to gallery or share directly.
-
-Smart folder management. Auto-excludes screenshots, WhatsApp media, and downloads. Customizable in settings.
-
-Weekly notification. Monday at 9 AM: "Your week in color is ready." Only fires when you've taken enough photos.
-
-Home screen widget. Your current palette, always visible.
-
-Settings that matter. Palette depth (3-15 colors), weighted color bands, folder selection. Changes trigger a full reprocess.
+On Mondays, if you'd like, hued tells you last week's colors are ready. One note a week, nothing else.
 
 HOW IT WORKS
 
-hued scans your camera photos, downsamples each to 300px, and extracts dominant colors using the Android Palette API. Colors are then clustered in CIELAB color space so perceptually similar shades merge into one. The palette strip is ordered chronologically, showing your color journey through the period.
+hued reads the photos in the folders you allow, picks out the main colors in each, and groups similar shades together. The first read takes a few minutes for a large gallery and happens once. After that it only looks at new photos.
 
-All processing runs as a foreground service with progress indication. A full gallery of 1,000+ photos processes in minutes.
-
-DESIGNED WITH CARE
-
-Outfit font family (Light, Regular, Bold). Neutral off-white canvas that subtly tints based on your palette. No Material Design defaults. Every pixel is intentional.
-
-The palette strip is the interface. Everything else serves it.
+Works on phones, tablets and foldables, in light and dark.
 
 ---
 

@@ -44,7 +44,7 @@ Open in Android Studio, let Gradle sync, run on device or emulator.
 ./gradlew assembleDebug
 ```
 
-Requires Android SDK with API 35 target. Min SDK 23.
+Requires Android SDK with API 36 target. Min SDK 23.
 
 ## License
 
