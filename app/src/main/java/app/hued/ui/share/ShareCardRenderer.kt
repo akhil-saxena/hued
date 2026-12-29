@@ -28,6 +28,13 @@ import androidx.core.graphics.withSave
  *   headlineSmall → Bold  16sp  ls 6.0sp   → 48px  ls 0.375em
  *   bodyMedium  → Normal 12sp  ls 0.2sp   → 36px  ls 0.017em
  */
+/** The shapes a palette can be exported in. */
+enum class ShareFormat(@androidx.annotation.StringRes val labelRes: Int) {
+    STORY(R.string.format_story),
+    SQUARE(R.string.format_square),
+    WALLPAPER(R.string.format_wallpaper),
+}
+
 object ShareCardRenderer {
 
     private const val W = 1080
@@ -84,7 +91,111 @@ object ShareCardRenderer {
         period: TimePeriod,
         isCurrent: Boolean,
         dark: Boolean = false,
-    ): Bitmap = renderStory(context, palette, period, isCurrent, dark)
+        format: ShareFormat = ShareFormat.STORY,
+    ): Bitmap = when (format) {
+        ShareFormat.STORY -> renderStory(context, palette, period, isCurrent, dark)
+        ShareFormat.SQUARE -> renderSquare(context, palette, period, isCurrent, dark)
+        // Even bands, like the strip on the cards; the automatic wallpaper follows the bands setting.
+        ShareFormat.WALLPAPER -> renderWallpaper(context, palette.colors, emptyList())
+    }
+
+    /**
+     * The small line above the title and the title itself. Months and seasons put their name big
+     * and their year small ("Summer" / "2026"); weeks and years are one big label.
+     */
+    private fun cardLabels(palette: PeriodPaletteUi, period: TimePeriod, isCurrent: Boolean): Pair<String, String> {
+        if (period == TimePeriod.MONTH || period == TimePeriod.SEASON) {
+            val parts = palette.periodLabel.split(" ", limit = 2)
+            if (parts.size == 2) return parts[1] to parts[0].replaceFirstChar { it.uppercase() }
+        }
+        val small = if (period == TimePeriod.WEEK && isCurrent) "this week" else ""
+        return small to palette.periodLabel
+    }
+
+    // ── Square ── the same card cut for a feed post: title, strip, line, wordmark on 1080×1080.
+    private fun renderSquare(
+        context: Context,
+        palette: PeriodPaletteUi,
+        period: TimePeriod,
+        isCurrent: Boolean,
+        dark: Boolean,
+    ): Bitmap {
+        val bitmap = createBitmap(W, W)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(deriveBgColor(palette, dark))
+        val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
+        val (smallLabel, bigLabel) = cardLabels(palette, period, isCurrent)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cx = W / 2f
+        val stripW = W - MARGIN * 2
+        val stripH = 150f * S
+
+        paint.typeface = fonts.light
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = LABEL_SIZE
+        paint.color = fonts.ink.muted
+        paint.letterSpacing = LABEL_LS
+        var y = 62f * S
+        canvas.drawText(smallLabel, cx, y, paint)
+
+        paint.textSize = DISPLAY_SIZE
+        paint.color = fonts.ink.text
+        paint.letterSpacing = DISPLAY_LS
+        val labelWidth = paint.measureText(bigLabel)
+        if (labelWidth > stripW) paint.textSize = DISPLAY_SIZE * stripW / labelWidth
+        y += 8f * S + DISPLAY_SIZE
+        canvas.drawText(bigLabel, cx, y, paint)
+
+        val stripY = y + 16f * S
+        drawStrip(canvas, palette.colors, MARGIN, stripY, stripW, stripH, STRIP_RADIUS)
+
+        paint.typeface = fonts.lightItalic
+        paint.textSize = BODY_SIZE
+        paint.color = fonts.ink.muted
+        paint.letterSpacing = BODY_LS
+        y = stripY + stripH + 14f * S + BODY_SIZE
+        canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
+
+        drawWordmark(canvas, fonts, W)
+        return bitmap
+    }
+
+    /**
+     * Nothing but the palette, edge to edge, at the size of this device's screen — made to sit
+     * behind a lock-screen clock or a row of app icons. Bands follow [weights] when they are valid.
+     */
+    fun renderWallpaper(
+        context: Context,
+        colors: List<androidx.compose.ui.graphics.Color>,
+        weights: List<Float>,
+    ): Bitmap {
+        val metrics = context.resources.displayMetrics
+        val width = minOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(720)
+        val height = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1280)
+        val bitmap = createBitmap(width, height)
+        if (colors.isEmpty()) return bitmap
+        val canvas = Canvas(bitmap)
+        val paint = Paint()
+        val shares = if (weights.size == colors.size && weights.all { it > 0f }) {
+            weights.map { it / weights.sum() }
+        } else {
+            List(colors.size) { 1f / colors.size }
+        }
+        var x = 0f
+        colors.forEachIndexed { index, color ->
+            paint.color = android.graphics.Color.rgb(
+                (color.red * 255).roundToInt(),
+                (color.green * 255).roundToInt(),
+                (color.blue * 255).roundToInt(),
+            )
+            // The last band runs to the edge so rounding never leaves a sliver uncovered.
+            val right = if (index == colors.lastIndex) width.toFloat() else x + width * shares[index]
+            canvas.drawRect(x, 0f, right, height.toFloat(), paint)
+            x = right
+        }
+        return bitmap
+    }
 
     private fun renderStory(
         context: Context,
@@ -100,7 +211,8 @@ object ShareCardRenderer {
         val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
 
         when (period) {
-            TimePeriod.WEEK, TimePeriod.MONTH -> drawWeekMonthStory(canvas, palette, period, isCurrent, fonts)
+            TimePeriod.WEEK, TimePeriod.MONTH, TimePeriod.SEASON ->
+                drawWeekMonthStory(canvas, palette, period, isCurrent, fonts)
             TimePeriod.YEAR -> drawYearStory(canvas, palette, fonts)
         }
 
@@ -214,25 +326,7 @@ object ShareCardRenderer {
         val cx = W / 2f
         val stripW = W - MARGIN * 2
 
-        // Derive labels
-        val smallLabel: String
-        val bigLabel: String
-        if (period == TimePeriod.MONTH) {
-            // Month card: year small, month name big (capitalized)
-            val parts = palette.periodLabel.split(" ", limit = 2)
-            if (parts.size == 2) {
-                bigLabel = parts[0].replaceFirstChar { it.uppercase() }
-                smallLabel = parts[1]
-            } else {
-                bigLabel = palette.periodLabel.replaceFirstChar { it.uppercase() }
-                smallLabel = ""
-            }
-        } else {
-            smallLabel = if (isCurrent) "this week" else ""
-            bigLabel = palette.periodLabel.split(" ").joinToString(" ") {
-                it.replaceFirstChar { c -> c.uppercase() }
-            }
-        }
+        val (smallLabel, bigLabel) = cardLabels(palette, period, isCurrent)
 
         // Calculate total content height to center it
         val gap1 = 6f * S    // between label and date (matches app's 6dp spacer)
@@ -463,7 +557,7 @@ object ShareCardRenderer {
         }
     }
 
-    private fun drawWordmark(canvas: Canvas, fonts: Fonts) {
+    private fun drawWordmark(canvas: Canvas, fonts: Fonts, canvasHeight: Int = H_STORY) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = fonts.bold
             textSize = WORDMARK_SIZE
@@ -471,7 +565,7 @@ object ShareCardRenderer {
             textAlign = Paint.Align.CENTER
             letterSpacing = WORDMARK_LS
         }
-        canvas.drawText("HUED", W / 2f, H_STORY - 32f * S, paint)
+        canvas.drawText("HUED", W / 2f, canvasHeight - 32f * S, paint)
     }
 
     // ── Background ──

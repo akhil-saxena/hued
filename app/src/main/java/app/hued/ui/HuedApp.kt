@@ -28,6 +28,7 @@ import app.hued.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hued.data.model.PermissionState
+import app.hued.ui.components.CenteredContent
 import app.hued.ui.main.MainEvent
 import app.hued.ui.main.MainScreen
 import app.hued.ui.main.MainViewModel
@@ -62,16 +63,18 @@ fun HuedApp(openWeekly: Boolean = false) {
             return@HuedTheme
         }
         if (needsOnboarding) {
-            OnboardingScreen(
-                onPermissionResult = { granted ->
-                    if (granted) {
-                        viewModel.onEvent(MainEvent.PermissionGranted)
-                        viewModel.onEvent(MainEvent.OnboardingComplete)
-                    }
-                    // If denied, stay on onboarding so user can retry
-                },
-                onComplete = {},
-            )
+            CenteredContent(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                OnboardingScreen(
+                    onPermissionResult = { granted ->
+                        if (granted) {
+                            viewModel.onEvent(MainEvent.PermissionGranted)
+                            viewModel.onEvent(MainEvent.OnboardingComplete)
+                        }
+                        // If denied, stay on onboarding so user can retry
+                    },
+                    onComplete = {},
+                )
+            }
         } else {
             MainScreen(viewModel = viewModel)
         }

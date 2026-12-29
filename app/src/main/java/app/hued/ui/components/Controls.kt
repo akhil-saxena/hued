@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -116,5 +117,39 @@ private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick:
             color = color,
             modifier = Modifier.clearAndSetSemantics { },
         )
+    }
+}
+
+/** A row of pills where exactly one is chosen: the chosen one is filled, the rest are outlines. */
+@Composable
+fun HuedSegmented(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    Row(modifier = modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            val shape = RoundedCornerShape(20.dp)
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .then(
+                        if (selected) Modifier.background(ink)
+                        else Modifier.border(0.75.dp, ink.copy(alpha = 0.35f), shape),
+                    )
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(index) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium.merge(CenteredLabel),
+                    color = if (selected) MaterialTheme.colorScheme.background else ink,
+                )
+            }
+        }
     }
 }

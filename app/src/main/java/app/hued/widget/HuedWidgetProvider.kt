@@ -1,6 +1,7 @@
 package app.hued.widget
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -14,6 +15,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -49,7 +51,18 @@ interface WidgetEntryPoint {
     fun database(): HuedDatabase
 }
 
-class HuedWidget : GlanceAppWidget() {
+/**
+ * A widget that shows the newest palette of one [period]. Each size on offer is its own subclass,
+ * because the launcher tells widgets apart by class.
+ *
+ * @param currentLabel the caption when the palette covers the live period.
+ * @param latestLabel the caption when the newest palette is an older one.
+ */
+abstract class PaletteWidget(
+    private val period: TimePeriod,
+    @StringRes private val currentLabel: Int,
+    @StringRes private val latestLabel: Int,
+) : GlanceAppWidget() {
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -63,23 +76,17 @@ class HuedWidget : GlanceAppWidget() {
             val db = entryPoint.database()
 
             val paletteEntity = withContext(Dispatchers.IO) {
-                db.periodPaletteDao().getLatestByType(TimePeriod.WEEK.name).firstOrNull()
+                db.periodPaletteDao().getLatestByType(period.name).firstOrNull()
             }
 
             if (paletteEntity != null) {
                 hexColors = json.decodeFromString<List<String>>(paletteEntity.colors)
-                // "This week" was hardcoded — both untranslated and untrue whenever the newest
-                // stored week is an older one (no photos yet this week).
-                val isCurrentWeek =
-                    paletteEntity.startDate == DateUtils.startOfWeek(LocalDate.now()).toEpochDay()
-                label = if (isCurrentWeek) {
-                    context.getString(R.string.widget_this_week)
-                } else {
-                    context.getString(R.string.widget_latest_week)
-                }
+                // Only claim "this week" when the newest stored palette really is the live one.
+                val isCurrent = paletteEntity.startDate == DateUtils.startOf(period, LocalDate.now()).toEpochDay()
+                label = context.getString(if (isCurrent) currentLabel else latestLabel)
             }
         } catch (e: Exception) {
-            android.util.Log.w("HuedWidget", "Failed to load palette", e)
+            android.util.Log.w("PaletteWidget", "Failed to load palette", e)
         }
 
         // This Glance version has no day/night ColorProvider, so resolve night mode from config here.
@@ -157,6 +164,36 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
     }
 }
 
+/** 3×1 — this week. The original widget; its class names stay so placed widgets keep working. */
+class HuedWidget : PaletteWidget(TimePeriod.WEEK, R.string.widget_this_week, R.string.widget_latest_week)
+
+/** 2×2 — this week, as a square. Narrower, so its caption is the short form. */
+class HuedSquareWidget : PaletteWidget(TimePeriod.WEEK, R.string.this_week, R.string.widget_latest_week_short)
+
+/** 4×1 — this month. */
+class HuedMonthWidget : PaletteWidget(TimePeriod.MONTH, R.string.widget_this_month, R.string.widget_latest_month)
+
 class HuedWidgetProvider : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = HuedWidget()
+}
+
+class HuedSquareWidgetProvider : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = HuedSquareWidget()
+}
+
+class HuedMonthWidgetProvider : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = HuedMonthWidget()
+}
+
+object HuedWidgets {
+    /** Redraws every placed hued widget, of every size. One failing never stops the others. */
+    suspend fun updateAll(context: Context) {
+        listOf(HuedWidget(), HuedSquareWidget(), HuedMonthWidget()).forEach { widget ->
+            try {
+                widget.updateAll(context)
+            } catch (e: Exception) {
+                android.util.Log.w("HuedWidgets", "Widget refresh failed", e)
+            }
+        }
+    }
 }

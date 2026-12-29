@@ -10,8 +10,8 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.util.DateUtils
-import app.hued.widget.HuedWidget
-import androidx.glance.appwidget.updateAll
+import app.hued.widget.HuedWidgets
+import app.hued.wallpaper.WallpaperUpdater
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.serialization.encodeToString
@@ -28,6 +28,7 @@ class ProcessingWorker @AssistedInject constructor(
     private val colorAggregator: ColorAggregator,
     private val paletteRepository: PaletteRepository,
     private val devToolsSettingsProvider: DevToolsSettingsProvider,
+    private val wallpaperUpdater: WallpaperUpdater,
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -76,11 +77,8 @@ class ProcessingWorker @AssistedInject constructor(
         // Re-aggregate the periods the new photos land in, then refresh the widget. Re-aggregating
         // only the week left the month and year views stale until a full reprocess.
         aggregateCurrentPeriods(paletteDepth)
-        try {
-            HuedWidget().updateAll(applicationContext)
-        } catch (e: Exception) {
-            android.util.Log.w("ProcessingWorker", "Widget refresh failed", e)
-        }
+        HuedWidgets.updateAll(applicationContext)
+        wallpaperUpdater.refresh()
 
         return Result.success()
     }
@@ -93,6 +91,8 @@ class ProcessingWorker @AssistedInject constructor(
 
         aggregatePeriod(TimePeriod.WEEK, weekStart, weekStart.plusDays(7), maxColors)
         aggregatePeriod(TimePeriod.MONTH, monthStart, monthStart.plusMonths(1), maxColors)
+        val seasonStart = DateUtils.startOfSeason(now)
+        aggregatePeriod(TimePeriod.SEASON, seasonStart, seasonStart.plusMonths(3), maxColors)
         aggregatePeriod(TimePeriod.YEAR, yearStart, yearStart.plusYears(1), maxColors)
     }
 

@@ -75,6 +75,7 @@ import app.hued.data.model.PermissionState
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
 import app.hued.ui.browse.BrowseScreen
+import app.hued.ui.components.CenteredContent
 import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.PillButton
@@ -131,6 +132,14 @@ fun MainScreen(
             .background(MaterialTheme.colorScheme.background),
         label = "screen",
     ) { current ->
+        // The recap paints whole pages in colour, so it lays itself out edge to edge. Every other
+        // screen is a column, held to a readable width on tablets and unfolded phones.
+        if (current == Screen.RECAP) {
+            RecapScreen(
+                year = recapYear ?: java.time.LocalDate.now().year,
+                onClose = { screen = recapFrom },
+            )
+        } else CenteredContent {
         when (current) {
             Screen.HOME -> HomeContent(
                 state = state,
@@ -151,10 +160,7 @@ fun MainScreen(
             )
             Screen.BROWSE -> BrowseScreen(onClose = { screen = Screen.HOME })
             Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
-            Screen.RECAP -> RecapScreen(
-                year = recapYear ?: java.time.LocalDate.now().year,
-                onClose = { screen = recapFrom },
-            )
+            Screen.RECAP -> Unit // drawn full-bleed below
             Screen.SETTINGS -> SettingsScreen(
                 folders = state.folders,
                 onToggleFolder = { path, include ->
@@ -172,6 +178,7 @@ fun MainScreen(
                 BackHandler { screen = Screen.SETTINGS }
                 DevToolsScreen(onClose = { screen = Screen.SETTINGS })
             }
+        }
         }
     }
 
@@ -309,11 +316,7 @@ private fun HomeContent(
                 }
 
                 // Then and now: the same week, or the same month, one year back.
-                val yearAgo = when (state.activePeriod) {
-                    TimePeriod.WEEK -> state.onThisDay
-                    TimePeriod.MONTH -> state.yearAgoMonth
-                    TimePeriod.YEAR -> null
-                }
+                val yearAgo = state.yearAgo[state.activePeriod]
                 if (yearAgo != null) {
                     item(key = "yearAgo") {
                         YearAgo(
@@ -392,6 +395,7 @@ private fun Hero(
         when (state.activePeriod) {
             TimePeriod.WEEK -> stringResource(R.string.this_week)
             TimePeriod.MONTH -> stringResource(R.string.this_month)
+            TimePeriod.SEASON -> stringResource(R.string.this_season)
             TimePeriod.YEAR -> stringResource(R.string.this_year)
         }
     } else {
@@ -544,7 +548,14 @@ private fun YearAgo(
     onOpenColor: (index: Int) -> Unit,
 ) {
     val stripHeight by animateDpAsState(if (isOpen) 168.dp else 32.dp, tween(280), label = "yearAgo")
-    val periodWord = stringResource(if (period == TimePeriod.MONTH) R.string.period_month else R.string.period_week)
+    val periodWord = stringResource(
+        when (period) {
+            TimePeriod.WEEK -> R.string.period_week
+            TimePeriod.MONTH -> R.string.period_month
+            TimePeriod.SEASON -> R.string.period_season
+            TimePeriod.YEAR -> R.string.period_year
+        },
+    )
 
     Column(
         modifier = Modifier

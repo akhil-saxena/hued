@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.glance.appwidget.updateAll
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -15,7 +14,8 @@ import app.hued.MainActivity
 import app.hued.R
 import app.hued.data.repository.PaletteRepository
 import app.hued.util.DateUtils
-import app.hued.widget.HuedWidget
+import app.hued.widget.HuedWidgets
+import app.hued.wallpaper.WallpaperUpdater
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -29,9 +29,14 @@ class MondayNotificationWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val paletteRepository: PaletteRepository,
     private val notificationPermissionHelper: NotificationPermissionHelper,
+    private val wallpaperUpdater: WallpaperUpdater,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        // The widgets and the wallpaper follow the week whether or not notifications are allowed.
+        HuedWidgets.updateAll(applicationContext)
+        wallpaperUpdater.refresh()
+
         if (!notificationPermissionHelper.hasNotificationPermission()) return Result.success()
 
         val startOfWeek = DateUtils.startOfWeek()
@@ -46,9 +51,6 @@ class MondayNotificationWorker @AssistedInject constructor(
         if (photoCount < MIN_PHOTO_THRESHOLD) return Result.success()
 
         showNotification()
-
-        // Refresh widget with latest data
-        HuedWidget().updateAll(applicationContext)
 
         return Result.success()
     }

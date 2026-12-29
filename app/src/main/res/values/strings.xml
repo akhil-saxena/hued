@@ -10,7 +10,7 @@
     <string name="dcim_hint">Letting hued see all your photos gives the truest colors. You can leave folders out later.</string>
     <string name="onboarding_point_reads">It looks at your photos and keeps only the colors</string>
     <string name="onboarding_point_private">Your photos never leave your phone \u2014 hued can\u2019t even go online</string>
-    <string name="onboarding_point_rhythm">Every week you get a new palette. Months and years too.</string>
+    <string name="onboarding_point_rhythm">Every week you get a new palette. Months, seasons and years too.</string>
     <string name="open_app_settings">open app settings</string>
     <string name="permission_denied_message">hued can\u2019t see your photos yet, so there\u2019s nothing to show.</string>
     <string name="partial_access_note">made from the photos you picked</string>
@@ -29,6 +29,7 @@
     <!-- Periods -->
     <string name="this_week">this week</string>
     <string name="this_month">this month</string>
+    <string name="this_season">this season</string>
     <string name="this_year">this year</string>
     <string name="most_recent">most recent</string>
     <string name="earlier">earlier</string>
@@ -89,6 +90,7 @@
     <!-- Delight moments (period word substituted) -->
     <string name="period_week">week</string>
     <string name="period_month">month</string>
+    <string name="period_season">season</string>
     <string name="period_year">year</string>
     <string name="delight_new_year">a brand new year</string>
     <string name="delight_monochrome">a one-color %s</string>
@@ -130,13 +132,16 @@
     </plurals>
 
     <!-- Wallpaper -->
-    <string name="set_wallpaper">wallpaper</string>
+    <string name="set_wallpaper">use as wallpaper</string>
     <string name="wallpaper_set">Wallpaper set</string>
     <string name="wallpaper_failed">Couldn\u2019t set the wallpaper</string>
 
     <!-- Share -->
     <string name="share">share</string>
     <string name="save">save</string>
+    <string name="format_story">story</string>
+    <string name="format_square">square</string>
+    <string name="format_wallpaper">wallpaper</string>
     <string name="close">close</string>
     <string name="saved_to_gallery">Saved to Pictures/hued</string>
     <string name="save_failed">Couldn\u2019t save the image</string>
@@ -152,6 +157,11 @@
     <string name="cd_fewer_colors">fewer colors</string>
     <string name="cd_more_colors">more colors</string>
     <string name="developer_tools">developer tools</string>
+    <string name="auto_wallpaper">wallpaper follows your week</string>
+    <string name="auto_wallpaper_hint">each new week\u2019s palette becomes your wallpaper, on its own</string>
+    <string name="auto_wallpaper_off">off</string>
+    <string name="auto_wallpaper_lock">lock screen</string>
+    <string name="auto_wallpaper_both">both</string>
     <string name="photo_sources">photo folders</string>
     <string name="photo_sources_hint">tap a folder to leave it out</string>
     <string name="apply_changes">redo your palettes?</string>
@@ -178,6 +188,15 @@
     <!-- Widget -->
     <string name="widget_this_week">this week in color</string>
     <string name="widget_latest_week">latest week in color</string>
+    <string name="widget_latest_week_short">latest week</string>
+    <string name="widget_this_month">this month in color</string>
+    <string name="widget_latest_month">latest month in color</string>
+    <string name="widget_week_name">hued \u00B7 week</string>
+    <string name="widget_square_name">hued \u00B7 week, square</string>
+    <string name="widget_month_name">hued \u00B7 month</string>
+    <string name="widget_week_description">This week\u2019s colors, in a strip</string>
+    <string name="widget_square_description">This week\u2019s colors, as a square</string>
+    <string name="widget_month_description">This month\u2019s colors, in a wide strip</string>
 
     <!-- Accessibility -->
     <string name="cd_folder_included">included</string>

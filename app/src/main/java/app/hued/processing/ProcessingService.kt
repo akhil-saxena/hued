@@ -17,8 +17,8 @@ import app.hued.data.repository.PaletteRepository
 import app.hued.di.DefaultDispatcher
 import app.hued.di.IoDispatcher
 import app.hued.util.DateUtils
-import app.hued.widget.HuedWidget
-import androidx.glance.appwidget.updateAll
+import app.hued.widget.HuedWidgets
+import app.hued.wallpaper.WallpaperUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,6 +42,7 @@ class ProcessingService : Service() {
     @Inject lateinit var colorAggregator: ColorAggregator
     @Inject lateinit var paletteRepository: PaletteRepository
     @Inject lateinit var devToolsSettingsProvider: DevToolsSettingsProvider
+    @Inject lateinit var wallpaperUpdater: WallpaperUpdater
     @Inject @DefaultDispatcher lateinit var defaultDispatcher: CoroutineDispatcher
     @Inject @IoDispatcher lateinit var ioDispatcher: CoroutineDispatcher
 
@@ -213,11 +214,8 @@ class ProcessingService : Service() {
     }
 
     private suspend fun updateWidget() {
-        try {
-            HuedWidget().updateAll(applicationContext)
-        } catch (e: Exception) {
-            android.util.Log.w("ProcessingService", "Widget refresh failed", e)
-        }
+        HuedWidgets.updateAll(applicationContext)
+        wallpaperUpdater.refresh()
     }
 
     private suspend fun processImage(
@@ -299,6 +297,14 @@ class ProcessingService : Service() {
             ms = ms.minusMonths(1)
         }
 
+        // The seasons that touch the current year. Winter starts in December, so step back
+        // three months at a time from the current season until one ends before January.
+        var ss = DateUtils.startOfSeason(now)
+        while (ss.plusMonths(3).isAfter(yearStart)) {
+            aggregatePeriod(TimePeriod.SEASON, ss, ss.plusMonths(3), zone)
+            ss = ss.minusMonths(3)
+        }
+
         // Current year
         aggregatePeriod(TimePeriod.YEAR, yearStart, yearStart.plusYears(1), zone)
     }
@@ -322,6 +328,13 @@ class ProcessingService : Service() {
             val monthEnd = monthStart.plusMonths(1)
             aggregatePeriod(TimePeriod.MONTH, monthStart, monthEnd, zone)
             monthStart = monthStart.minusMonths(1)
+        }
+
+        // Aggregate SEASONS — go back 12 seasons, the same three years the year view covers
+        var seasonStart = DateUtils.startOfSeason(now)
+        repeat(12) {
+            aggregatePeriod(TimePeriod.SEASON, seasonStart, seasonStart.plusMonths(3), zone)
+            seasonStart = seasonStart.minusMonths(3)
         }
 
         // Aggregate YEARS — go back 3 years

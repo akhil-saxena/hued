@@ -64,6 +64,7 @@ class MainViewModel @Inject constructor(
     private val devToolsSettingsProvider: DevToolsSettingsProvider,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
     private val notificationPermissionHelper: app.hued.notification.NotificationPermissionHelper,
+    private val colorAggregator: app.hued.processing.ColorAggregator,
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -89,16 +90,8 @@ class MainViewModel @Inject constructor(
             val names = hexColors.map { colorNamer.getName(it) }
             val date = LocalDate.ofEpochDay(entity.startDate)
             val today = LocalDate.now()
-            val label = when (local.activePeriod) {
-                TimePeriod.WEEK -> DateUtils.formatWeek(date)
-                TimePeriod.MONTH -> DateUtils.formatMonth(date)
-                TimePeriod.YEAR -> "${date.year}"
-            }
-            val isCurrentPeriod = when (local.activePeriod) {
-                TimePeriod.WEEK -> entity.startDate == DateUtils.startOfWeek(today).toEpochDay()
-                TimePeriod.MONTH -> entity.startDate == DateUtils.startOfMonth(today).toEpochDay()
-                TimePeriod.YEAR -> entity.startDate == DateUtils.startOfYear(today).toEpochDay()
-            }
+            val label = DateUtils.formatPeriod(local.activePeriod, date)
+            val isCurrentPeriod = entity.startDate == DateUtils.startOf(local.activePeriod, today).toEpochDay()
             val weights = entity.colorWeights?.let {
                 try {
                     json.decodeFromString<List<Float>>(it)
@@ -170,6 +163,7 @@ class MainViewModel @Inject constructor(
 
             // After init, check for new folders & images if already onboarded with permissions
             if (onboarded && permissionStateManager.state.value != PermissionState.NotRequested) {
+                backfillSeasons()
                 checkForUpdates()
             }
         }
@@ -404,22 +398,48 @@ class MainViewModel @Inject constructor(
         ContextCompat.startForegroundService(context, intent)
     }
 
+    /**
+     * Installs from before the season view have photos read but no season palettes. Build them
+     * once from what is already stored, so the season tab is not empty until the next full re-read.
+     */
+    private suspend fun backfillSeasons() = withContext(Dispatchers.Default) {
+        try {
+            if (paletteRepository.getAllPalettes(TimePeriod.SEASON).first().isNotEmpty()) return@withContext
+            val oldestMonth = paletteRepository.getAllPalettes(TimePeriod.MONTH).first()
+                .minOfOrNull { it.startDate } ?: return@withContext
+            val depth = devToolsSettingsProvider.getCurrent().paletteDepth
+            val zone = java.time.ZoneId.systemDefault()
+            val last = DateUtils.startOfSeason(LocalDate.now())
+            var start = DateUtils.startOfSeason(LocalDate.ofEpochDay(oldestMonth))
+            while (!start.isAfter(last)) {
+                val end = start.plusMonths(3)
+                val results = paletteRepository.getResultsForPeriod(
+                    start.atStartOfDay(zone).toInstant().toEpochMilli(),
+                    end.atStartOfDay(zone).toInstant().toEpochMilli(),
+                )
+                if (results.isNotEmpty()) {
+                    paletteRepository.savePalette(colorAggregator.aggregate(results, TimePeriod.SEASON, start, end, depth))
+                }
+                start = end
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("MainViewModel", "Season backfill failed", e)
+        }
+    }
+
     /** Recompute the streak count and the "a year ago" palettes for the week and the month. */
     private suspend fun recomputeExtras() {
         val today = LocalDate.now()
         val weekStarts = withContext(Dispatchers.IO) { paletteRepository.getWeekStartDates() }.toHashSet()
         val streak = computeStreak(weekStarts, today)
 
-        val weekAgo = yearAgoPalette(
-            TimePeriod.WEEK,
-            DateUtils.startOfWeek(today).minusWeeks(52),
-        )
-        val monthAgo = yearAgoPalette(
-            TimePeriod.MONTH,
-            DateUtils.startOfMonth(today).minusYears(1),
-        )
+        val yearAgo = buildMap {
+            yearAgoPalette(TimePeriod.WEEK, DateUtils.startOfWeek(today).minusWeeks(52))?.let { put(TimePeriod.WEEK, it) }
+            yearAgoPalette(TimePeriod.MONTH, DateUtils.startOfMonth(today).minusYears(1))?.let { put(TimePeriod.MONTH, it) }
+            yearAgoPalette(TimePeriod.SEASON, DateUtils.startOfSeason(today).minusYears(1))?.let { put(TimePeriod.SEASON, it) }
+        }
 
-        _localState.update { it.copy(streakWeeks = streak, onThisDay = weekAgo, yearAgoMonth = monthAgo) }
+        _localState.update { it.copy(streakWeeks = streak, yearAgo = yearAgo) }
     }
 
     private suspend fun yearAgoPalette(period: TimePeriod, start: LocalDate): PeriodPaletteUi? {
@@ -433,11 +453,7 @@ class MainViewModel @Inject constructor(
         }
         return PeriodPaletteUi(
             id = entity.id,
-            periodLabel = when (period) {
-                TimePeriod.WEEK -> DateUtils.formatWeek(start)
-                TimePeriod.MONTH -> DateUtils.formatMonth(start)
-                TimePeriod.YEAR -> "${start.year}"
-            },
+            periodLabel = DateUtils.formatPeriod(period, start),
             colors = hex.map { it.toComposeColor() },
             colorNames = hex.map { colorNamer.getName(it) },
             hexCodes = hex.map { it.uppercase() },
@@ -462,7 +478,8 @@ class MainViewModel @Inject constructor(
     /** Opens the colour sheet for one band, then finds the photos of that period that contain it. */
     private fun openColor(paletteId: Long, colorIndex: Int) {
         val state = uiState.value
-        val palette = listOfNotNull(state.currentPalette, state.onThisDay, state.yearAgoMonth)
+        val palette = listOfNotNull(state.currentPalette)
+            .plus(state.yearAgo.values)
             .plus(state.history)
             .firstOrNull { it.id == paletteId } ?: return
         val color = palette.colors.getOrNull(colorIndex) ?: return
@@ -562,6 +579,7 @@ class MainViewModel @Inject constructor(
     private fun periodWord(period: TimePeriod): String = when (period) {
         TimePeriod.WEEK -> context.getString(R.string.period_week)
         TimePeriod.MONTH -> context.getString(R.string.period_month)
+        TimePeriod.SEASON -> context.getString(R.string.period_season)
         TimePeriod.YEAR -> context.getString(R.string.period_year)
     }
 }

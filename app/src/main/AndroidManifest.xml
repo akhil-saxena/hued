@@ -41,7 +41,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Hued">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -58,13 +57,38 @@
         <!-- Widget provider -->
         <receiver
             android:name=".widget.HuedWidgetProvider"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_week_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/hued_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HuedSquareWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_square_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hued_widget_square_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HuedMonthWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_month_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hued_widget_month_info" />
         </receiver>
 
         <!-- FileProvider for share card export -->

@@ -1,5 +1,9 @@
 package app.hued.ui.onboarding
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -204,8 +208,16 @@ fun OnboardingScreen(
             modifier = Modifier.padding(top = 20.dp),
         )
 
-        Spacer(modifier = Modifier.weight(1f))
-
+        // Centred when there is room; scrolls when there isn't (short or split screens).
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
         // Phase 1-2: the "photos" the palette is drawn from. Stays in the layout while it fades
         // so nothing below it jumps.
         Row(
@@ -341,7 +353,8 @@ fun OnboardingScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        } // scrolling column
+        } // BoxWithConstraints
     }
 }
 
