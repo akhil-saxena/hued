@@ -4,27 +4,27 @@
     <string name="tagline">your life in color</string>
 
     <!-- Notifications -->
-    <string name="notification_weekly_title">Your week in color is ready</string>
+    <string name="notification_weekly_title">Here\u2019s what your week looked like</string>
 
     <!-- Permission -->
-    <string name="dcim_hint">Allowing all photos gives the fullest picture. You can leave folders out later in settings.</string>
-    <string name="onboarding_point_reads">Reads the colors in your photos</string>
-    <string name="onboarding_point_private">Nothing leaves your phone \u2014 hued has no internet access</string>
-    <string name="onboarding_point_rhythm">A new palette every week, month and year</string>
+    <string name="dcim_hint">Letting hued see all your photos gives the truest colors. You can leave folders out later.</string>
+    <string name="onboarding_point_reads">It looks at your photos and keeps only the colors</string>
+    <string name="onboarding_point_private">Your photos never leave your phone \u2014 hued can\u2019t even go online</string>
+    <string name="onboarding_point_rhythm">Every week you get a new palette. Months and years too.</string>
     <string name="open_app_settings">open app settings</string>
-    <string name="permission_denied_message">hued needs your photos to show your colors</string>
-    <string name="partial_access_note">results reflect selected photos only</string>
+    <string name="permission_denied_message">hued can\u2019t see your photos yet, so there\u2019s nothing to show.</string>
+    <string name="partial_access_note">made from the photos you picked</string>
 
     <!-- Empty states -->
-    <string name="no_photos_message">No colors for this period yet\u2009\u2014\u2009keep taking photos.</string>
-    <string name="no_photos_partial">No colors for this period\u2009\u2014\u2009try granting access to more photos.</string>
-    <string name="permission_needed">Gallery access needed to discover your colors.</string>
-    <string name="refreshing_palette">Refreshing your palette\u2026</string>
+    <string name="no_photos_message">Nothing here yet. Take a few photos and come back.</string>
+    <string name="no_photos_partial">Nothing here yet. Let hued see more of your photos to fill this in.</string>
+    <string name="permission_needed">hued needs to see your photos before it can show you anything.</string>
+    <string name="refreshing_palette">Catching up on your new photos\u2026</string>
 
     <!-- Processing -->
-    <string name="processing_notification">Building your color history\u2026</string>
-    <string name="processing_stays_on_device">This happens once, on your phone. You can leave the app open or come back later.</string>
-    <string name="scanning_gallery">Scanning your gallery\u2026</string>
+    <string name="processing_notification">Reading your photos\u2026</string>
+    <string name="processing_stays_on_device">Just this once, and it all happens on your phone. Feel free to wander off \u2014 it\u2019ll keep going.</string>
+    <string name="scanning_gallery">Looking through your photos\u2026</string>
 
     <!-- Periods -->
     <string name="this_week">this week</string>
@@ -34,10 +34,10 @@
     <string name="earlier">earlier</string>
 
     <!-- Hero / dashboard -->
-    <string name="building_color_history">building your color history</string>
+    <string name="building_color_history">going through your photos</string>
     <string name="few_photos">few photos</string>
-    <string name="few_photos_note">few photos — palette may not fully represent this period</string>
-    <string name="processing_earlier">processing earlier photos…</string>
+    <string name="few_photos_note">only a few photos, so take this one lightly</string>
+    <string name="processing_earlier">still reading your older photos\u2026</string>
     <string name="count_of_total">%1$d of %2$d</string>
 
     <!-- On this day -->
@@ -49,30 +49,30 @@
     <string name="period_week">week</string>
     <string name="period_month">month</string>
     <string name="period_year">year</string>
-    <string name="delight_new_year">a fresh year of color</string>
-    <string name="delight_monochrome">a monochrome %s</string>
-    <string name="delight_rainbow">a rainbow %s</string>
-    <string name="delight_neutral">a quiet, neutral %s</string>
+    <string name="delight_new_year">a brand new year</string>
+    <string name="delight_monochrome">a one-color %s</string>
+    <string name="delight_rainbow">a bit of everything this %s</string>
+    <string name="delight_neutral">a quiet %s</string>
 
     <!-- Streak -->
-    <string name="streak_one_week">first week captured</string>
+    <string name="streak_one_week">your first week</string>
 
     <!-- Insights -->
     <string name="insights">insights</string>
     <string name="insights_title">your colors</string>
-    <string name="favorite_color">most-seen color</string>
-    <string name="total_photos">photos in color</string>
-    <string name="weeks_tracked">weeks tracked</string>
+    <string name="favorite_color">the color you see most</string>
+    <string name="total_photos">photos read</string>
+    <string name="weeks_tracked">weeks so far</string>
     <string name="palette_of_the_year">your year in color</string>
-    <string name="last_52_weeks">the last 52 weeks</string>
-    <string name="last_52_weeks_hint">one stripe per week, in its strongest color</string>
-    <string name="longest_streak">longest streak</string>
-    <string name="insights_empty">Your colors will appear here once hued has read some photos.</string>
+    <string name="last_52_weeks">the past year, week by week</string>
+    <string name="last_52_weeks_hint">each stripe is one week\u2019s strongest color</string>
+    <string name="longest_streak">longest run</string>
+    <string name="insights_empty">Nothing to show yet. Once hued has read some photos, this page fills up.</string>
 
     <!-- Browse / search -->
     <string name="browse">browse</string>
-    <string name="search_hint">search a color or period</string>
-    <string name="no_results">nothing matches that</string>
+    <string name="search_hint">a color name, or a month</string>
+    <string name="no_results">No weeks like that. Try another color.</string>
     <string name="cd_filter_by_hue">Show weeks with %s</string>
     <string name="hue_red">red</string>
     <string name="hue_orange">orange</string>
@@ -90,43 +90,43 @@
 
     <!-- Wallpaper -->
     <string name="set_wallpaper">wallpaper</string>
-    <string name="wallpaper_set">Set as wallpaper</string>
-    <string name="wallpaper_failed">Could not set wallpaper</string>
+    <string name="wallpaper_set">Wallpaper set</string>
+    <string name="wallpaper_failed">Couldn\u2019t set the wallpaper</string>
 
     <!-- Share -->
     <string name="share">share</string>
     <string name="save">save</string>
     <string name="close">close</string>
     <string name="saved_to_gallery">Saved to Pictures/hued</string>
-    <string name="save_failed">Could not save image</string>
+    <string name="save_failed">Couldn\u2019t save the image</string>
 
     <!-- Settings -->
     <string name="settings">settings</string>
     <string name="done">done</string>
     <string name="options">options</string>
     <string name="palette_depth">colors per palette</string>
-    <string name="palette_depth_hint">how many colors each week, month and year is reduced to</string>
-    <string name="weighted_bands">size bands by share</string>
-    <string name="weighted_bands_hint">a color you photographed more gets a wider band</string>
+    <string name="palette_depth_hint">how many colors hued picks for each week, month and year</string>
+    <string name="weighted_bands">wider bands for bigger colors</string>
+    <string name="weighted_bands_hint">the more of a color you shot, the wider its band</string>
     <string name="cd_fewer_colors">fewer colors</string>
     <string name="cd_more_colors">more colors</string>
     <string name="developer_tools">developer tools</string>
-    <string name="photo_sources">photo sources</string>
-    <string name="photo_sources_hint">choose which folders hued reads from</string>
-    <string name="apply_changes">apply changes?</string>
-    <string name="reprocess_message">reprocessing will regenerate all palettes with your new settings.</string>
-    <string name="reprocess_all">reprocess all</string>
-    <string name="discard">discard</string>
+    <string name="photo_sources">photo folders</string>
+    <string name="photo_sources_hint">tap a folder to leave it out</string>
+    <string name="apply_changes">redo your palettes?</string>
+    <string name="reprocess_message">hued will go back through your photos with the new settings. It can take a minute.</string>
+    <string name="reprocess_all">go ahead</string>
+    <string name="discard">not now</string>
     <string name="version">hued v%s</string>
 
     <!-- Onboarding -->
     <string name="show_me_my_colors">show me my colors</string>
 
     <!-- New folders dialog -->
-    <string name="new_folders_found">new folders found</string>
-    <string name="new_folders_question">include these in your color history?</string>
-    <string name="process">process</string>
-    <string name="skip">skip</string>
+    <string name="new_folders_found">found some new folders</string>
+    <string name="new_folders_question">want these in your colors too?</string>
+    <string name="process">add them</string>
+    <string name="skip">not now</string>
 
     <!-- Notification channels (shown in system settings) -->
     <string name="channel_processing_name">Processing</string>
@@ -144,19 +144,19 @@
     <string name="cd_share_card">Share card</string>
     <string name="cd_time_period_selected">Time period: %s selected</string>
     <plurals name="images_count">
-        <item quantity="one">%d image</item>
-        <item quantity="other">%d images</item>
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
     </plurals>
     <plurals name="processing_progress">
-        <item quantity="one">%1$d of %2$d image</item>
-        <item quantity="other">%1$d of %2$d images</item>
+        <item quantity="one">%1$d of %2$d photo</item>
+        <item quantity="other">%1$d of %2$d photos</item>
     </plurals>
     <plurals name="palette_depth_value">
         <item quantity="one">%d color</item>
         <item quantity="other">%d colors</item>
     </plurals>
     <plurals name="streak_weeks">
-        <item quantity="one">%d-week streak</item>
-        <item quantity="other">%d-week streak</item>
+        <item quantity="one">%d week in a row</item>
+        <item quantity="other">%d weeks in a row</item>
     </plurals>
 </resources>

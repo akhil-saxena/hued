@@ -139,7 +139,7 @@ object ShareCardRenderer {
                 smallLabel = ""
             }
         } else {
-            smallLabel = if (isCurrent) "This Week" else ""
+            smallLabel = if (isCurrent) "this week" else ""
             bigLabel = palette.periodLabel.split(" ").joinToString(" ") {
                 it.replaceFirstChar { c -> c.uppercase() }
             }
@@ -248,7 +248,7 @@ object ShareCardRenderer {
             paint.textSize = STATS_SIZE
             paint.color = fonts.ink.faint
             paint.letterSpacing = STATS_LS
-            canvas.drawText("${palette.photoCount} images", cx, y + gap3 + STATS_SIZE, paint)
+            canvas.drawText("${palette.photoCount} photos", cx, y + gap3 + STATS_SIZE, paint)
         }
 
         drawWordmark(canvas, fonts)

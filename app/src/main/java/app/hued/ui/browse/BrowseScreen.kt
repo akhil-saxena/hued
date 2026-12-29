@@ -153,7 +153,7 @@ fun BrowseScreen(onClose: () -> Unit) {
 
             // Say how much the filters matched, so an empty or short list is explained.
             Text(
-                text = if (all != null && isFiltering) {
+                text = if (all != null && isFiltering && filtered.isNotEmpty()) {
                     pluralStringResource(R.plurals.weeks_count, filtered.size, filtered.size)
                 } else {
                     ""
