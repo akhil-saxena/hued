@@ -1,7 +1,7 @@
 package app.hued.ui.main
 
 import androidx.compose.ui.graphics.Color
-import app.hued.data.repository.LibraryRepository
+import app.hued.data.repository.PaletteRepository
 import app.hued.util.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,7 +10,7 @@ import javax.inject.Inject
 
 /** Finds the photos behind one colour of a palette, for the colour sheet. */
 class ColorPhotoFinder @Inject constructor(
-    private val library: LibraryRepository,
+    private val palettes: PaletteRepository,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -24,7 +24,7 @@ class ColorPhotoFinder @Inject constructor(
         endMillis: Long,
         limit: Int = COLOR_SHEET_LIMIT,
     ): List<String> = withContext(Dispatchers.Default) {
-        library.results(startMillis, endMillis)
+        palettes.getResultsForPeriod(startMillis, endMillis)
             .asSequence()
             .filter { result ->
                 val photoColors = try {

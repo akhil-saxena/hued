@@ -1,6 +1,6 @@
 package app.hued.ui
 
-import app.hued.data.repository.PeriodKey
+import app.hued.data.model.PeriodKey
 import app.hued.ui.theme.Wordmark
 import app.hued.ui.theme.HuedSpacing
 import androidx.compose.foundation.background

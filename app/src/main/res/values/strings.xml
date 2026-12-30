@@ -54,11 +54,6 @@
     <string name="most_recent">most recent</string>
     <string name="earlier">earlier</string>
 
-    <!-- Naming a period -->
-    <string name="name">name</string>
-    <string name="rename">rename</string>
-    <string name="name_period_title">name this %s</string>
-    <string name="name_placeholder">name it</string>
 
     <string name="back">back</string>
 
@@ -117,7 +112,6 @@
     <!-- Streak -->
 
     <!-- Insights -->
-    <string name="more">more</string>
     <string name="insights">insights</string>
     <string name="favorite_color">your most-seen color</string>
     <string name="total_photos">photos read</string>
@@ -132,7 +126,7 @@
 
     <!-- Browse / search -->
     <string name="browse">browse</string>
-    <string name="search_hint">a color, a month or a name</string>
+    <string name="search_hint">a color or a month</string>
     <string name="no_results">No weeks like that. Try something else.</string>
     <string name="cd_filter_by_hue">weeks with %s</string>
     <string name="pick_color">pick a color</string>

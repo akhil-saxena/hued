@@ -1,7 +1,5 @@
 package app.hued.data.local
 
-import app.hued.data.local.dao.PeriodNameDao
-import app.hued.data.local.entity.PeriodNameEntity
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -22,9 +20,8 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
         PeriodPaletteEntity::class,
         ProcessingCheckpointEntity::class,
         ExcludedFolderEntity::class,
-        PeriodNameEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -97,8 +94,16 @@ abstract class HuedDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // So were names for periods.
+                db.execSQL("DROP TABLE IF EXISTS PeriodName")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+            MIGRATION_7_8,
         )
     }
 
@@ -106,5 +111,4 @@ abstract class HuedDatabase : RoomDatabase() {
     abstract fun periodPaletteDao(): PeriodPaletteDao
     abstract fun processingCheckpointDao(): ProcessingCheckpointDao
     abstract fun excludedFolderDao(): ExcludedFolderDao
-    abstract fun periodNameDao(): PeriodNameDao
 }

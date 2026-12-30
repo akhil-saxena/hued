@@ -107,8 +107,6 @@ private data class BrowseItem(
 fun BrowseScreen(
     // Every week, newest first; null while they are being read.
     weeks: List<PeriodPaletteUi>?,
-    // What a month was called, by the epoch day it starts on, so its weeks can be found by it.
-    monthNames: Map<Long, String>,
     useWeightedBands: Boolean,
     onOpenColor: (paletteId: Long, index: Int) -> Unit,
     onShare: (paletteId: Long) -> Unit,
@@ -144,14 +142,12 @@ fun BrowseScreen(
     val picked = pickedHex?.toComposeColor()
 
     val familyNames = HueFamily.entries.associateWith { stringResource(it.labelRes) }
-    val all = remember(weeks, monthNames, familyNames) {
+    val all = remember(weeks, familyNames) {
         weeks?.map { palette ->
             val families = palette.colors.mapTo(mutableSetOf()) { HueFamily.of(it) }
-            val month = LocalDate.ofEpochDay(palette.startEpochDay).withDayOfMonth(1).toEpochDay()
             BrowseItem(
                 palette = palette,
-                words = listOfNotNull(palette.name, monthNames[month]) + palette.colorNames +
-                    families.mapNotNull { familyNames[it] },
+                words = palette.colorNames + families.mapNotNull { familyNames[it] },
                 families = families,
             )
         }

@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
-import app.hued.ui.components.TextEntryDialog
 import app.hued.ui.theme.Wordmark
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
@@ -106,30 +105,6 @@ internal fun HomeContent(
     onOpenPhotoAccess: () -> Unit,
     onOpenRecap: (year: Int) -> Unit,
 ) {
-    // The palette being named, while the dialog for it is up.
-    var naming by remember { mutableStateOf<Pair<TimePeriod, PeriodPaletteUi>?>(null) }
-    naming?.let { (period, palette) ->
-        val word = stringResource(
-            when (period) {
-                TimePeriod.WEEK -> R.string.period_week
-                TimePeriod.MONTH -> R.string.period_month
-                TimePeriod.YEAR -> R.string.period_year
-            },
-        )
-        TextEntryDialog(
-            title = stringResource(R.string.name_period_title, word),
-            initial = palette.name.orEmpty(),
-            placeholder = stringResource(R.string.name_placeholder),
-            confirmLabel = stringResource(R.string.save),
-            dismissLabel = stringResource(R.string.cancel),
-            onConfirm = { name ->
-                onEvent(MainEvent.NamePeriod(palette.id, name))
-                naming = null
-            },
-            onDismiss = { naming = null },
-        )
-    }
-
     // Whether the "a year ago" palette is opened up into a labelled strip.
     var yearAgoOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -257,7 +232,7 @@ internal fun HomeContent(
                 val period = pageTab.period
                 val page = state.pages[period]
                 val current = page?.current
-                // A year with enough in it can be looked back on, from its own menu.
+                // An earlier year with enough in it can be looked back on. The newest is offered by the insights.
                 val recapOf = { palette: PeriodPaletteUi ->
                     val year = LocalDate.ofEpochDay(palette.startEpochDay).year
                     if (period == TimePeriod.YEAR && year in state.recapYears) RecapLink(year) { onOpenRecap(year) } else null
@@ -320,8 +295,6 @@ internal fun HomeContent(
                                 state = state,
                                 onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
                                 onShare = { onEvent(MainEvent.SharePalette(current.id)) },
-                                onName = { naming = period to current },
-                                onRecap = recapOf(current),
                             )
                         }
                     } else if (page != null) {
@@ -361,7 +334,6 @@ internal fun HomeContent(
                                 onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
                                 onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
                                 onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
-                                onName = { naming = period to palette },
                                 onRecap = recapOf(palette),
                             )
                         }

@@ -1,8 +1,7 @@
 package app.hued.ui.main
 
 import androidx.core.net.toUri
-import app.hued.data.repository.LibraryRepository
-import app.hued.data.repository.PeriodKey
+import app.hued.data.model.PeriodKey
 import app.hued.processing.FolderPath
 import app.hued.ui.insights.InsightsMath
 import android.content.Context
@@ -57,7 +56,6 @@ class MainViewModel @Inject constructor(
     private val accessManager: PhotoAccessManager,
     private val galleryScanner: GalleryScanner,
     private val processor: GalleryProcessor,
-    private val library: LibraryRepository,
     private val photoWatch: app.hued.processing.PhotoWatch,
     private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
@@ -78,17 +76,15 @@ class MainViewModel @Inject constructor(
     // The periods whose palettes have been named once. Only touched by the flow below.
     private val namedPeriods = mutableSetOf<TimePeriod>()
 
-    // Every period's page, with whatever names the user has given. All three are kept, so that
-    // swiping to the next one shows it at once.
+    // Every period's page. All three are kept, so that swiping to the next one shows it at once.
     private val pagesFlow = combine(
         paletteRepository.getAllPalettes(TimePeriod.WEEK),
         paletteRepository.getAllPalettes(TimePeriod.MONTH),
         paletteRepository.getAllPalettes(TimePeriod.YEAR),
-        library.periodNames,
         today,
-    ) { weeks, months, years, names, day ->
+    ) { weeks, months, years, day ->
         val palettes = mapOf(TimePeriod.WEEK to weeks, TimePeriod.MONTH to months, TimePeriod.YEAR to years)
-        val build = { period: TimePeriod, shown: List<PeriodPaletteEntity> -> page(period, shown, names, day) }
+        val build = { period: TimePeriod, shown: List<PeriodPaletteEntity> -> page(period, shown, day) }
         palettes to build
     }.transform { (palettes, build) ->
         // Every colour of every palette has to be given its name, which for years of weeks takes
@@ -115,10 +111,9 @@ class MainViewModel @Inject constructor(
     private fun page(
         period: TimePeriod,
         shown: List<PeriodPaletteEntity>,
-        names: Map<PeriodKey, String>,
         day: LocalDate,
     ): PeriodPage {
-        val palettes = shown.map { mapper.toUi(it, period, names[PeriodKey(period, it.startDate)], day) }
+        val palettes = shown.map { mapper.toUi(it, period, day) }
         val current = palettes.firstOrNull()
         return PeriodPage(
             current = current,
@@ -273,12 +268,6 @@ class MainViewModel @Inject constructor(
                     recomputeExtras()
                 }
             }
-            is MainEvent.NamePeriod -> {
-                val (period, palette) = uiState.value.find(event.paletteId) ?: return
-                viewModelScope.launch {
-                    library.namePeriod(PeriodKey(period, palette.startEpochDay), event.name)
-                }
-            }
             is MainEvent.OpenColor -> openColor(event.paletteId, event.colorIndex)
             is MainEvent.CloseColor -> _localState.update { it.copy(colorSheet = null) }
         }
@@ -423,7 +412,7 @@ class MainViewModel @Inject constructor(
         val entity = withContext(Dispatchers.IO) {
             paletteRepository.getPaletteByStart(period, start.toEpochDay())
         } ?: return null
-        return mapper.toUi(entity, period, name = null, today = LocalDate.now())
+        return mapper.toUi(entity, period, today = LocalDate.now())
     }
 
     /** Opens the colour sheet for one band, then finds the photos of that period that contain it. */

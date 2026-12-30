@@ -38,8 +38,6 @@ import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.ui.components.LineWithActions
-import app.hued.ui.components.MenuAction
-import app.hued.ui.components.MoreMenu
 import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.withText
@@ -58,8 +56,6 @@ internal fun Hero(
     state: MainUiState,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
-    onName: () -> Unit,
-    onRecap: RecapLink?,
 ) {
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
     // Otherwise the newest data is older, so say "most recent" instead.
@@ -114,24 +110,14 @@ internal fun Hero(
     )
     Gap(18.dp)
 
-    // The title is the name when the period has one, with its dates in small under it.
-    Row {
-        Text(
-            text = palette.title,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
-    if (palette.name != null) {
-        Text(
-            text = palette.shortLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextMuted.current,
-        )
-    }
+    Text(
+        text = palette.shortLabel,
+        style = MaterialTheme.typography.displaySmall,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() },
+    )
     Gap(4.dp)
     LineWithActions(
         words = {
@@ -142,12 +128,10 @@ internal fun Hero(
             )
         },
         actions = {
-            PeriodActions(
-                named = palette.name != null,
+            PillButton(
+                text = stringResource(R.string.share),
+                onClick = onShare,
                 color = MaterialTheme.colorScheme.onBackground,
-                onShare = onShare,
-                onName = onName,
-                onRecap = onRecap,
             )
         },
     )
@@ -156,27 +140,6 @@ internal fun Hero(
 
 /** The recap of a year, and how to open it. */
 internal class RecapLink(val year: Int, val open: () -> Unit)
-
-/**
- * What can be done with a period: share it, and the rest behind the dots.
- */
-@Composable
-private fun PeriodActions(
-    named: Boolean,
-    color: Color,
-    onShare: () -> Unit,
-    onName: (() -> Unit)?,
-    onRecap: RecapLink?,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PillButton(text = stringResource(R.string.share), onClick = onShare, color = color)
-        val more = listOfNotNull(
-            onName?.let { MenuAction(stringResource(if (named) R.string.rename else R.string.name), it) },
-            onRecap?.let { MenuAction(stringResource(R.string.recap_open, it.year), it.open) },
-        )
-        if (more.isNotEmpty()) MoreMenu(more)
-    }
-}
 
 /**
  * The same week or month a year back. Closed it is a slim strip with one line on how the mood has
@@ -273,8 +236,7 @@ internal fun HistoryRow(
     onToggle: () -> Unit,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
-    // What sits behind the dots. Without any of it there are no dots.
-    onName: (() -> Unit)? = null,
+    // Given for a year that can be looked back on.
     onRecap: RecapLink? = null,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
@@ -296,8 +258,7 @@ internal fun HistoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = palette.name?.let { stringResource(R.string.eyebrow_with_count, it, palette.shortLabel) }
-                    ?: palette.shortLabel,
+                text = palette.shortLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isExpanded) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
                 maxLines = 1,
@@ -334,26 +295,31 @@ internal fun HistoryRow(
             enter = expandVertically(tween(280)) + fadeIn(tween(280, delayMillis = 80)),
             exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
         ) {
-            LineWithActions(
-                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                endInMenu = onName != null || onRecap != null,
-                words = {
-                    Text(
-                        text = palette.poeticDescription,
-                        style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+            Column(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
+                LineWithActions(
+                    words = {
+                        Text(
+                            text = palette.poeticDescription,
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = LocalHuedTextMuted.current,
+                        )
+                    },
+                    actions = {
+                        PillButton(
+                            text = stringResource(R.string.share),
+                            onClick = onShare,
+                            color = LocalHuedTextMuted.current,
+                        )
+                    },
+                )
+                onRecap?.let { recap ->
+                    PillButton(
+                        text = stringResource(R.string.recap_open, recap.year),
+                        onClick = recap.open,
                         color = LocalHuedTextMuted.current,
                     )
-                },
-                actions = {
-                    PeriodActions(
-                        named = palette.name != null,
-                        color = LocalHuedTextMuted.current,
-                        onShare = onShare,
-                        onName = onName,
-                        onRecap = onRecap,
-                    )
-                },
-            )
+                }
+            }
         }
     }
 }

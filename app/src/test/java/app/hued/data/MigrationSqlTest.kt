@@ -49,8 +49,13 @@ class MigrationSqlTest {
     }
 
     @Test
+    fun `after names are gone too, the tables are those of the last release`() {
+        assertEquals(schema(5), schema(8))
+    }
+
+    @Test
     fun `every version has a migration to the next`() {
         val steps = HuedDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..6).map { it to it + 1 }, steps)
+        assertEquals((1..7).map { it to it + 1 }, steps)
     }
 }

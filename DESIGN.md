@@ -122,9 +122,8 @@ Tokens live in `ui/theme/Spacing.kt`.
   (browse, insights, settings) stays in the header, so there is one thing at the foot, not two.
 - **Opening**: the system splash on the canvas colour, then the page with the mark already where
   home has it. No second splash, no tagline, no version.
-- **A period's actions** (`PeriodActions`): share, as a pill, and three dots (`MoreMenu`) that hold
-  the rest. One action in sight per thing shown; what is wanted now and then waits behind the dots.
-  They sit at the right of the palette's line (`LineWithActions`), and under it from 1.5× text.
+- **A period's action** is share, a pill at the right of the palette's line (`LineWithActions`), and
+  under it from 1.5× text. There are no menus.
 - **Earlier rows** are dates and colours only. The line, the count and the actions are there once a
   row is opened.
 - **Pill button** (`PillButton`): outline by default; one filled pill per screen for the primary
@@ -147,8 +146,6 @@ Tokens live in `ui/theme/Spacing.kt`.
   and choices are made in screens people already trust. The app's own picker is the colour
   picker: a sheet of flat swatches, a row per tone and a column per hue. No sliders, no wheels,
   no blends.
-- **Text entry** (`HuedTextField`, `TextEntryDialog`): one line in an outlined pill, with a faint
-  placeholder that doubles as the example.
 - **Chips** on the share overlay: small pills, filled when on, outlined when off.
 - **Wallpaper styles**: stripes, bands, blocks, tiles, frames. All flat colour with hard edges —
   never a gradient, a blur or a texture. The layout is `WallpaperLayout`; the preview in settings
@@ -194,7 +191,7 @@ Before anything is added to a screen, and whenever one is looked at again:
 - One thing to do in plain sight; the rest one tap further in.
 - Say a thing once. If the label, the colour or another screen already says it, leave it out.
 - Home is palettes. It does not invite, ask or remind: notifications are in settings, and a year's
-  recap is in that year's menu and in insights. The one thing it says is that photos can't be seen.
+  recap is in insights, and in that year's row once opened. The one thing it says is that photos can't be seen.
 - The year so far is on the year tab, not on every tab. Tapping it opens the insights.
 - A palette has one line about it. No second remark under it.
 - Insights says what no other screen does; months and the brightest week are in the recap.
@@ -241,7 +238,6 @@ In detail:
   - *week, month, year*: the periods. *line*: the short sentence that goes with a palette.
   - *photo access*: what hued may read. *folder*: a place photos are kept. A folder is
     "left out", never excluded.
-  - *name*: what the user calls a period.
   - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
 - **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,
   year ("3 Aug 2026", "10–16 August 2026"). On screen, a period in this year leaves the year out

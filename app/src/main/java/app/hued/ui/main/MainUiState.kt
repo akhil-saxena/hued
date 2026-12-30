@@ -4,7 +4,7 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
 import app.hued.data.model.PhotoAccess
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
-import app.hued.data.repository.PeriodKey
+import app.hued.data.model.PeriodKey
 import app.hued.processing.ProcessingProgress
 import app.hued.ui.folders.FolderUiState
 import androidx.compose.ui.graphics.Color
@@ -12,8 +12,6 @@ import androidx.compose.ui.graphics.Color
 data class PeriodPaletteUi(
     val id: Long,
     val periodLabel: String,
-    // What the user called this period, if anything ("lisbon").
-    val name: String? = null,
     val colors: List<Color>,
     val colorNames: List<String>,
     // "#RRGGBB" for each colour, same order as colors.
@@ -33,9 +31,6 @@ data class PeriodPaletteUi(
     val shortLabel: String = periodLabel,
 ) {
     /** The colour that took up the most of the period, or the first one when weights are missing. */
-    /** What to call it in a list: the name when there is one, otherwise the dates. */
-    val title: String get() = name ?: shortLabel
-
     val heaviestColor: Color?
         get() = if (colorWeights.size == colors.size && colors.isNotEmpty()) {
             colors[colorWeights.indices.maxBy { colorWeights[it] }]
@@ -127,8 +122,6 @@ sealed interface MainEvent {
     /** How many colours a palette has was changed. */
     data class SetPaletteDepth(val depth: Int) : MainEvent
 
-    /** Give the palette's period a name, or take it away with null. */
-    data class NamePeriod(val paletteId: Long, val name: String?) : MainEvent
     data class OpenColor(val paletteId: Long, val colorIndex: Int) : MainEvent
     data object CloseColor : MainEvent
 }

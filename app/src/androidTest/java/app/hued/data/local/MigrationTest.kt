@@ -145,4 +145,21 @@ class MigrationTest {
             assertEquals("lisbon", it.getString(0))
         }
     }
+
+    @Test
+    fun migrate7To8_dropsNamesAndKeepsPalettes() {
+        helper.createDatabase(TEST_DB, 7).use { db ->
+            db.execSQL("INSERT INTO PeriodName (periodType, startDate, name) VALUES ('WEEK', 20000, 'lisbon')")
+            db.execSQL(
+                "INSERT INTO PeriodPalette " +
+                    "(periodType, startDate, endDate, colors, photoCount, dominantColor, poeticDescription, colorWeights) " +
+                    "VALUES ('WEEK', 20000, 20007, '[\"#CB6D51\"]', 12, '#CB6D51', 'dust and gold', '[1.0]')",
+            )
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 8, true, HuedDatabase.MIGRATION_7_8)
+        db.query("SELECT photoCount FROM PeriodPalette").use {
+            it.moveToFirst()
+            assertEquals(12, it.getInt(0))
+        }
+    }
 }

@@ -10,8 +10,8 @@ object WeekSearch {
 
     /**
      * Whether the week starting on [start] answers [query]. Every word of the query has to begin
-     * a word of the week's own: a day, month or year it touches, or one of [words] (its name, its
-     * colours' names, their families). Dates have to agree on one day, so "30 december" finds the
+     * a word of the week's own: a day, month or year it touches, or one of [words] (its
+     * colours' names and their families). Dates have to agree on one day, so "30 december" finds the
      * week of 28 Dec – 3 Jan and "3 december" does not.
      */
     fun matches(query: String, start: LocalDate, words: List<String>): Boolean {

@@ -108,8 +108,6 @@ object ShareCardRenderer {
      * year small ("August" / "2026"); weeks and years are one big label.
      */
     private fun cardLabels(context: Context, palette: PeriodPaletteUi, period: TimePeriod, isCurrent: Boolean): Pair<String, String> {
-        // A named period leads with its name; its dates become the small line.
-        palette.name?.let { return palette.periodLabel to it }
         if (period == TimePeriod.MONTH) {
             val parts = palette.periodLabel.split(" ", limit = 2)
             if (parts.size == 2) return parts[1] to parts[0].replaceFirstChar { it.uppercase() }

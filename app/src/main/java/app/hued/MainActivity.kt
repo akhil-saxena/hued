@@ -1,7 +1,7 @@
 package app.hued
 
 import app.hued.data.model.TimePeriod
-import app.hued.data.repository.PeriodKey
+import app.hued.data.model.PeriodKey
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity

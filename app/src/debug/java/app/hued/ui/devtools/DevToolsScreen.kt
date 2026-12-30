@@ -1,7 +1,7 @@
 package app.hued.ui.devtools
 
 import app.hued.data.model.TimePeriod
-import app.hued.data.repository.PeriodKey
+import app.hued.data.model.PeriodKey
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.compose.foundation.clickable
@@ -55,7 +55,6 @@ interface DevToolsEntryPoint {
     fun paletteRepository(): PaletteRepository
     fun settingsStore(): SettingsStore
     fun galleryProcessor(): app.hued.processing.GalleryProcessor
-    fun libraryRepository(): app.hued.data.repository.LibraryRepository
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -126,7 +125,7 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
                 }
             },
         ) {
-            Text("Seed 2 years of test data and names")
+            Text("Seed 2 years of test data")
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -196,14 +195,6 @@ private suspend fun seedTestData(context: Context) = withContext(Dispatchers.IO)
     }
 
     entryPoint.galleryProcessor().rebuildPalettes()
-
-    // A few named weeks and a month.
-    val library = entryPoint.libraryRepository()
-    val thisWeek = DateUtils.startOfWeek(LocalDate.now())
-    listOf(3L to "lisbon", 11L to "first snow", 27L to "the long weekend").forEach { (weeksAgo, name) ->
-        library.namePeriod(PeriodKey(TimePeriod.WEEK, thisWeek.minusWeeks(weeksAgo).toEpochDay()), name)
-    }
-    library.namePeriod(PeriodKey(TimePeriod.MONTH, DateUtils.startOfMonth(LocalDate.now().minusMonths(2)).toEpochDay()), "moving house")
 }
 
 private const val SEED_TRIP_FOLDER = "Pictures/Trips"

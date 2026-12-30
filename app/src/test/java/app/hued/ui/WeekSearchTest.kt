@@ -28,13 +28,13 @@ class WeekSearchTest {
     }
 
     @Test
-    fun `words match from their start, in names, colours and families`() {
-        val words = arrayOf("lisbon", "Raiden’s Fury", "Café Noir", "Embittered", "pink")
-        listOf("lis", "raidens", "raiden's", "cafe", "pink", "fury lisbon", "lisbon december").forEach {
+    fun `words match from their start, in colours and families`() {
+        val words = arrayOf("ocean", "Raiden’s Fury", "Café Noir", "Embittered", "pink")
+        listOf("oce", "raidens", "raiden's", "cafe", "pink", "fury ocean", "ocean december").forEach {
             assertTrue(find(it, *words), it)
         }
         // "red" is inside "embittered", which is not a red week.
-        listOf("red", "porto", "lisbon november").forEach { assertFalse(find(it, *words), it) }
+        listOf("red", "porto", "ocean november").forEach { assertFalse(find(it, *words), it) }
     }
 
     @Test

@@ -15,7 +15,7 @@ class PaletteUiMapper @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun toUi(entity: PeriodPaletteEntity, period: TimePeriod, name: String?, today: LocalDate): PeriodPaletteUi {
+    fun toUi(entity: PeriodPaletteEntity, period: TimePeriod, today: LocalDate): PeriodPaletteUi {
         val hexColors = try {
             json.decodeFromString<List<String>>(entity.colors)
         } catch (e: Exception) {
@@ -34,7 +34,6 @@ class PaletteUiMapper @Inject constructor(
             id = entity.id,
             periodLabel = DateUtils.formatPeriod(period, LocalDate.ofEpochDay(entity.startDate)),
             shortLabel = DateUtils.formatPeriodShort(period, LocalDate.ofEpochDay(entity.startDate), today),
-            name = name,
             colors = hexColors.map { it.toComposeColor() },
             colorNames = hexColors.map { colorNamer.getName(it) },
             hexCodes = hexColors.map { it.uppercase() },
