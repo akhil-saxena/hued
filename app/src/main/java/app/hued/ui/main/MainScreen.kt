@@ -186,7 +186,7 @@ fun MainScreen(
             )
             Screen.SETTINGS -> SettingsScreen(
                 photoAccess = state.photoAccess,
-                grantedFolderCount = state.grantedFolders.size,
+                grantedFolderCount = state.grantedFolderCount,
                 onOpenPhotoAccess = openPhotoAccess,
                 onReprocess = {
                     // Which screen is showing is decided here, not in the view model. Confirming

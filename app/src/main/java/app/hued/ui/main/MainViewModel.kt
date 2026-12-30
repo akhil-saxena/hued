@@ -82,13 +82,19 @@ class MainViewModel @Inject constructor(
     }
     private val settingsFlow = settingsStore.settingsFlow
 
+    // The settings row shows this. It used to be counted from the list the photo access screen
+    // loads, so it read "0 folders" until that screen had been opened.
+    private val accessFlow = combine(accessManager.state, accessManager.folderCount) { access, folders ->
+        access to folders
+    }
+
     val uiState: StateFlow<MainUiState> = combine(
         _localState,
-        accessManager.state,
+        accessFlow,
         palettesFlow,
         processingFlow,
         settingsFlow,
-    ) { local, photoAccess, palettes, (checkpoint, progress), settings ->
+    ) { local, (photoAccess, grantedFolderCount), palettes, (checkpoint, progress), settings ->
         val paletteUiList = palettes.map { entity ->
             val hexColors = json.decodeFromString<List<String>>(entity.colors)
             val composeColors = hexColors.map { it.toComposeColor() }
@@ -135,6 +141,7 @@ class MainViewModel @Inject constructor(
 
         local.copy(
             photoAccess = photoAccess,
+            grantedFolderCount = grantedFolderCount,
             processingState = processingState,
             useWeightedBands = settings.weightedBands,
             currentPalette = current,

@@ -44,6 +44,8 @@ data class MainUiState(
     val expandedPeriodId: Long? = null,
     val processingState: ProcessingState = ProcessingState.Ready,
     val photoAccess: PhotoAccess = PhotoAccess.NONE,
+    // How many folders are granted, from the system's own list of grants.
+    val grantedFolderCount: Int = 0,
     val isInitialized: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
     val favoriteColorName: String? = null,

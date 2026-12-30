@@ -35,8 +35,19 @@ class PhotoAccessManager @Inject constructor(
     private val _state = MutableStateFlow(current())
     val state: StateFlow<PhotoAccess> = _state.asStateFlow()
 
+    private val _folderCount = MutableStateFlow(folders().size)
+
+    /**
+     * How many folders are granted. Read straight from the system's list of grants, so anything
+     * that shows it (the settings row) is right without a scan of the folders themselves.
+     */
+    val folderCount: StateFlow<Int> = _folderCount.asStateFlow()
+
     /** Re-read what is granted. Call after any permission dialog or picker, and on resume. */
-    fun refresh(): PhotoAccess = current().also { _state.value = it }
+    fun refresh(): PhotoAccess {
+        _folderCount.value = folders().size
+        return current().also { _state.value = it }
+    }
 
     fun folders(): List<GrantedFolder> = context.contentResolver.persistedUriPermissions
         .filter { it.isReadPermission && DocumentsContract.isTreeUri(it.uri) }
