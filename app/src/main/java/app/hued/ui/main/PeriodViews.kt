@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +74,8 @@ internal fun Hero(
         periodWord
     }
 
-    Row(
+    // At large font sizes the streak drops to its own line instead of running into the count.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -81,6 +83,7 @@ internal fun Hero(
             text = eyebrow,
             style = MaterialTheme.typography.labelSmall,
             color = LocalHuedTextMuted.current,
+            modifier = Modifier.padding(end = 12.dp),
         )
         if (state.streakWeeks >= 1 && state.activePeriod == TimePeriod.WEEK) {
             Text(

@@ -3,18 +3,20 @@ package app.hued.ui.components
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,12 +49,16 @@ fun TimePeriodSelector(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         tabs.forEach { tab ->
             val isSelected = tab == selected
+            // A chosen tab that is partly off the side, as "collections" is at a large font
+            // size, slides fully into view.
+            val inView = remember { BringIntoViewRequester() }
+            LaunchedEffect(isSelected, tabs.size) { if (isSelected) inView.bringIntoView() }
             Box(
                 modifier = Modifier
+                    .bringIntoViewRequester(inView)
                     .heightIn(min = 48.dp)
                     .widthIn(min = 48.dp)
                     .selectable(
@@ -61,7 +67,9 @@ fun TimePeriodSelector(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { onSelect(tab) },
-                contentAlignment = Alignment.Center,
+                // The first word lines up with the page margin; the gap to the next tab is part of
+                // each target, so gaps are even and targets still reach 48dp.
+                contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
                     text = stringResource(tab.labelRes),
@@ -70,7 +78,7 @@ fun TimePeriodSelector(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .padding(vertical = 6.dp)
+                        .padding(end = 24.dp, top = 6.dp, bottom = 6.dp)
                         .drawBehind {
                             if (isSelected) {
                                 // The mark of the chosen tab: a hairline under its word.
