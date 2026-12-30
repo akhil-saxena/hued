@@ -32,13 +32,27 @@ data class FolderInfo(
     val imageCount: Int,
 )
 
+/**
+ * What one look through the library found.
+ *
+ * @param complete false when part of the library could not be listed — a folder whose grant was
+ * taken away, a query the system refused, storage that is not there. An incomplete scan says
+ * nothing about what has been deleted.
+ * @param volumes the storage volumes that were looked through ("external_primary", a card's id).
+ */
+data class PhotoScan(
+    val images: List<ImageReference>,
+    val complete: Boolean = true,
+    val volumes: Set<String> = emptySet(),
+)
+
 /** Where photos come from. An interface so the processing rules can be tested without a device. */
 interface PhotoSource {
     /** What may be read right now, re-checked against the system. */
     fun access(): PhotoAccess
 
     /** Every photo within that access, before any folder is left out. */
-    fun scan(): List<ImageReference>
+    fun scan(): PhotoScan
 
     /** The capture time recorded inside the file, or null when there is none. */
     fun takenTime(uri: String): Long?
@@ -56,20 +70,27 @@ class GalleryScanner @Inject constructor(
 
     override fun access(): PhotoAccess = accessManager.refresh()
 
-    override fun scan(): List<ImageReference> = when (accessManager.refresh()) {
+    override fun scan(): PhotoScan = when (accessManager.refresh()) {
         PhotoAccess.ALL, PhotoAccess.SELECTED -> scanMediaStore()
-        PhotoAccess.FOLDERS -> accessManager.folders().flatMap { scanFolder(Uri.parse(it.treeUri)) }
-        PhotoAccess.NONE -> emptyList()
+        PhotoAccess.FOLDERS -> {
+            val scans = accessManager.folders().map { scanFolder(Uri.parse(it.treeUri)) }
+            PhotoScan(
+                images = scans.flatMap { it.images },
+                complete = scans.all { it.complete },
+                volumes = scans.flatMapTo(mutableSetOf()) { it.volumes },
+            )
+        }
+        PhotoAccess.NONE -> PhotoScan(emptyList(), complete = false)
     }
 
     /** Folders within the current access and how many photos each holds, largest first. */
-    fun folders(images: List<ImageReference> = scan()): List<FolderInfo> = images
+    fun folders(images: List<ImageReference> = scan().images): List<FolderInfo> = images
         .groupingBy { it.folderPath }
         .eachCount()
         .map { (path, count) -> FolderInfo(path, count) }
         .sortedByDescending { it.imageCount }
 
-    private fun scanMediaStore(): List<ImageReference> {
+    private fun scanMediaStore(): PhotoScan {
         val images = mutableListOf<ImageReference>()
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -93,7 +114,7 @@ class GalleryScanner @Inject constructor(
         }
         if (cursor == null) {
             Log.w(TAG, "Gallery query returned nothing — permission may have been revoked")
-            return emptyList()
+            return PhotoScan(emptyList(), complete = false)
         }
         cursor.use {
             val idColumn = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
@@ -120,17 +141,29 @@ class GalleryScanner @Inject constructor(
                 )
             }
         }
-        return images
+        // Which storage was there to be looked through. A card that has been taken out drops
+        // its photos from this list without their having been deleted.
+        val volumes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                MediaStore.getExternalVolumeNames(context)
+            } catch (e: Exception) {
+                emptySet()
+            }
+        } else {
+            emptySet()
+        }
+        return PhotoScan(images, complete = true, volumes = volumes)
     }
 
     /** Every image under one granted folder, sub-folders included. Hidden folders are skipped. */
-    private fun scanFolder(tree: Uri): List<ImageReference> {
+    private fun scanFolder(tree: Uri): PhotoScan {
         val images = mutableListOf<ImageReference>()
         val rootId = try {
             DocumentsContract.getTreeDocumentId(tree)
         } catch (e: IllegalArgumentException) {
-            return emptyList()
+            return PhotoScan(emptyList(), complete = false)
         }
+        var complete = true
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -148,7 +181,12 @@ class GalleryScanner @Inject constructor(
                 // The grant was taken away, or the storage is not there (an ejected card).
                 Log.w(TAG, "Could not list $path", e)
                 null
-            } ?: continue
+            }
+            if (cursor == null) {
+                // Part of this folder could not be looked at, so its photos are unknown, not gone.
+                complete = false
+                continue
+            }
             cursor.use {
                 while (it.moveToNext()) {
                     val id = it.getString(0) ?: continue
@@ -173,7 +211,7 @@ class GalleryScanner @Inject constructor(
                 }
             }
         }
-        return images
+        return PhotoScan(images, complete, volumes = setOf(rootId.substringBefore(':')))
     }
 
     override fun takenTime(uri: String): Long? = try {

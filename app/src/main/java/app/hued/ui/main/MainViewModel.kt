@@ -296,7 +296,7 @@ class MainViewModel @Inject constructor(
     /** Everything the photo access screen lists: granted folders, and the folders inside the access. */
     private suspend fun loadPhotoAccess() {
         val excludedPaths = paletteRepository.getExcludedFolders()
-        val images = withContext(Dispatchers.IO) { galleryScanner.scan() }
+        val images = withContext(Dispatchers.IO) { galleryScanner.scan().images }
         val granted = accessManager.folders().map { folder ->
             GrantedFolderUi(
                 treeUri = folder.treeUri,
@@ -339,7 +339,7 @@ class MainViewModel @Inject constructor(
      * Called every time the app comes to the front. Usually costs one number: Android keeps a
      * counter that moves whenever the photo library changes, and if it has not moved since the
      * last look there is nothing to do. Otherwise the library is compared with what has been read
-     * and a run is started only if something is new — it reads just those photos, rebuilds the
+     * and a run is started only if something is new or gone — it reads just the new photos, rebuilds the
      * palettes they belong to and re-applies the widgets and the wallpaper.
      */
     private fun lookForNewPhotos() {
@@ -358,7 +358,7 @@ class MainViewModel @Inject constructor(
                     surfaces.refresh()
                     return@launch
                 }
-                processor.unreadPhotos().isNotEmpty() -> ProcessingService.start(context)
+                processor.needsRun() -> ProcessingService.start(context)
                 else -> surfaces.refresh()
             }
             photoWatch.remember(generation)

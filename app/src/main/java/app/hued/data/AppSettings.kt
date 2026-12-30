@@ -49,6 +49,8 @@ val WALLPAPER_APPLIED = stringPreferencesKey("wallpaper_applied")
 
 // Photos that could not be read. They are not tried again on every launch.
 val UNREADABLE_PHOTOS = stringSetPreferencesKey("unreadable_photos")
+// The storage volumes photos have been read from.
+val KNOWN_VOLUMES = stringSetPreferencesKey("known_volumes")
 // Set while photos have been read or removed but their palettes not yet rebuilt.
 val PALETTES_STALE = booleanPreferencesKey("palettes_stale")
 // Which notes to send, and the last month and year one was sent for.
@@ -141,6 +143,13 @@ class SettingsStore @Inject constructor(
 
     override suspend fun setPalettesStale(stale: Boolean) {
         context.settingsDataStore.edit { it[PALETTES_STALE] = stale }
+    }
+
+    override suspend fun knownVolumes(): Set<String> =
+        context.settingsDataStore.data.first()[KNOWN_VOLUMES].orEmpty()
+
+    override suspend fun setKnownVolumes(volumes: Set<String>) {
+        context.settingsDataStore.edit { it[KNOWN_VOLUMES] = volumes }
     }
 
     override suspend fun defaultExclusionsAdded(): Boolean =

@@ -33,8 +33,11 @@ class GalleryProcessorTest {
         ImageReference(uri = "content://photos/$name", timestamp = at(date), folderPath = folder, dateAdded = at(date))
 
     private class FakeSource(var access: PhotoAccess = PhotoAccess.ALL, var photos: List<ImageReference> = emptyList()) : PhotoSource {
+        // Whether the whole library could be listed, and the storage it was listed from.
+        var complete = true
+        var volumes = setOf("external_primary")
         override fun access() = access
-        override fun scan() = if (access.canRead) photos else emptyList()
+        override fun scan() = if (access.canRead) PhotoScan(photos, complete, volumes) else PhotoScan(emptyList(), complete = false)
         override fun takenTime(uri: String): Long? = null
     }
 
@@ -43,6 +46,9 @@ class GalleryProcessorTest {
         val unreadable = mutableSetOf<String>()
         var stale = false
         var defaultsAdded = true // keep the junk-folder defaults out of these tests
+        var volumes = setOf<String>()
+        override suspend fun knownVolumes() = volumes
+        override suspend fun setKnownVolumes(volumes: Set<String>) { this.volumes = volumes }
         override suspend fun paletteDepth() = depth
         override suspend fun unreadablePhotos(): Set<String> = unreadable.toSet()
         override suspend fun addUnreadablePhotos(uris: Set<String>) { unreadable += uris }
@@ -300,5 +306,100 @@ class GalleryProcessorTest {
         assertFalse(run(ProcessingMode.SYNC))
 
         assertEquals(1, repository.results.size)
+    }
+
+    // ── Photos that have gone from the library ──
+
+    private fun library(count: Int) = List(count) { photo("p$it", today.minusDays((it % 200).toLong())) }
+
+    @Test
+    fun `a deleted photo leaves the palettes on the next ordinary run`() = runTest {
+        source.photos = listOf(photo("a"), photo("b"), photo("gone"))
+        run()
+        assertEquals(3, weekPalette(today)?.photoCount)
+
+        source.photos = listOf(photo("a"), photo("b"))
+        assertTrue(run())
+
+        assertEquals(setOf("content://photos/a", "content://photos/b"), repository.results.keys)
+        assertEquals(2, weekPalette(today)?.photoCount)
+    }
+
+    @Test
+    fun `a folder that cannot be listed is not mistaken for deleted photos`() = runTest {
+        source.photos = library(40)
+        run()
+
+        // Its grant was taken away, or the listing was refused: part of the library is unknown.
+        source.photos = source.photos.take(35)
+        source.complete = false
+        assertFalse(run())
+
+        assertEquals(40, repository.results.size)
+    }
+
+    @Test
+    fun `a card taken out is not mistaken for deleted photos, and its photos return with it`() = runTest {
+        val onCard = List(6) { photo("card$it") }
+        source.photos = library(40) + onCard
+        source.volumes = setOf("external_primary", "1a2b-3c4d")
+        run()
+
+        source.photos = library(40)
+        source.volumes = setOf("external_primary")
+        assertFalse(run())
+        assertEquals(46, repository.results.size)
+
+        // Put back: nothing has to be read again, because nothing was dropped.
+        source.photos = library(40) + onCard
+        source.volumes = setOf("external_primary", "1a2b-3c4d")
+        readUris.clear()
+        assertFalse(run())
+        assertTrue(readUris.isEmpty())
+    }
+
+    @Test
+    fun `most of the library vanishing at once is not treated as deletion`() = runTest {
+        source.photos = library(100)
+        run()
+
+        source.photos = source.photos.take(30)
+        assertFalse(run())
+
+        assertEquals(100, repository.results.size)
+    }
+
+    @Test
+    fun `a clear-out of a modest share of a large library is`() = runTest {
+        source.photos = library(100)
+        run()
+
+        source.photos = source.photos.take(85)
+        assertTrue(run())
+
+        assertEquals(85, repository.results.size)
+    }
+
+    @Test
+    fun `losing photo access drops nothing`() = runTest {
+        source.photos = library(20)
+        run()
+
+        source.access = PhotoAccess.NONE
+        assertFalse(run())
+
+        assertEquals(20, repository.results.size)
+        assertEquals(true, repository.checkpoint.value?.isComplete)
+    }
+
+    @Test
+    fun `changing photo access drops what is outside it, whatever the share`() = runTest {
+        source.photos = library(100)
+        run()
+
+        source.photos = source.photos.take(10)
+        assertTrue(run(ProcessingMode.SYNC))
+
+        assertEquals(10, repository.results.size)
     }
 }

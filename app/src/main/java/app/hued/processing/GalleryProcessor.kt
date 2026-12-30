@@ -36,6 +36,10 @@ interface ProcessingNotes {
     suspend fun setPalettesStale(stale: Boolean)
     suspend fun defaultExclusionsAdded(): Boolean
     suspend fun setDefaultExclusionsAdded()
+
+    /** The storage volumes photos have been read from, so a missing one can be told from deletion. */
+    suspend fun knownVolumes(): Set<String>
+    suspend fun setKnownVolumes(volumes: Set<String>)
 }
 
 /** Whatever shows palettes outside the app (widgets, the wallpaper) and must follow them. */
@@ -83,13 +87,20 @@ class GalleryProcessor @Inject constructor(
     /** Null when nothing is running. */
     val progress: StateFlow<ProcessingProgress?> = _progress.asStateFlow()
 
-    /** Photos within the current access that have not been read yet. Cheap enough to ask on resume. */
-    suspend fun unreadPhotos(): List<ImageReference> = withContext(ioDispatcher) {
-        if (!source.access().canRead) return@withContext emptyList()
+    /**
+     * Whether a run would have anything to do: photos not read yet, or photos that were read and
+     * have since gone. One look through the library; cheap enough to ask when the app is opened.
+     */
+    suspend fun needsRun(): Boolean = withContext(ioDispatcher) {
+        if (!source.access().canRead) return@withContext false
         val excluded = repository.getExcludedFolders()
         val read = repository.getReadImageUris().toHashSet()
         val unreadable = notes.unreadablePhotos()
-        source.scan().filter { it.isWanted(excluded) && it.uri !in read && it.uri !in unreadable }
+        val scan = source.scan()
+        val wanted = scan.images.filter { it.isWanted(excluded) }
+        if (wanted.any { it.uri !in read && it.uri !in unreadable }) return@withContext true
+        val missing = read.size - wanted.count { it.uri in read }
+        missing > 0 && PhotoPruning.looksLikeDeletion(scan, notes.knownVolumes(), read.size, missing)
     }
 
     /** @return true when palettes changed. */
@@ -135,15 +146,29 @@ class GalleryProcessor @Inject constructor(
         val staleFromBefore = notes.palettesStale()
 
         val excluded = withContext(ioDispatcher) { repository.getExcludedFolders() }
-        val wanted = withContext(ioDispatcher) { source.scan() }.filter { it.isWanted(excluded) }
+        val scan = withContext(ioDispatcher) { source.scan() }
+        val wanted = scan.images.filter { it.isWanted(excluded) }
         val read = withContext(ioDispatcher) { repository.getReadImageUris() }.toHashSet()
         val unreadable = notes.unreadablePhotos()
 
-        // Photos that were read but are no longer wanted: a folder was removed or left out, the
-        // selection changed, or the access level was switched. Only dropped when the caller says
-        // the scope changed — an empty scan on an ordinary run more likely means the storage is
-        // missing than that every photo is gone.
-        val removed = if (mode == ProcessingMode.SYNC) read - wanted.mapTo(HashSet()) { it.uri } else emptySet()
+        // Photos that were read but are no longer there to be read.
+        val missing = read - wanted.mapTo(HashSet()) { it.uri }
+        val knownVolumes = notes.knownVolumes()
+        val removed = when {
+            missing.isEmpty() -> emptySet()
+            // The caller says what may be read has changed (a folder removed or left out, another
+            // selection, another access level): what is outside it goes.
+            mode == ProcessingMode.SYNC -> missing
+            // An ordinary run drops photos only when it is sure they were deleted — see below.
+            PhotoPruning.looksLikeDeletion(scan, knownVolumes, readCount = read.size, missingCount = missing.size) -> missing
+            else -> emptySet()
+        }
+        // Remember where photos live. An ordinary run only ever adds to this, so a card that is
+        // taken out stays known, and its absence keeps blocking the pruning above; a run that
+        // changes the scope starts the list again.
+        if (scan.complete) {
+            notes.setKnownVolumes(if (mode == ProcessingMode.INCREMENTAL) knownVolumes + scan.volumes else scan.volumes)
+        }
         val unread = wanted.filter { it.uri !in read && it.uri !in unreadable }
         if (removed.isNotEmpty() || unread.isNotEmpty()) notes.setPalettesStale(true)
         if (removed.isNotEmpty()) withContext(ioDispatcher) { repository.deleteResults(removed) }
@@ -319,6 +344,32 @@ class GalleryProcessor @Inject constructor(
     private companion object {
         const val CHECKPOINT_EVERY = 5
         const val AGGREGATE_EVERY = 100
+    }
+}
+
+/**
+ * Decides whether photos that have gone missing from a scan were deleted, or are only out of
+ * reach for now. Dropping photos that are merely unreachable would empty the palettes, so every
+ * doubt is resolved toward keeping them. Pure, so it can be unit tested.
+ */
+object PhotoPruning {
+
+    // More than this share of the library vanishing at once is far more likely to be storage
+    // that is not there than a clear-out; it waits for a run where the user changes photo access.
+    private const val MAX_SHARE = 0.2f
+
+    // A small library may lose a handful of photos that are more than that share of it.
+    private const val ALWAYS_ALLOWED = 10
+
+    fun looksLikeDeletion(scan: PhotoScan, knownVolumes: Set<String>, readCount: Int, missingCount: Int): Boolean = when {
+        // Part of the library could not be listed: a revoked grant, a refused query.
+        !scan.complete -> false
+        // Nothing at all came back. A library does not usually empty itself.
+        scan.images.isEmpty() -> false
+        // Storage that photos were read from before is not there now: a card taken out.
+        !scan.volumes.containsAll(knownVolumes) -> false
+        missingCount <= ALWAYS_ALLOWED -> true
+        else -> missingCount <= readCount * MAX_SHARE
     }
 }
 
