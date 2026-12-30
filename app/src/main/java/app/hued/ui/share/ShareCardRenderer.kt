@@ -86,9 +86,10 @@ object ShareCardRenderer {
         isCurrent: Boolean,
         dark: Boolean = false,
         format: ShareFormat = ShareFormat.STORY,
+        options: ShareOptions = ShareOptions(),
     ): Bitmap = when (format) {
-        ShareFormat.STORY -> renderStory(context, palette, period, isCurrent, dark)
-        ShareFormat.SQUARE -> renderSquare(context, palette, period, isCurrent, dark)
+        ShareFormat.STORY -> renderCard(context, palette, period, isCurrent, dark, W, H_STORY, options)
+        ShareFormat.SQUARE -> renderCard(context, palette, period, isCurrent, dark, W, W, options)
         // Even bands, like the strip on the cards; the automatic wallpaper follows the bands setting.
         ShareFormat.WALLPAPER -> renderWallpaper(context, palette.colors, emptyList())
     }
@@ -104,55 +105,6 @@ object ShareCardRenderer {
         }
         val small = if (period == TimePeriod.WEEK && isCurrent) "this week" else ""
         return small to palette.periodLabel
-    }
-
-    // ── Square ── the same card cut for a feed post: title, strip, line, wordmark on 1080×1080.
-    private fun renderSquare(
-        context: Context,
-        palette: PeriodPaletteUi,
-        period: TimePeriod,
-        isCurrent: Boolean,
-        dark: Boolean,
-    ): Bitmap {
-        val bitmap = createBitmap(W, W)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(deriveBgColor(palette, dark))
-        val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
-        val (smallLabel, bigLabel) = cardLabels(palette, period, isCurrent)
-
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val cx = W / 2f
-        val stripW = W - MARGIN * 2
-        val stripH = 150f * S
-
-        paint.typeface = fonts.light
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = LABEL_SIZE
-        paint.color = fonts.ink.muted
-        paint.letterSpacing = LABEL_LS
-        var y = 62f * S
-        canvas.drawText(smallLabel, cx, y, paint)
-
-        paint.textSize = DISPLAY_SIZE
-        paint.color = fonts.ink.text
-        paint.letterSpacing = DISPLAY_LS
-        val labelWidth = paint.measureText(bigLabel)
-        if (labelWidth > stripW) paint.textSize = DISPLAY_SIZE * stripW / labelWidth
-        y += 8f * S + DISPLAY_SIZE
-        canvas.drawText(bigLabel, cx, y, paint)
-
-        val stripY = y + 16f * S
-        drawStrip(canvas, palette.colors, MARGIN, stripY, stripW, stripH, STRIP_RADIUS)
-
-        paint.typeface = fonts.lightItalic
-        paint.textSize = BODY_SIZE
-        paint.color = fonts.ink.muted
-        paint.letterSpacing = BODY_LS
-        y = stripY + stripH + 14f * S + BODY_SIZE
-        canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
-
-        drawWordmark(context, canvas, fonts, W)
-        return bitmap
     }
 
     /**
@@ -191,25 +143,114 @@ object ShareCardRenderer {
         return bitmap
     }
 
-    private fun renderStory(
+    /** One part of a card: how tall it is, the gap above it, and how to draw it from its top. */
+    private class Block(val height: Float, val gapAbove: Float, val draw: (top: Float) -> Unit)
+
+    /**
+     * A card for a week, a month or a year, tall (story) or square. It is a stack of parts — date,
+     * strip, a line of text, the names of the heaviest colours — centred as a whole, so taking a
+     * part off closes the gap instead of leaving a hole. The wordmark sits at the foot.
+     */
+    private fun renderCard(
         context: Context,
         palette: PeriodPaletteUi,
         period: TimePeriod,
         isCurrent: Boolean,
         dark: Boolean,
+        width: Int,
+        height: Int,
+        options: ShareOptions,
     ): Bitmap {
-        val bitmap = createBitmap(W, H_STORY)
+        val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
         canvas.drawColor(deriveBgColor(palette, dark))
-
         val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
 
-        when (period) {
-            TimePeriod.WEEK, TimePeriod.MONTH ->
-                drawWeekMonthStory(context, canvas, palette, period, isCurrent, fonts)
-            TimePeriod.YEAR -> drawYearStory(context, canvas, palette, fonts)
+        val square = height <= width
+        val isYear = period == TimePeriod.YEAR
+        val cx = width / 2f
+        val contentW = width - MARGIN * 2
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+        val blocks = mutableListOf<Block>()
+
+        // Text that is wider than the card is shrunk until it fits between the strip's edges.
+        fun fitted(text: String, size: Float): Float {
+            paint.textSize = size
+            val measured = paint.measureText(text)
+            return if (measured > contentW) size * contentW / measured else size
         }
 
+        if (options.showDate) {
+            val (smallLabel, bigLabel) = cardLabels(palette, period, isCurrent)
+            val bigSize = if (isYear && !square) YEAR_HERO_SIZE else DISPLAY_SIZE
+            val smallH = if (smallLabel.isEmpty()) 0f else LABEL_SIZE + 6f * S
+            blocks += Block(height = smallH + bigSize, gapAbove = 0f) { top ->
+                if (smallLabel.isNotEmpty()) {
+                    paint.typeface = fonts.regular
+                    paint.textSize = LABEL_SIZE
+                    paint.color = fonts.ink.muted
+                    paint.letterSpacing = LABEL_LS
+                    canvas.drawText(smallLabel, cx, top + LABEL_SIZE, paint)
+                }
+                paint.typeface = fonts.light
+                paint.color = fonts.ink.text
+                paint.letterSpacing = if (isYear) YEAR_HERO_LS else DISPLAY_LS
+                paint.textSize = fitted(bigLabel, bigSize)
+                canvas.drawText(bigLabel, cx, top + smallH + bigSize, paint)
+            }
+        }
+
+        val stripH = when {
+            square -> 150f * S
+            isYear -> STRIP_H_YEAR
+            else -> STRIP_H
+        }
+        blocks += Block(height = stripH, gapAbove = if (isYear) 24f * S else 14f * S) { top ->
+            drawStrip(canvas, palette.colors, MARGIN, top, contentW, stripH, STRIP_RADIUS)
+        }
+
+        val line = options.lineFor(palette.poeticDescription)
+        if (line != null) {
+            // The poetic line is italic; the user's own words are set upright.
+            val own = options.note.isNotBlank()
+            blocks += Block(height = BODY_SIZE, gapAbove = 14f * S) { top ->
+                paint.typeface = if (own) fonts.regular else fonts.italic
+                paint.color = fonts.ink.muted
+                paint.letterSpacing = BODY_LS
+                paint.textSize = fitted(line, BODY_SIZE)
+                canvas.drawText(line, cx, top + BODY_SIZE, paint)
+            }
+        }
+
+        if (options.showNames && palette.colorNames.isNotEmpty()) {
+            blocks += Block(height = 14f * S, gapAbove = 14f * S) { top ->
+                drawTopColorSwatches(canvas, palette, NAMED_COLORS, cx, top, fonts)
+            }
+            if (isYear && palette.photoCount > 0) {
+                blocks += Block(height = STATS_SIZE, gapAbove = 10f * S) { top ->
+                    paint.typeface = fonts.regular
+                    paint.textSize = STATS_SIZE
+                    paint.color = fonts.ink.faint
+                    paint.letterSpacing = STATS_LS
+                    val count = context.resources.getQuantityString(
+                        R.plurals.images_count, palette.photoCount, palette.photoCount,
+                    )
+                    canvas.drawText(count, cx, top + STATS_SIZE, paint)
+                }
+            }
+        }
+
+        // Centre the stack in the space above the wordmark's line (or the whole card without it).
+        val foot = if (options.showWordmark) 32f * S + WORDMARK_SIZE else 0f
+        val total = blocks.mapIndexed { index, block -> block.height + if (index == 0) 0f else block.gapAbove }.sum()
+        var y = ((height - foot - total) / 2f).coerceAtLeast(MARGIN)
+        blocks.forEachIndexed { index, block ->
+            if (index > 0) y += block.gapAbove
+            block.draw(y)
+            y += block.height
+        }
+
+        if (options.showWordmark) drawWordmark(context, canvas, fonts, height)
         return bitmap
     }
 
@@ -277,7 +318,7 @@ object ShareCardRenderer {
         drawStrip(canvas, recap.yearColors, MARGIN, stripTop, contentW, stripH, STRIP_RADIUS)
 
         // Caption
-        paint.typeface = fonts.lightItalic
+        paint.typeface = fonts.italic
         paint.textSize = BODY_SIZE
         paint.color = fonts.ink.muted
         paint.letterSpacing = BODY_LS
@@ -299,138 +340,6 @@ object ShareCardRenderer {
 
         drawWordmark(context, canvas, fonts)
         return bitmap
-    }
-
-    // ── A1: Week/Month Story ──
-    // Layout: centered vertically
-    //   small label (labelSmall Light)
-    //   big date (displaySmall Light)
-    //   palette strip
-    //   poetic (bodySmall Light italic)
-    //   wordmark at bottom
-
-    private fun drawWeekMonthStory(
-        context: Context,
-        canvas: Canvas,
-        palette: PeriodPaletteUi,
-        period: TimePeriod,
-        isCurrent: Boolean,
-        fonts: Fonts,
-    ) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val cx = W / 2f
-        val stripW = W - MARGIN * 2
-
-        val (smallLabel, bigLabel) = cardLabels(palette, period, isCurrent)
-
-        // Calculate total content height to center it
-        val gap1 = 6f * S    // between label and date (matches app's 6dp spacer)
-        val gap2 = 12f * S   // between date and strip (matches app's ~12dp)
-        val gap3 = 12f * S   // between strip and poetic (matches app's 12dp)
-
-        val contentH = LABEL_SIZE + gap1 + DISPLAY_SIZE + gap2 + STRIP_H + gap3 + BODY_SIZE
-        val startY = (H_STORY - contentH) / 2f
-
-        // Small label — labelSmall: Light 10sp, ls 0.3sp
-        paint.typeface = fonts.light
-        paint.textSize = LABEL_SIZE
-        paint.color = fonts.ink.muted
-        paint.textAlign = Paint.Align.CENTER
-        paint.letterSpacing = LABEL_LS
-        var y = startY + LABEL_SIZE
-        canvas.drawText(smallLabel, cx, y, paint)
-
-        // Big date — displaySmall: Light 28sp, ls -0.5sp
-        paint.typeface = fonts.light
-        paint.textSize = DISPLAY_SIZE
-        paint.color = fonts.ink.text
-        paint.letterSpacing = DISPLAY_LS
-        y += gap1 + DISPLAY_SIZE
-        // A week that spans two months ("28 December – 3 January 2027") is wider than the card at
-        // full size, so shrink the label until it fits between the strip edges.
-        val labelWidth = paint.measureText(bigLabel)
-        if (labelWidth > stripW) paint.textSize = DISPLAY_SIZE * stripW / labelWidth
-        canvas.drawText(bigLabel, cx, y, paint)
-
-        // Strip
-        val stripY = y + gap2
-        drawStrip(canvas, palette.colors, MARGIN, stripY, stripW, STRIP_H, STRIP_RADIUS)
-
-        // Poetic — bodySmall: Light 10sp italic, ls 1.0sp
-        paint.typeface = fonts.lightItalic
-        paint.textSize = BODY_SIZE
-        paint.color = fonts.ink.muted
-        paint.letterSpacing = BODY_LS
-        y = stripY + STRIP_H + gap3 + BODY_SIZE
-        canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
-
-        // Top color swatch + name
-        y += gap3
-        y = drawTopColorSwatches(canvas, palette, NAMED_COLORS, cx, y, fonts)
-
-        drawWordmark(context, canvas, fonts)
-    }
-
-    // ── D1: Year Story ──
-    // Layout: centered vertically
-    //   large year number
-    //   tall palette strip
-    //   poetic
-    //   stats (image count)
-    //   wordmark at bottom
-
-    private fun drawYearStory(
-        context: Context,
-        canvas: Canvas,
-        palette: PeriodPaletteUi,
-        fonts: Fonts,
-    ) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val cx = W / 2f
-        val stripW = W - MARGIN * 2
-
-        val gap1 = 24f * S   // between year and strip
-        val gap2 = 12f * S   // between strip and poetic
-        val gap3 = 8f * S    // between poetic and stats
-
-        val contentH = YEAR_HERO_SIZE + gap1 + STRIP_H_YEAR + gap2 + BODY_SIZE + gap3 + STATS_SIZE
-        val startY = (H_STORY - contentH) / 2f
-
-        // Year number — large Light
-        paint.typeface = fonts.light
-        paint.textSize = YEAR_HERO_SIZE
-        paint.color = fonts.ink.text
-        paint.textAlign = Paint.Align.CENTER
-        paint.letterSpacing = YEAR_HERO_LS
-        var y = startY + YEAR_HERO_SIZE
-        canvas.drawText(palette.periodLabel, cx, y, paint)
-
-        // Strip (taller)
-        val stripY = y + gap1
-        drawStrip(canvas, palette.colors, MARGIN, stripY, stripW, STRIP_H_YEAR, STRIP_RADIUS)
-
-        // Poetic — bodySmall italic
-        paint.typeface = fonts.lightItalic
-        paint.textSize = BODY_SIZE
-        paint.color = fonts.ink.muted
-        paint.letterSpacing = BODY_LS
-        y = stripY + STRIP_H_YEAR + gap2 + BODY_SIZE
-        canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
-
-        // Top color swatch + name
-        y += gap3
-        y = drawTopColorSwatches(canvas, palette, NAMED_COLORS, cx, y, fonts)
-
-        // Stats — bodyMedium
-        if (palette.photoCount > 0) {
-            paint.typeface = fonts.regular
-            paint.textSize = STATS_SIZE
-            paint.color = fonts.ink.faint
-            paint.letterSpacing = STATS_LS
-            canvas.drawText("${palette.photoCount} photos", cx, y + gap3 + STATS_SIZE, paint)
-        }
-
-        drawWordmark(context, canvas, fonts)
     }
 
     /**
@@ -468,7 +377,7 @@ object ShareCardRenderer {
         val itemGap = 24f * S   // between items
 
         // Measure total width to center
-        paint.typeface = fonts.light
+        paint.typeface = fonts.regular
         paint.textSize = LABEL_SIZE
         paint.letterSpacing = LABEL_LS
         val itemWidths = top.map { (name, _, _) ->
@@ -496,7 +405,7 @@ object ShareCardRenderer {
             canvas.drawRoundRect(rect, swatchRadius, swatchRadius, paint)
 
             // Draw name
-            paint.typeface = fonts.light
+            paint.typeface = fonts.regular
             paint.textSize = LABEL_SIZE
             paint.color = fonts.ink.faint
             paint.letterSpacing = LABEL_LS
@@ -587,22 +496,19 @@ object ShareCardRenderer {
 
     private data class Fonts(
         val light: Typeface,
-        val lightItalic: Typeface,
+        val italic: Typeface,
         val regular: Typeface,
-        val bold: Typeface,
         val ink: Ink,
     )
 
     private fun loadFonts(context: Context, ink: Ink): Fonts {
-        val light = ResourcesCompat.getFont(context, R.font.outfit_light)
-            ?: Typeface.create("sans-serif-light", Typeface.NORMAL)
+        val regular = ResourcesCompat.getFont(context, R.font.outfit_regular)
+            ?: Typeface.create("sans-serif", Typeface.NORMAL)
         return Fonts(
-            light = light,
-            lightItalic = Typeface.create(light, Typeface.ITALIC),
-            regular = ResourcesCompat.getFont(context, R.font.outfit_regular)
-                ?: Typeface.create("sans-serif", Typeface.NORMAL),
-            bold = ResourcesCompat.getFont(context, R.font.outfit_bold)
-                ?: Typeface.create("sans-serif", Typeface.BOLD),
+            light = ResourcesCompat.getFont(context, R.font.outfit_light)
+                ?: Typeface.create("sans-serif-light", Typeface.NORMAL),
+            italic = Typeface.create(regular, Typeface.ITALIC),
+            regular = regular,
             ink = ink,
         )
     }

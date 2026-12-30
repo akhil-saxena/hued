@@ -1,5 +1,15 @@
 package app.hued.ui.share
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
+import app.hued.ui.theme.HuedCanvasDark
 import app.hued.ui.theme.HuedTextMutedDark
 import app.hued.ui.theme.HuedTextPrimaryDark
 import app.hued.ui.theme.HuedRadius
@@ -85,9 +95,10 @@ fun ShareOverlay(
     ShareOverlay(
         key = palette,
         formats = ShareFormat.entries,
-        render = { format, dark ->
-            ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark, format)
+        render = { format, dark, options ->
+            ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark, format, options)
         },
+        withOptions = true,
         copyText = PaletteMath.asText(palette.periodLabel, palette.colorNames, palette.hexCodes),
         onDismiss = onDismiss,
     )
@@ -98,13 +109,16 @@ fun ShareOverlay(
  *
  * @param key re-renders when it changes.
  * @param formats the shapes on offer; with more than one, a row of choices appears under the preview.
+ * @param withOptions offer the switches for what the card carries (date, line, names, mark, the
+ * user's own line). They are remembered between shares, and the preview is the image that is saved.
  * @param copyText when given, a "copy colors" link puts this text on the clipboard.
  */
 @Composable
 fun ShareOverlay(
     key: Any?,
     formats: List<ShareFormat> = listOf(ShareFormat.STORY),
-    render: (format: ShareFormat, dark: Boolean) -> Bitmap,
+    render: (format: ShareFormat, dark: Boolean, options: ShareOptions) -> Bitmap,
+    withOptions: Boolean = false,
     copyText: String? = null,
     onDismiss: () -> Unit,
 ) {
@@ -120,10 +134,20 @@ fun ShareOverlay(
     // The card follows the app: a dark canvas when the app is dark.
     val dark = isSystemInDarkTheme()
 
-    LaunchedEffect(key, dark, format) {
+    val store = remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java).settingsStore()
+    }
+    // Null until the remembered choices are read, so the card is not drawn twice.
+    val savedOptions by store.shareOptionsFlow.collectAsState(initial = null)
+    val options = if (withOptions) savedOptions else ShareOptions()
+    var editingNote by remember { mutableStateOf(false) }
+    val setOptions = { changed: ShareOptions -> scope.launch { store.setShareOptions(changed) }; Unit }
+
+    LaunchedEffect(key, dark, format, options) {
+        val current = options ?: return@LaunchedEffect
         bitmap = withContext(Dispatchers.Default) {
             try {
-                render(format, dark)
+                render(format, dark, current)
             } catch (e: Exception) {
                 android.util.Log.e("ShareOverlay", "Failed to render share card", e)
                 null
@@ -170,7 +194,8 @@ fun ShareOverlay(
         ) {
             // The preview must leave room for the controls under it, so it is sized by whichever
             // runs out first: the width of a phone, or the height of a wide, short display.
-            val previewWidth = minOf(maxWidth * 0.72f, 320.dp, (maxHeight - 190.dp) * 9f / 16f)
+            val controlsHeight = 190.dp + (if (withOptions) 48.dp else 0.dp) + (if (editingNote) 56.dp else 0.dp)
+            val previewWidth = minOf(maxWidth * 0.72f, 320.dp, (maxHeight - controlsHeight) * 9f / 16f)
             Column(
                 modifier = Modifier
                     .scale(cardScale)
@@ -231,6 +256,16 @@ fun ShareOverlay(
                     Spacer(Modifier.height(10.dp))
                 }
 
+                // What the card carries. A wallpaper is only the palette, so it has nothing to switch.
+                if (withOptions && options != null && format != ShareFormat.WALLPAPER) {
+                    ShareOptionChips(
+                        options = options,
+                        editingNote = editingNote,
+                        onEditNote = { editingNote = !editingNote },
+                        onChange = setOptions,
+                    )
+                }
+
                 Spacer(Modifier.height(10.dp))
 
                 // PNG-encoding a 1080×1920 bitmap and writing it to disk takes well over a frame
@@ -278,6 +313,93 @@ fun ShareOverlay(
             }
         }
     }
+}
+
+/** A compact row of switches under the format tabs, and a one-line field for the user's own text. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShareOptionChips(
+    options: ShareOptions,
+    editingNote: Boolean,
+    onEditNote: () -> Unit,
+    onChange: (ShareOptions) -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Chip(stringResource(R.string.share_option_date), options.showDate) {
+                onChange(options.copy(showDate = !options.showDate))
+            }
+            // The user's own line takes the poetic line's place, so that switch has nothing to do.
+            if (options.note.isBlank()) {
+                Chip(stringResource(R.string.share_option_line), options.showLine) {
+                    onChange(options.copy(showLine = !options.showLine))
+                }
+            }
+            Chip(stringResource(R.string.share_option_names), options.showNames) {
+                onChange(options.copy(showNames = !options.showNames))
+            }
+            Chip(stringResource(R.string.share_option_mark), options.showWordmark) {
+                onChange(options.copy(showWordmark = !options.showWordmark))
+            }
+            Chip(stringResource(R.string.share_option_note), options.note.isNotBlank() || editingNote, onEditNote)
+        }
+        if (editingNote) {
+            Spacer(Modifier.height(8.dp))
+            // Held locally while typing, so the caret never jumps when the saved value comes back.
+            var text by remember { mutableStateOf(options.note) }
+            BasicTextField(
+                value = text,
+                onValueChange = {
+                    text = ShareOptions.cleanNote(it)
+                    onChange(options.copy(note = text))
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = HuedTextPrimaryDark,
+                    textAlign = TextAlign.Center,
+                ),
+                cursorBrush = SolidColor(HuedTextPrimaryDark),
+                modifier = Modifier
+                    .widthIn(min = 220.dp, max = 320.dp)
+                    .border(0.75.dp, HuedTextMutedDark, RoundedCornerShape(HuedRadius.pill))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.Center) {
+                        if (text.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.share_note_placeholder),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = HuedTextMutedDark,
+                            )
+                        }
+                        field()
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** A small on/off pill: filled when on, an outline when off. */
+@Composable
+private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(HuedRadius.pill)
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (on) HuedCanvasDark else HuedTextMutedDark,
+        modifier = Modifier
+            .clip(shape)
+            .then(
+                if (on) Modifier.background(HuedTextPrimaryDark)
+                else Modifier.border(0.75.dp, HuedTextMutedDark, shape),
+            )
+            .toggleable(value = on, role = Role.Switch) { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
 }
 
 @Composable

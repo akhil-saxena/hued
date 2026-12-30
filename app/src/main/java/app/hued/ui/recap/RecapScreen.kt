@@ -277,7 +277,7 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
     if (sharing && recap != null) {
         ShareOverlay(
             key = recap,
-            render = { _, dark -> ShareCardRenderer.renderYearPoster(context, recap, dark) },
+            render = { _, dark, _ -> ShareCardRenderer.renderYearPoster(context, recap, dark) },
             onDismiss = { sharing = false },
         )
     }

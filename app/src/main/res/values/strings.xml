@@ -166,6 +166,12 @@
     <!-- Share -->
     <string name="share">share</string>
     <string name="save">save</string>
+    <string name="share_option_date">date</string>
+    <string name="share_option_line">line</string>
+    <string name="share_option_names">names</string>
+    <string name="share_option_mark">hued</string>
+    <string name="share_option_note">your text</string>
+    <string name="share_note_placeholder">a line of your own</string>
     <string name="format_story">story</string>
     <string name="format_square">square</string>
     <string name="format_wallpaper">wallpaper</string>

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.hued.processing.ProcessingNotes
+import app.hued.ui.share.ShareOptions
 import app.hued.wallpaper.WallpaperTarget
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,12 @@ val WALLPAPER_APPLIED = stringPreferencesKey("wallpaper_applied")
 val UNREADABLE_PHOTOS = stringSetPreferencesKey("unreadable_photos")
 // Set while photos have been read or removed but their palettes not yet rebuilt.
 val PALETTES_STALE = booleanPreferencesKey("palettes_stale")
+// What a share card carries, remembered from one share to the next.
+val SHARE_SHOW_DATE = booleanPreferencesKey("share_show_date")
+val SHARE_SHOW_LINE = booleanPreferencesKey("share_show_line")
+val SHARE_SHOW_NAMES = booleanPreferencesKey("share_show_names")
+val SHARE_SHOW_WORDMARK = booleanPreferencesKey("share_show_wordmark")
+val SHARE_NOTE = stringPreferencesKey("share_note")
 // The photo library's change counter when it was last looked through.
 val LIBRARY_GENERATION = longPreferencesKey("library_generation")
 // The junk-folder defaults are added once, not every time the list happens to be empty.
@@ -130,5 +137,25 @@ class SettingsStore @Inject constructor(
 
     suspend fun setLastLibraryGeneration(generation: Long) {
         context.settingsDataStore.edit { it[LIBRARY_GENERATION] = generation }
+    }
+
+    val shareOptionsFlow: Flow<ShareOptions> = context.settingsDataStore.data.map { prefs ->
+        ShareOptions(
+            showDate = prefs[SHARE_SHOW_DATE] ?: true,
+            showLine = prefs[SHARE_SHOW_LINE] ?: true,
+            showNames = prefs[SHARE_SHOW_NAMES] ?: true,
+            showWordmark = prefs[SHARE_SHOW_WORDMARK] ?: true,
+            note = prefs[SHARE_NOTE].orEmpty(),
+        )
+    }
+
+    suspend fun setShareOptions(options: ShareOptions) {
+        context.settingsDataStore.edit {
+            it[SHARE_SHOW_DATE] = options.showDate
+            it[SHARE_SHOW_LINE] = options.showLine
+            it[SHARE_SHOW_NAMES] = options.showNames
+            it[SHARE_SHOW_WORDMARK] = options.showWordmark
+            it[SHARE_NOTE] = options.note
+        }
     }
 }
