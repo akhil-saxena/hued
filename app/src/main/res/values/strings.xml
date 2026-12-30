@@ -242,9 +242,7 @@
     <string name="note_weekly">weekly</string>
     <string name="note_monthly">monthly</string>
     <string name="note_yearly">yearly</string>
-    <string name="on">on</string>
     <string name="off">off</string>
-    <string name="photos">photos</string>
     <string name="palette_depth">colors per palette</string>
     <string name="weighted_bands">wider bands for bigger colors</string>
     <string name="cd_fewer_colors">fewer colors</string>
