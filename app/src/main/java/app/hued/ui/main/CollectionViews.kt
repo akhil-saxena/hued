@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,31 +96,26 @@ internal fun CollectionHero(
         modifier = Modifier.semantics { heading() },
     )
     Spacer(modifier = Modifier.height(4.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
-            style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
-            color = LocalHuedTextMuted.current,
-            modifier = Modifier.weight(1f),
-        )
+    Text(
+        text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
+        style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
+        color = LocalHuedTextMuted.current,
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    // The same line of actions a period has: share first, then the quieter ones.
+    FlowRow(modifier = Modifier.fillMaxWidth()) {
         if (palette != null) {
             PillButton(
                 text = stringResource(R.string.share),
                 onClick = onShare,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 16.dp),
+                modifier = Modifier.padding(end = 4.dp),
             )
         }
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        QuietAction(stringResource(R.string.delete)) { confirmDelete = true }
         QuietAction(stringResource(R.string.collection_new), onNew)
+        QuietAction(stringResource(R.string.delete)) { confirmDelete = true }
     }
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(24.dp))
 }
 
 /** Another collection, under the leading one. Tapping it brings it to the top. */

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -125,7 +126,7 @@ internal fun Hero(
     Spacer(modifier = Modifier.height(18.dp))
 
     // The title is the name when the period has one, with its dates in small under it.
-    Row(verticalAlignment = Alignment.Bottom) {
+    Row {
         Text(
             text = palette.title,
             style = MaterialTheme.typography.displaySmall,
@@ -134,7 +135,6 @@ internal fun Hero(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
     }
     if (palette.name != null) {
         Text(
@@ -144,11 +144,7 @@ internal fun Hero(
         )
     }
     Spacer(modifier = Modifier.height(4.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = palette.poeticDescription,
@@ -171,21 +167,39 @@ internal fun Hero(
                 )
             }
         }
+    }
+    Spacer(modifier = Modifier.height(4.dp))
+    PeriodActions(
+        named = palette.name != null,
+        color = MaterialTheme.colorScheme.onBackground,
+        onShare = onShare,
+        onName = onName,
+        onCollect = onCollect,
+    )
+    Spacer(modifier = Modifier.height(24.dp))
+}
+
+/**
+ * What can be done with a period, on one line from the left margin: share first, then the quieter
+ * ones. [onCollect] keeps its dates under a name of their own, so a trip week becomes a collection.
+ */
+@Composable
+private fun PeriodActions(
+    named: Boolean,
+    color: Color,
+    onShare: () -> Unit,
+    onName: () -> Unit,
+    onCollect: (() -> Unit)?,
+) {
+    FlowRow(modifier = Modifier.fillMaxWidth()) {
         PillButton(
             text = stringResource(R.string.share),
             onClick = onShare,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 16.dp),
+            color = color,
+            modifier = Modifier.padding(end = 4.dp),
         )
-    }
-    if (onCollect != null) {
-        // These dates, kept under a name of their own: a trip week becomes a collection.
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            QuietAction(stringResource(R.string.save_as_collection), onCollect)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-    } else {
-        Spacer(modifier = Modifier.height(36.dp))
+        QuietAction(stringResource(if (named) R.string.rename else R.string.name), onName)
+        if (onCollect != null) QuietAction(stringResource(R.string.save_as_collection), onCollect)
     }
 }
 
@@ -357,20 +371,13 @@ internal fun HistoryRow(
                     style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                     color = LocalHuedTextMuted.current,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onCollect != null) QuietAction(stringResource(R.string.save_as_collection), onCollect)
-                    QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
-                    PillButton(
-                        text = stringResource(R.string.share),
-                        onClick = onShare,
-                        color = LocalHuedTextMuted.current,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
+                PeriodActions(
+                    named = palette.name != null,
+                    color = LocalHuedTextMuted.current,
+                    onShare = onShare,
+                    onName = onName,
+                    onCollect = onCollect,
+                )
             }
         }
     }

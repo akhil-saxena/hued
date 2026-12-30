@@ -1,6 +1,7 @@
 package app.hued.ui.browse
 
 import app.hued.ui.theme.LocalHuedRaised
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.wrapContentSize
@@ -204,8 +205,11 @@ fun BrowseScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            HueChips(selected = family, onSelect = { family = if (family == it) null else it })
+            SearchField(query = query, onQueryChange = { query = it })
             Spacer(modifier = Modifier.height(12.dp))
+
+            HueChips(selected = family, onSelect = { family = if (family == it) null else it })
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Any colour at all: pick one, and the weeks that hold it come nearest first.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -237,10 +241,7 @@ fun BrowseScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            SearchField(query = query, onQueryChange = { query = it })
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Say how much the filters matched, so an empty or short list is explained.
             Text(
@@ -344,9 +345,9 @@ private fun ColorPicker(nameOf: (Color) -> String, onPick: (Color) -> Unit, onDi
 @Composable
 private fun HueChips(selected: HueFamily?, onSelect: (HueFamily) -> Unit) {
     val ink = MaterialTheme.colorScheme.onBackground
-    // Nine dots, each in a 48dp target. They wrap onto a second line on a narrow screen rather
-    // than shrink below what a finger can hit.
-    FlowRow(modifier = Modifier.fillMaxWidth()) {
+    // Nine dots, each in a 48dp target, on one line that starts at the page margin and scrolls
+    // on a narrow screen rather than shrink below what a finger can hit.
+    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         HueFamily.entries.forEach { hue ->
             val isSelected = hue == selected
             val description = stringResource(R.string.cd_filter_by_hue, stringResource(hue.labelRes))
@@ -354,7 +355,7 @@ private fun HueChips(selected: HueFamily?, onSelect: (HueFamily) -> Unit) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .padding(8.dp)
+                    .padding(top = 8.dp, bottom = 8.dp, end = 16.dp)
                     .clip(CircleShape)
                     .border(1.5.dp, if (isSelected) ink else Color.Transparent, CircleShape)
                     .clickable(

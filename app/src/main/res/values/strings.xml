@@ -10,7 +10,7 @@
 
     <!-- Permission -->
     <string name="dcim_hint">Pick where your camera saves, usually DCIM.</string>
-    <string name="use_all_photos_link">or use all photos</string>
+    <string name="use_all_photos_link">use all photos</string>
 
     <!-- Photo access -->
     <string name="photo_access">photo access</string>
@@ -35,7 +35,7 @@
     <string name="change_selected_photos">change selected photos</string>
     <string name="remove">remove</string>
     <string name="status_with_count">%1$s  %2$s</string>
-    <string name="onboarding_point_reads">It keeps only the colors.</string>
+    <string name="onboarding_point_reads">hued keeps only your photos\u2019 colors.</string>
     <string name="onboarding_point_private">Nothing leaves your phone.</string>
     <string name="onboarding_point_rhythm">A new palette every week.</string>
     <string name="open_app_settings">open app settings</string>
@@ -117,6 +117,7 @@
     <!-- Home cards -->
     <string name="notify_card_title">a note on Mondays?</string>
     <string name="notify_card_body">One note when last week\u2019s colors are ready.</string>
+    <string name="access_lost">hued can\u2019t see new photos.</string>
     <string name="notify_card_yes">yes</string>
     <string name="not_now">not now</string>
     <string name="recap_card_title">your %d in color</string>
@@ -178,7 +179,7 @@
     <string name="pick_color">pick a color</string>
     <string name="pick_another_color">another</string>
     <string name="clear">clear</string>
-    <string name="find_color">find weeks</string>
+    <string name="find_color">other weeks</string>
     <string name="hue_red">red</string>
     <string name="hue_orange">orange</string>
     <string name="hue_yellow">yellow</string>
@@ -223,7 +224,7 @@
     <string name="done">done</string>
     <string name="settings_palettes">palettes</string>
     <string name="settings_wallpaper">wallpaper</string>
-    <string name="settings_notifications">notes</string>
+    <string name="settings_notifications">notifications</string>
     <string name="note_weekly">weekly</string>
     <string name="note_monthly">monthly</string>
     <string name="note_yearly">yearly</string>

@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hued.data.SettingsStore
 import app.hued.data.model.ProcessingState
+import app.hued.data.local.entity.PeriodPaletteEntity
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -97,6 +99,9 @@ class MainViewModel @Inject constructor(
         access to folders
     }
 
+    // The periods whose palettes have been named once. Only touched by the flow below.
+    private val namedPeriods = mutableSetOf<TimePeriod>()
+
     val uiState: StateFlow<MainUiState> = combine(
         _localState,
         accessFlow,
@@ -104,30 +109,46 @@ class MainViewModel @Inject constructor(
         processingFlow,
         settingsFlow,
     ) { local, (photoAccess, grantedFolderCount), (palettes, periodNames), (checkpoint, progress), settings ->
-        val today = LocalDate.now()
-        val paletteUiList = palettes.map { entity ->
-            mapper.toUi(entity, local.activePeriod, periodNames[PeriodKey(local.activePeriod, entity.startDate)], today)
+        // Built from however many of the palettes it is given, newest first.
+        val build = { shown: List<PeriodPaletteEntity> ->
+            val today = LocalDate.now()
+            val paletteUiList = shown.map { entity ->
+                mapper.toUi(entity, local.activePeriod, periodNames[PeriodKey(local.activePeriod, entity.startDate)], today)
+            }
+
+            val processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState)
+
+            val current = paletteUiList.firstOrNull()
+            val currentEntity = palettes.firstOrNull()
+            val delight = if (current != null && currentEntity != null) {
+                delights.detect(current.colors, LocalDate.ofEpochDay(currentEntity.startDate), local.activePeriod)
+            } else {
+                null
+            }
+
+            local.copy(
+                photoAccess = photoAccess,
+                grantedFolderCount = grantedFolderCount,
+                processingState = processingState,
+                useWeightedBands = settings.weightedBands,
+                currentPalette = current,
+                history = paletteUiList.drop(1),
+                delightMessage = delight,
+            )
         }
-
-        val processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState)
-
-        val current = paletteUiList.firstOrNull()
-        val currentEntity = palettes.firstOrNull()
-        val delight = if (current != null && currentEntity != null) {
-            delights.detect(current.colors, LocalDate.ofEpochDay(currentEntity.startDate), local.activePeriod)
-        } else {
-            null
+        Triple(local, palettes, build)
+    }.transform { (local, palettes, build) ->
+        // Every colour of every palette has to be given its name, which for years of weeks takes
+        // long enough to see. The first time a period is shown, the ones that fit on screen come
+        // first and the rest follow; after that the names are remembered and all come at once.
+        if (palettes.size > FIRST_SCREEN && local.activePeriod !in namedPeriods) {
+            emit(build(palettes.take(FIRST_SCREEN)))
         }
-
-        local.copy(
-            photoAccess = photoAccess,
-            grantedFolderCount = grantedFolderCount,
-            processingState = processingState,
-            useWeightedBands = settings.weightedBands,
-            currentPalette = current,
-            history = paletteUiList.drop(1),
-            delightMessage = delight,
-        )
+        // Until the first settings are in, nothing is on screen and the rest can wait.
+        if (local.isInitialized) {
+            emit(build(palettes))
+            namedPeriods += local.activePeriod
+        }
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
 
@@ -135,14 +156,18 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             val prefs = context.dataStore.data.first()
             val onboarded = prefs[ONBOARDING_COMPLETE] ?: false
+            val recapYear = recapYearOnOffer(LocalDate.now())
+                ?.takeIf { year -> prefs[RECAP_DISMISSED_YEAR] != year }
+                ?.takeIf { year ->
+                    enoughForRecap(year, paletteRepository.getAllPalettes(TimePeriod.WEEK).first().map { it.startDate })
+                }
             _localState.update {
                 it.copy(
                     hasCompletedOnboarding = onboarded,
                     isInitialized = true,
                     showNotificationNudge = prefs[NOTIFICATION_NUDGE_DONE] != true &&
                         notificationPermissionHelper.shouldRequestPermission(),
-                    recapYear = recapYearOnOffer(LocalDate.now())
-                        ?.takeIf { year -> prefs[RECAP_DISMISSED_YEAR] != year },
+                    recapYear = recapYear,
                 )
             }
 
@@ -447,6 +472,9 @@ class MainViewModel @Inject constructor(
 
     private companion object {
         const val KEY_PERIOD = "period"
+
+        // The newest palette and the few rows under it that can be seen without scrolling.
+        const val FIRST_SCREEN = 6
         const val FULL_LOOK_EVERY_MILLIS = 5 * 60 * 1000L
     }
 }

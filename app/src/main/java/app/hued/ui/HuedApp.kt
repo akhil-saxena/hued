@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -74,7 +78,7 @@ fun HuedApp(openPeriod: TimePeriod? = null, openRecapYear: Int? = null) {
 
     HuedTheme(dominantColor = state.currentPalette?.heaviestColor) {
         if (!state.isInitialized) {
-            SplashScreen()
+            OpeningPage()
             return@HuedTheme
         }
         if (needsOnboarding) {
@@ -102,66 +106,23 @@ fun HuedApp(openPeriod: TimePeriod? = null, openRecapYear: Int? = null) {
     }
 }
 
-private val splashPalette = listOf(
-    Color(0xFFCB6D51),
-    Color(0xFF3B6B8A),
-    Color(0xFF4A7C59),
-    Color(0xFF7B6897),
-    Color(0xFFC49540),
-)
-
+/**
+ * What shows for the moment before the first state arrives: the page as home will have it, with
+ * the mark already in its place, so launch settles instead of passing through a second splash.
+ */
 @Composable
-private fun SplashScreen() {
+private fun OpeningPage() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = HuedSpacing.screen),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
-                    .clip(RoundedCornerShape(HuedRadius.medium)),
-            ) {
-                splashPalette.forEach { color ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(72.dp)
-                            .background(color),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            Text(
-                text = stringResource(R.string.tagline),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Wordmark(size = 18.sp, color = LocalHuedTextMuted.current)
-            Text(
-                text = stringResource(R.string.version_short, app.hued.BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-            )
-        }
+                .padding(start = HuedSpacing.screen, top = 8.dp)
+                .heightIn(min = 56.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) { Wordmark() }
     }
 }

@@ -20,6 +20,17 @@ fun recapYearOnOffer(today: LocalDate): Int? = when {
     else -> null
 }
 
+/**
+ * Whether [year] has enough weeks behind it to look back on. Someone who has just started, with a
+ * week or two of photos, is not offered a recap of a year hued has hardly seen.
+ *
+ * @param weekStarts the first day of every week with a palette, as epoch days
+ */
+fun enoughForRecap(year: Int, weekStarts: List<Long>): Boolean =
+    weekStarts.count { LocalDate.ofEpochDay(it).year == year } >= MIN_WEEKS_FOR_RECAP
+
+private const val MIN_WEEKS_FOR_RECAP = 8
+
 /** A gentle, optional observation about a palette: a one-colour week, a quiet month, a new year. */
 class DelightDetector @Inject constructor(
     @ApplicationContext private val context: Context,

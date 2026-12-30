@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.ui.theme.LocalHuedTextFaint
@@ -292,7 +293,14 @@ fun OnboardingScreen(
                     .fillMaxWidth()
                     .heightIn(min = 52.dp),
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.dcim_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextFaint.current,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             PillButton(
                 text = stringResource(R.string.use_all_photos_link),
                 onClick = actions.allowPhotos,
@@ -323,12 +331,6 @@ fun OnboardingScreen(
                         )
                     },
                     color = LocalHuedTextMuted.current,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.dcim_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextFaint.current,
                 )
             }
         }

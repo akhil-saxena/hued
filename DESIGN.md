@@ -117,6 +117,10 @@ Tokens live in `ui/theme/Spacing.kt`.
   the others muted. The row scrolls sideways before it cuts a word off. A tab that would be
   empty is not shown. Text is never set on its side to save room, except a colour's name on its
   own band.
+- **Opening**: the system splash on the canvas colour, then the page with the mark already where
+  home has it. No second splash, no tagline, no version.
+- **A period's actions** (`PeriodActions`): one line under the palette's line, from the left margin.
+  Share as a pill, then the quieter ones as words. The same order everywhere a period can be acted on.
 - **Pill button** (`PillButton`): outline by default; one filled pill per screen for the primary
   action. Lowercase label.
 - **Screen header** (`ScreenHeader`): title on the left, one pill on the right ("done").
@@ -128,7 +132,8 @@ Tokens live in `ui/theme/Spacing.kt`.
   - `ChoiceRow`: the current value on the right; opens a short menu in place. A choice between
     a few options never takes a screen, a dialog, or a block of buttons.
   - `CheckRow`: in or out. Out is struck through, not faded.
-- **Nudge card** (`NudgeCard`): an outlined invitation with two answers. One at a time, asked once.
+- **Nudge card** (`NudgeCard`): an outlined invitation with two answers. One at a time, asked once, and
+  only when it would be worth saying yes to: the year recap waits for eight weeks of that year.
 - **Progress** (`ProcessingStatus`): one line and a 2dp bar. The first read is the exception: it
   takes the screen, as a palette strip that fills in.
 - **Settings** is a short list of subjects, each row showing where it stands, with a small screen

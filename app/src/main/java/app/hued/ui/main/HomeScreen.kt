@@ -1,5 +1,10 @@
 package app.hued.ui.main
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -217,15 +222,42 @@ internal fun HomeContent(
                         ProcessingStatus(state.processingState)
                         Spacer(modifier = Modifier.height(20.dp))
                     }
-                } else if (justFinished) {
+                } else {
                     item(key = "status") {
-                        Text(
-                            text = stringResource(R.string.reading_done),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalHuedTextMuted.current,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        // It folds away when its time is up, so the page settles and does not jump.
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = justFinished,
+                            enter = EnterTransition.None,
+                            exit = shrinkVertically(tween(280)) + fadeOut(tween(160)),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reading_done),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LocalHuedTextMuted.current,
+                                modifier = Modifier
+                                    .padding(bottom = 20.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    }
+                    // The palettes stay when access is taken away, but nothing new can join them.
+                    if (state.photoAccess == PhotoAccess.NONE && state.currentPalette != null) {
+                        item(key = "accessLost") {
+                            FlowRow(modifier = Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.access_lost),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = LocalHuedTextMuted.current,
+                                    modifier = Modifier.padding(end = 12.dp),
+                                )
+                                PillButton(
+                                    text = stringResource(R.string.photo_access),
+                                    onClick = onOpenPhotoAccess,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
                     }
                 }
 
