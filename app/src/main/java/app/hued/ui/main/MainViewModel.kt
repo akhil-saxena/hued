@@ -59,7 +59,6 @@ class MainViewModel @Inject constructor(
     private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
     private val mapper: PaletteUiMapper,
-    private val delights: DelightDetector,
     private val photoFinder: ColorPhotoFinder,
     private val settingsStore: SettingsStore,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
@@ -122,7 +121,6 @@ class MainViewModel @Inject constructor(
         return PeriodPage(
             current = current,
             history = palettes.drop(1),
-            delightMessage = current?.let { delights.detect(it.colors, LocalDate.ofEpochDay(it.startEpochDay), period) },
         )
     }
 

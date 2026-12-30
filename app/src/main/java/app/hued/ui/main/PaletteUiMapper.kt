@@ -33,6 +33,7 @@ class PaletteUiMapper @Inject constructor(
         return PeriodPaletteUi(
             id = entity.id,
             periodLabel = DateUtils.formatPeriod(period, LocalDate.ofEpochDay(entity.startDate)),
+            shortLabel = DateUtils.formatPeriodShort(period, LocalDate.ofEpochDay(entity.startDate), today),
             name = name,
             colors = hexColors.map { it.toComposeColor() },
             colorNames = hexColors.map { colorNamer.getName(it) },

@@ -1,6 +1,5 @@
 package app.hued.ui.main
 
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -368,7 +367,6 @@ internal fun HomeContent(
                                 Hero(
                                     palette = current,
                                     period = period,
-                                    delightMessage = page.delightMessage,
                                     state = state,
                                     onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
                                     onShare = { onEvent(MainEvent.SharePalette(current.id)) },
@@ -535,14 +533,7 @@ internal fun YearBand(stripes: List<Color?>, onOpen: () -> Unit) {
                 onClick = onOpen,
             ),
     ) {
-        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            SectionLabel(label)
-            Text(
-                text = stringResource(R.string.insights) + " \u203A",
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextMuted.current,
-            )
-        }
+        SectionLabel(label)
         Gap(HuedSpacing.labelGap)
         Row(
             modifier = Modifier

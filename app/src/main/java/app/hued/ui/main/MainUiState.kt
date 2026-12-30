@@ -28,10 +28,12 @@ data class PeriodPaletteUi(
     // The period this palette covers, as epoch days: [startEpochDay, endEpochDay).
     val startEpochDay: Long = 0,
     val endEpochDay: Long = 0,
+    // The dates as a screen says them, without this year. [periodLabel] is for what leaves the app.
+    val shortLabel: String = periodLabel,
 ) {
     /** The colour that took up the most of the period, or the first one when weights are missing. */
     /** What to call it in a list: the name when there is one, otherwise the dates. */
-    val title: String get() = name ?: periodLabel
+    val title: String get() = name ?: shortLabel
 
     val heaviestColor: Color?
         get() = if (colorWeights.size == colors.size && colors.isNotEmpty()) {
@@ -45,8 +47,6 @@ data class PeriodPaletteUi(
 data class PeriodPage(
     val current: PeriodPaletteUi? = null,
     val history: List<PeriodPaletteUi> = emptyList(),
-    // A gentle "delight moment" for the newest palette (monochrome week, new year, …). Null = none.
-    val delightMessage: String? = null,
 )
 
 data class MainUiState(

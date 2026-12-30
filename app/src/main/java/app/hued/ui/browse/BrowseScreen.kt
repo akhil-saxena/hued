@@ -97,7 +97,9 @@ interface BrowseEntryPoint {
 
 private data class BrowseItem(
     val id: Long,
+    // The full dates, for finding ("2026"), and as they are shown.
     val label: String,
+    val shortLabel: String,
     val name: String?,
     val colors: List<Color>,
     val colorNames: List<String>,
@@ -146,6 +148,7 @@ fun BrowseScreen(
                 BrowseItem(
                     id = entity.id,
                     label = DateUtils.formatWeek(LocalDate.ofEpochDay(entity.startDate)),
+                    shortLabel = DateUtils.formatPeriodShort(TimePeriod.WEEK, LocalDate.ofEpochDay(entity.startDate), LocalDate.now()),
                     name = names[PeriodKey(TimePeriod.WEEK, entity.startDate)],
                     colors = colors,
                     colorNames = hexes.map { colorNamer.getName(it) },
@@ -253,7 +256,7 @@ fun BrowseScreen(
                             .padding(vertical = 9.dp),
                     ) {
                         Text(
-                            text = item.name?.let { stringResource(R.string.eyebrow_with_count, it, item.label) } ?: item.label,
+                            text = item.name?.let { stringResource(R.string.eyebrow_with_count, it, item.shortLabel) } ?: item.shortLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isOpen) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
                         )

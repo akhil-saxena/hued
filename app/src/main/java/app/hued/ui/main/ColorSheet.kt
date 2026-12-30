@@ -13,6 +13,7 @@ import app.hued.ui.theme.HuedRadius
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,11 +51,11 @@ import app.hued.ui.theme.inkOn
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
-/** Puts [text] on the clipboard and says so. */
+/** Puts [text] on the clipboard and says so, unless Android does: from 13 on it shows what was copied. */
 fun copyToClipboard(context: Context, text: String, confirmation: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("hued", text))
-    Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
 }
 
 /**

@@ -16,22 +16,10 @@ data class WeekColors(
 /** Observations drawn from the weekly palettes already stored. Pure, so they can be unit tested. */
 object InsightsMath {
 
-    // A week needs this many photos before it can be called the brightest or the quietest.
-    private const val MIN_PHOTOS_FOR_EXTREMES = 5
-
     /** The share of weeks, 0 to 1, whose palette leans warm rather than cool. Null with no weeks. */
     fun warmShare(weeks: List<WeekColors>): Float? {
         if (weeks.isEmpty()) return null
         return weeks.count { PaletteMath.warmth(it.colors) > 0f }.toFloat() / weeks.size
-    }
-
-    /** The most and least vivid weeks, or null when there are not two different weeks to name. */
-    fun extremes(weeks: List<WeekColors>): Pair<WeekColors, WeekColors>? {
-        val trusted = weeks.filter { it.photoCount >= MIN_PHOTOS_FOR_EXTREMES }.ifEmpty { weeks }
-        if (trusted.size < 2) return null
-        val brightest = trusted.maxBy { PaletteMath.vividness(it.colors) }
-        val quietest = trusted.minBy { PaletteMath.vividness(it.colors) }
-        return if (brightest.start == quietest.start) null else brightest to quietest
     }
 
     /**

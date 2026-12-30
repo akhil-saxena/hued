@@ -102,6 +102,23 @@ class DateUtilsTest {
         }
 
         @Test
+        fun `on screen this year goes without saying`() {
+            val week = app.hued.data.model.TimePeriod.WEEK
+            val month = app.hued.data.model.TimePeriod.MONTH
+            val today = LocalDate.of(2026, 12, 30)
+            fun short(period: app.hued.data.model.TimePeriod, date: LocalDate) = DateUtils.formatPeriodShort(period, date, today)
+            assertEquals("10–16 August", short(week, LocalDate.of(2026, 8, 10)))
+            assertEquals("31 Aug – 6 Sep", short(week, LocalDate.of(2026, 8, 31)))
+            assertEquals("August", short(month, LocalDate.of(2026, 8, 1)))
+            assertEquals("August 2025", short(month, LocalDate.of(2025, 8, 1)))
+            assertEquals("11–17 August 2025", short(week, LocalDate.of(2025, 8, 11)))
+            assertEquals("2026", short(app.hued.data.model.TimePeriod.YEAR, LocalDate.of(2026, 1, 1)))
+            // Two weeks that cross into another year: the one we are in, and the one a year back.
+            assertEquals("28 Dec – 3 Jan", short(week, LocalDate.of(2026, 12, 28)))
+            assertEquals("29 Dec – 4 Jan 2026", short(week, LocalDate.of(2025, 12, 29)))
+        }
+
+        @Test
         fun `month label is capitalised with its year`() {
             assertEquals("August 2026", DateUtils.formatMonth(LocalDate.of(2026, 8, 13)))
         }

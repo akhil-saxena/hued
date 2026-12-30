@@ -9,9 +9,7 @@ import app.hued.ui.components.HuedDialog
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +33,6 @@ import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.withText
 import app.hued.ui.components.PillButton
-import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 // How collections are drawn on their home tab.
@@ -60,15 +57,14 @@ internal fun CollectionHero(
     }
     val palette = collection.palette
     val summary = CollectionMath.summary(collection.query, collectionWords())
+    val count = palette?.let { pluralStringResource(R.plurals.images_count, it.photoCount, it.photoCount) }
+    // What it is made from, unless its name already says so.
+    val madeFrom = summary.takeUnless { it.equals(collection.name, ignoreCase = true) }
     Text(
-        text = if (palette != null) {
-            stringResource(
-                R.string.eyebrow_with_count,
-                summary,
-                pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
-            )
-        } else {
-            summary
+        text = when {
+            count == null -> summary
+            madeFrom == null -> count
+            else -> stringResource(R.string.eyebrow_with_count, madeFrom, count)
         },
         style = MaterialTheme.typography.labelSmall,
         color = LocalHuedTextMuted.current,
@@ -132,21 +128,13 @@ internal fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
             )
             .padding(vertical = 9.dp.withText()),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                text = collection.name,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalHuedTextMuted.current,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
-            )
-            Text(
-                text = CollectionMath.summary(collection.query, collectionWords()),
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-            )
-        }
+        Text(
+            text = collection.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalHuedTextMuted.current,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Gap(6.dp)
         collection.palette?.let { palette ->
             PaletteStrip(

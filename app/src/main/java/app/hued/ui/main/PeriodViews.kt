@@ -51,7 +51,6 @@ import app.hued.ui.theme.LocalHuedTextMuted
 internal fun Hero(
     palette: PeriodPaletteUi,
     period: TimePeriod,
-    delightMessage: String?,
     state: MainUiState,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
@@ -125,7 +124,7 @@ internal fun Hero(
     }
     if (palette.name != null) {
         Text(
-            text = palette.periodLabel,
+            text = palette.shortLabel,
             style = MaterialTheme.typography.labelSmall,
             color = LocalHuedTextMuted.current,
         )
@@ -138,20 +137,6 @@ internal fun Hero(
                 style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                 color = LocalHuedTextMuted.current,
             )
-            // One quiet line at most: the delight observation, or a caveat about the data.
-            val note = when {
-                delightMessage != null -> delightMessage
-                palette.photoCount in 1..4 -> stringResource(R.string.few_photos_note)
-                else -> null
-            }
-            if (note != null) {
-                Gap(4.dp)
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextFaint.current,
-                )
-            }
         },
         actions = {
             PeriodActions(
@@ -238,7 +223,7 @@ internal fun YearAgo(
                 modifier = Modifier.padding(end = 12.dp),
             )
             Text(
-                text = then.periodLabel,
+                text = then.shortLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalHuedTextFaint.current,
             )
@@ -311,8 +296,8 @@ internal fun HistoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = palette.name?.let { stringResource(R.string.eyebrow_with_count, it, palette.periodLabel) }
-                    ?: palette.periodLabel,
+                text = palette.name?.let { stringResource(R.string.eyebrow_with_count, it, palette.shortLabel) }
+                    ?: palette.shortLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isExpanded) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
                 maxLines = 1,

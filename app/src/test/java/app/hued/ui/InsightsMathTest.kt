@@ -16,8 +16,6 @@ class InsightsMathTest {
     private val blue = Color(0xFF3F6FB0)
     private val green = Color(0xFF5B9A57)
     private val grey = Color(0xFF8A8A8A)
-    private val vivid = Color(0xFF20C020)
-    private val dull = Color(0xFF6E8F6E)
 
     private fun week(weeksAgo: Long, color: Color, photos: Int = 20) =
         WeekColors(thisWeek.minusWeeks(weeksAgo), listOf(color), color, photos)
@@ -27,25 +25,6 @@ class InsightsMathTest {
         val weeks = listOf(week(0, orange), week(1, orange), week(2, orange), week(3, blue))
         assertEquals(0.75f, InsightsMath.warmShare(weeks))
         assertNull(InsightsMath.warmShare(emptyList()))
-    }
-
-    @Test
-    fun `the brightest and quietest weeks are the most and least vivid`() {
-        val weeks = listOf(week(0, vivid), week(1, dull), week(2, green))
-        val (brightest, quietest) = InsightsMath.extremes(weeks)!!
-        assertEquals(thisWeek, brightest.start)
-        assertEquals(thisWeek.minusWeeks(1), quietest.start)
-    }
-
-    @Test
-    fun `a week with hardly any photos does not decide the extremes`() {
-        val weeks = listOf(week(0, vivid, photos = 1), week(1, dull), week(2, green))
-        assertEquals(thisWeek.minusWeeks(2), InsightsMath.extremes(weeks)!!.first.start)
-    }
-
-    @Test
-    fun `one week has no extremes`() {
-        assertNull(InsightsMath.extremes(listOf(week(0, vivid))))
     }
 
     @Test

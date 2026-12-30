@@ -82,7 +82,6 @@
 
     <!-- Hero / dashboard -->
     <string name="building_color_history">reading your photos</string>
-    <string name="few_photos_note">only a few photos so far</string>
     <string name="processing_earlier">Reading older photos\u2026</string>
     <string name="count_of_total">%1$,d of %2$,d</string>
     <string name="reading_done">All read. Your palettes are up to date.</string>
@@ -131,14 +130,9 @@
     </plurals>
     <string name="eyebrow_with_count">%1$s · %2$s</string>
 
-    <!-- Delight moments (period word substituted) -->
     <string name="period_week">week</string>
     <string name="period_month">month</string>
     <string name="period_year">year</string>
-    <string name="delight_new_year">a brand new year</string>
-    <string name="delight_monochrome">a one-color %s</string>
-    <string name="delight_rainbow">a bit of everything this %s</string>
-    <string name="delight_neutral">a quiet %s</string>
 
     <!-- Streak -->
 
@@ -148,7 +142,6 @@
     <string name="favorite_color">your most-seen color</string>
     <string name="total_photos">photos read</string>
     <string name="palette_of_the_year">your year in color</string>
-    <string name="last_52_weeks">the past year</string>
     <string name="current_streak">weeks in a row</string>
     <string name="warm_and_cool">warm and cool</string>
     <string name="weeks_leaned_warm">%d%% of your weeks leaned warm.</string>

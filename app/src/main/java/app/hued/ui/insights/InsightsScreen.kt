@@ -10,7 +10,6 @@ import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +45,6 @@ import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
-import app.hued.ui.components.PaletteStrip
 import app.hued.ui.main.PaletteMath
 import app.hued.ui.main.recapYears
 import app.hued.ui.components.PillButton
@@ -64,9 +62,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -75,7 +72,7 @@ interface InsightsEntryPoint {
     fun colorNamer(): ColorNamer
 }
 
-private const val BARCODE_WEEKS = 52
+private const val PAST_WEEKS = 52
 
 private data class InsightsData(
     val favoriteColor: Color?,
@@ -83,18 +80,10 @@ private data class InsightsData(
     val favoriteColorHex: String?,
     val totalPhotos: Int,
     val currentStreak: Int,
-    // The last twelve months, oldest first: each month's leading colour, or null without photos.
-    val months: List<Pair<LocalDate, Color?>>,
     // The share of the past year's weeks that leaned warm, 0 to 1.
     val warmShare: Float?,
-    val brightestWeek: WeekColors?,
-    val quietestWeek: WeekColors?,
     // A colour family that has not led a week for a while, and for how many weeks.
     val missingHue: Pair<HueFamily, Int>?,
-    // Oldest first. Null marks a week with no photos.
-    val weeklyColors: List<Color?>,
-    val barcodeStart: LocalDate,
-    val barcodeEnd: LocalDate,
     // The newest year with enough in it to look back on.
     val recapYear: Int?,
 )
@@ -134,16 +123,11 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
             // Group near shades together; counting exact hex codes would call almost every
             // week's colour unique and crown whichever one happened to repeat.
             val favoriteHex = mostSeenColor(weeks.map { it.dominantColor })
-            val dominantByWeek = weeks.associate { it.startDate to it.dominantColor }
             val thisWeek = DateUtils.startOfWeek(LocalDate.now())
-            val barcodeStart = thisWeek.minusWeeks((BARCODE_WEEKS - 1).toLong())
-            val weeklyColors = (0 until BARCODE_WEEKS).map { i ->
-                dominantByWeek[barcodeStart.plusWeeks(i.toLong()).toEpochDay()]?.toComposeColor()
-            }
-
+            val yearStart = thisWeek.minusWeeks((PAST_WEEKS - 1).toLong())
             // The past year of weeks, as colours, for the observations further down.
             val pastYear = weeks
-                .filter { it.startDate >= barcodeStart.toEpochDay() }
+                .filter { it.startDate >= yearStart.toEpochDay() }
                 .map { entity ->
                     val colors = runCatching { json.decodeFromString<List<String>>(entity.colors) }
                         .getOrDefault(emptyList()).map { it.toComposeColor() }
@@ -154,29 +138,14 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
                         photoCount = entity.photoCount,
                     )
                 }
-            val extremes = InsightsMath.extremes(pastYear)
-            val monthColors = repository.getAllPalettes(TimePeriod.MONTH).first()
-                .associate { it.startDate to it.dominantColor.toComposeColor() }
-            val thisMonth = DateUtils.startOfMonth(LocalDate.now())
-            val months = (11 downTo 0).map { back ->
-                val month = thisMonth.minusMonths(back.toLong())
-                month to monthColors[month.toEpochDay()]
-            }
-
             InsightsData(
                 favoriteColor = favoriteHex?.toComposeColor(),
                 favoriteColorName = favoriteHex?.let { colorNamer.getName(it) },
                 favoriteColorHex = favoriteHex?.uppercase(),
                 totalPhotos = repository.getTotalPhotoCount(),
                 currentStreak = InsightsMath.currentStreak(weeks.mapTo(HashSet()) { it.startDate }, thisWeek),
-                months = months,
                 warmShare = InsightsMath.warmShare(pastYear),
-                brightestWeek = extremes?.first,
-                quietestWeek = extremes?.second,
                 missingHue = InsightsMath.missingHue(pastYear, thisWeek),
-                weeklyColors = weeklyColors,
-                barcodeStart = barcodeStart,
-                barcodeEnd = thisWeek,
                 recapYear = recapYears(weeks.map { it.startDate }).maxOrNull(),
             )
         }
@@ -250,60 +219,6 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
     }
     Spacer(modifier = Modifier.height(36.dp))
 
-    // ── THE LAST 52 WEEKS ── one stripe per week.
-    SectionHeading(stringResource(R.string.last_52_weeks))
-    val gap = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(120.dp)
-            .clip(RoundedCornerShape(HuedRadius.medium))
-            .clearAndSetSemantics { },
-    ) {
-        data.weeklyColors.forEach { color ->
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(color ?: gap),
-            )
-        }
-    }
-    Spacer(modifier = Modifier.height(8.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(monthYear(data.barcodeStart), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
-        Text(monthYear(data.barcodeEnd), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
-    }
-    Spacer(modifier = Modifier.height(36.dp))
-
-    // ── MONTH BY MONTH ── the colour that led each of the last twelve months.
-    if (data.months.any { it.second != null }) {
-        SectionHeading(stringResource(R.string.recap_month_by_month))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            data.months.forEach { (month, color) ->
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(HuedRadius.small))
-                            .background(color ?: gap),
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = month.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LocalHuedTextFaint.current,
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(36.dp))
-    }
-
     // ── WARM AND COOL ── how the past year's weeks divide.
     data.warmShare?.let { share ->
         val warmPercent = (share * 100).roundToInt()
@@ -327,17 +242,6 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
             style = MaterialTheme.typography.bodySmall,
             color = LocalHuedTextMuted.current,
         )
-        Spacer(modifier = Modifier.height(36.dp))
-    }
-
-    // ── BRIGHTEST AND QUIETEST ── the two weeks at either end of the past year.
-    val brightest = data.brightestWeek
-    val quietest = data.quietestWeek
-    if (brightest != null && quietest != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WeekNote(stringResource(R.string.recap_brightest_week), brightest, Modifier.weight(1f))
-            WeekNote(stringResource(R.string.recap_quietest_week), quietest, Modifier.weight(1f))
-        }
         Spacer(modifier = Modifier.height(36.dp))
     }
 
@@ -371,33 +275,15 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
     Spacer(modifier = Modifier.height(48.dp))
 }
 
-private fun monthYear(date: LocalDate): String =
-    "${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${date.year}"
-
 // The two ends of the warm/cool bar: the app's own terracotta and harbour blue.
 private val WarmSide = Color(0xFFCB6D51)
 private val CoolSide = Color(0xFF3B6B8A)
-
-/** A labelled week: its palette as a small strip, and its dates. */
-@Composable
-private fun WeekNote(label: String, week: WeekColors, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        SectionHeading(label)
-        PaletteStrip(colors = week.colors, height = 56.dp, cornerRadius = HuedRadius.small)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = DateUtils.formatWeek(week.start),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
-        )
-    }
-}
 
 @Composable
 private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
-            text = value.toString(),
+            text = NumberFormat.getIntegerInstance().format(value),
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
         )
