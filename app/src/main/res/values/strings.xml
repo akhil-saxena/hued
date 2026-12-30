@@ -77,6 +77,11 @@
     <!-- One colour up close -->
     <string name="cd_open_color">see this color and its photos</string>
     <string name="cd_copy_palette">copy this palette</string>
+    <string name="open_in_gallery">open in your gallery</string>
+    <string name="open_in_gallery_question">open in your gallery?</string>
+    <string name="open">open</string>
+    <string name="cancel">cancel</string>
+    <string name="open_in_gallery_failed">No app here can open photos</string>
     <string name="copy_hex">copy</string>
     <string name="copied_hex">Copied %s</string>
     <string name="copy_colors">copy colors</string>

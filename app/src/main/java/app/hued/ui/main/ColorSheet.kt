@@ -1,5 +1,12 @@
 package app.hued.ui.main
 
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import app.hued.ui.components.HuedDialog
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import android.content.ClipData
@@ -92,6 +99,23 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
             Spacer(modifier = Modifier.height(20.dp))
 
             val photos = sheet.photoUris
+            val openLabel = stringResource(R.string.open_in_gallery)
+            // Asked first: opening a photo leaves hued for another app.
+            var photoToOpen by remember { mutableStateOf<String?>(null) }
+            photoToOpen?.let { uri ->
+                HuedDialog(
+                    title = stringResource(R.string.open_in_gallery_question),
+                    confirmLabel = stringResource(R.string.open),
+                    onConfirm = {
+                        photoToOpen = null
+                        if (!openInGallery(context, uri)) {
+                            Toast.makeText(context, R.string.open_in_gallery_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    dismissLabel = stringResource(R.string.cancel),
+                    onDismiss = { photoToOpen = null },
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -130,11 +154,12 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
                     items(photos, key = { it }) { uri ->
                         AsyncImage(
                             model = ImageRequest.Builder(context).data(uri).size(360).crossfade(true).build(),
-                            contentDescription = null,
+                            contentDescription = openLabel,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(HuedRadius.small))
+                                .clickable(role = Role.Button) { photoToOpen = uri }
                                 .background(sheet.color.copy(alpha = 0.25f)),
                         )
                     }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +50,7 @@ import app.hued.notification.NotificationPermissionHelper
 import app.hued.ui.components.ChoiceRow
 import app.hued.ui.components.HuedStepper
 import app.hued.ui.components.HuedSwitch
-import app.hued.ui.components.PillButton
+import app.hued.ui.components.HuedDialog
 import app.hued.ui.components.ScreenHeader
 import app.hued.ui.components.SectionDivider
 import app.hued.ui.components.SectionLabel
@@ -59,7 +58,6 @@ import app.hued.ui.components.SettingRow
 import app.hued.ui.components.ValueRow
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.LocalHuedTextFaint
-import app.hued.ui.theme.LocalHuedTextMuted
 import app.hued.wallpaper.WallpaperTarget
 import app.hued.wallpaper.WallpaperUpdater
 import dagger.hilt.EntryPoint
@@ -118,44 +116,21 @@ fun SettingsScreen(
     BackHandler(enabled = !showDoneDialog, onBack = finish)
 
     if (showDoneDialog) {
-        AlertDialog(
+        HuedDialog(
+            title = stringResource(R.string.apply_changes),
+            body = stringResource(R.string.reprocess_message),
+            confirmLabel = stringResource(R.string.reprocess_all),
+            onConfirm = {
+                showDoneDialog = false
+                scope.launch {
+                    // Saved first: the re-read picks the depth up from the settings.
+                    depthDraft?.let { settingsProvider.setPaletteDepth(it) }
+                    onReprocess()
+                }
+            },
+            dismissLabel = stringResource(R.string.discard),
+            onDismiss = { showDoneDialog = false; onClose() },
             onDismissRequest = { showDoneDialog = false },
-            containerColor = MaterialTheme.colorScheme.background,
-            title = {
-                Text(
-                    stringResource(R.string.apply_changes),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            },
-            text = {
-                Text(
-                    stringResource(R.string.reprocess_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalHuedTextMuted.current,
-                )
-            },
-            confirmButton = {
-                PillButton(
-                    text = stringResource(R.string.reprocess_all),
-                    onClick = {
-                        showDoneDialog = false
-                        scope.launch {
-                            // Saved first: the re-read picks the depth up from the settings.
-                            depthDraft?.let { settingsProvider.setPaletteDepth(it) }
-                            onReprocess()
-                        }
-                    },
-                    filled = true,
-                )
-            },
-            dismissButton = {
-                PillButton(
-                    text = stringResource(R.string.discard),
-                    onClick = { showDoneDialog = false; onClose() },
-                    color = LocalHuedTextMuted.current,
-                )
-            },
         )
     }
 
