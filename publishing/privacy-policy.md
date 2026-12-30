@@ -24,7 +24,6 @@ hued stores the following data locally on your device:
 
 - **Color data**: The main colors of each photo (hex color codes), with a reference to where that photo is on your device, the folder it is in and when it was taken. The photo itself is never copied
 - **Palette metadata**: Aggregated color palettes per week, month and year, photo counts, poetic descriptions
-- **Names and collections**: Names you give a week, month or year, and collections you save (a name, a range of dates, a folder)
 - **Processing state**: Checkpoint data to resume scanning after interruption
 - **Settings**: Your preferences: colors per palette, band widths, wallpaper, which notifications you want, share card options, and how each widget is set up
 - **Folders**: Which folders you allowed hued to read, and which folders inside them you left out

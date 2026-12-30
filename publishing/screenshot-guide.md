@@ -7,8 +7,8 @@ above and a line of explanation below. They are built, along with the feature gr
 python3 publishing/compose_store_screenshots.py
 ```
 
-The script reads `publishing/screenshots/raw/` and writes `phone/`, `tablet/` and `foldable/`
-beside it. Headlines, tints and sizes are all in the script. It needs Pillow (`pip install pillow`).
+The script reads `publishing/screenshots/raw/` and writes `phone/`, `tablet/`,
+`chromebook/` and `foldable/` beside it. Headlines, tints and sizes are all in the script. It needs Pillow (`pip install pillow`).
 
 ## What Play accepts
 
@@ -24,7 +24,8 @@ Set the emulator to each size, then capture with `adb exec-out screencap -p > na
 | Prefix | `adb shell wm size` | `adb shell wm density` |
 |---|---|---|
 | `phone_` | 1080x2400 | reset |
-| `tab_` | 1600x2560 | 320 |
+| `tab_` | 2560x1600 | 320 |
+| `desk_` | 1920x1080 | 213 |
 | `sq_` | 1840x1840 | 420 |
 | `f43_` | 2208x1656 | 420 |
 | `cover_` | 1080x2092 | 420 |
@@ -40,5 +41,6 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 
 Leave it with `-e command exit`, and put the emulator back with `adb shell wm size reset`.
 
-The 1.2.0 set was captured with generated palettes, not a real photo library. Replace it with
-captures from a real library when one is to hand.
+The 1.3.0 set was captured with generated palettes, not a real photo library: in a debug build,
+**settings → developer tools → Seed 2 years of test data**. It replaces the palettes on that device,
+so use an emulator. For the widgets, choose a plain wallpaper, or they are lost against it.

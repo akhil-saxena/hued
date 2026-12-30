@@ -171,12 +171,12 @@ private suspend fun seedTestData(context: Context) = withContext(Dispatchers.IO)
     repeat(SEED_WEEKS) { week ->
         // About one week in fifteen has no photos, and the running week has only a few so far.
         val photos = when {
-            week == 0 -> rng.nextInt(4, 12)
+            week == 0 -> 18
             rng.nextInt(15) == 0 -> 0
             rng.nextInt(6) == 0 -> rng.nextInt(1, 5)
             else -> rng.nextInt(8, 70)
         }
-        val scenes = scenesFor(weekStart, rng)
+        val scenes = if (week == 0) thisWeek else scenesFor(weekStart, rng)
         repeat(photos) { index ->
             val scene = scenes[rng.nextInt(scenes.size)]
             val takenAt = weekStart.plusDays(rng.nextLong(7)).atTime(rng.nextInt(7, 22), rng.nextInt(60))
@@ -209,24 +209,33 @@ private class Scene(
 ) {
     /** Three to five colours for one photo: this scene's hues, each a little off, never repeated exactly. */
     fun photoColors(rng: Random): List<String> = List(rng.nextInt(3, 6)) {
-        val hue = (hues[rng.nextInt(hues.size)] + rng.nextFloat() * 24f - 12f + 360f) % 360f
+        val hue = (hues[rng.nextInt(hues.size)] + rng.nextFloat() * 16f - 8f + 360f) % 360f
         val s = saturation.start + rng.nextFloat() * (saturation.endInclusive - saturation.start)
         val l = lightness.start + rng.nextFloat() * (lightness.endInclusive - lightness.start)
         String.format(Locale.US, "#%06X", 0xFFFFFF and ColorUtils.HSLToColor(floatArrayOf(hue, s, l)))
     }
 }
 
-private val sea = Scene(listOf(200f, 190f, 215f, 45f), 0.35f..0.75f, 0.35f..0.75f)
-private val forest = Scene(listOf(110f, 135f, 85f, 30f), 0.25f..0.6f, 0.2f..0.55f)
-private val meadow = Scene(listOf(95f, 60f, 140f, 320f), 0.4f..0.8f, 0.45f..0.75f)
-private val goldenHour = Scene(listOf(28f, 40f, 15f, 350f), 0.5f..0.9f, 0.4f..0.7f)
-private val cityNight = Scene(listOf(230f, 265f, 320f, 20f), 0.3f..0.85f, 0.15f..0.45f)
-private val market = Scene(listOf(5f, 35f, 55f, 170f, 285f), 0.55f..0.95f, 0.4f..0.65f)
+private val sea = Scene(listOf(200f, 190f, 212f, 42f), 0.30f..0.52f, 0.34f..0.72f)
+private val forest = Scene(listOf(118f, 138f, 88f, 32f), 0.20f..0.42f, 0.24f..0.52f)
+private val meadow = Scene(listOf(92f, 56f, 138f, 345f), 0.28f..0.52f, 0.45f..0.72f)
+private val goldenHour = Scene(listOf(28f, 40f, 15f, 350f), 0.42f..0.68f, 0.42f..0.68f)
+private val cityNight = Scene(listOf(222f, 250f, 335f, 24f), 0.22f..0.46f, 0.20f..0.46f)
+private val market = Scene(listOf(8f, 34f, 46f, 168f, 345f), 0.38f..0.64f, 0.40f..0.62f)
 private val indoors = Scene(listOf(30f, 22f, 38f, 200f), 0.15f..0.4f, 0.3f..0.7f)
 private val snow = Scene(listOf(210f, 220f, 195f, 30f), 0.1f..0.35f, 0.55f..0.88f)
-private val autumnPark = Scene(listOf(18f, 32f, 8f, 48f, 75f), 0.5f..0.85f, 0.25f..0.55f)
+private val autumnPark = Scene(listOf(18f, 32f, 8f, 44f, 78f), 0.38f..0.62f, 0.30f..0.55f)
 private val blossom = Scene(listOf(335f, 350f, 300f, 100f), 0.3f..0.65f, 0.6f..0.85f)
 private val desert = Scene(listOf(25f, 35f, 12f, 205f), 0.35f..0.65f, 0.45f..0.75f)
+
+/** The running week: hued's own five colors, so the first thing seen matches the store graphics. */
+private val thisWeek = listOf(
+    Scene(listOf(14f), 0.50f..0.58f, 0.53f..0.60f),
+    Scene(listOf(203f), 0.38f..0.44f, 0.35f..0.42f),
+    Scene(listOf(138f), 0.24f..0.30f, 0.36f..0.42f),
+    Scene(listOf(265f), 0.18f..0.24f, 0.48f..0.54f),
+    Scene(listOf(39f), 0.52f..0.60f, 0.47f..0.54f),
+)
 
 /** One or two places for a week: mostly ones that suit the time of year, sometimes anywhere. */
 private fun scenesFor(weekStart: LocalDate, rng: Random): List<Scene> {

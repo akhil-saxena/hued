@@ -73,45 +73,49 @@ def compose(src, name, title, subtitle, bg, size, status, shot_h, title_y, title
 PHONE = dict(size=(1080, 2160), status=66, shot_h=1680, title_y=92, title_size=70, sub_size=36, border=14, radius=52)
 phone = [
     ('phone_week',    '1-week.png',    'your week, in color',          'Pulled from the photos you took',               CLAY),
-    ('phone_recap',   '2-recap.png',   'your year, page by page',      'A look back at everything you saw',             SKY),
-    ('phone_stripes', '3-stripes.png', 'a stripe for every week',      'The whole year at a glance',                    SAND),
-    ('phone_season',  '4-season.png',  'weeks, months, seasons, years', 'Step back as far as you like',                 MOSS),
+    ('phone_year',    '2-year.png',    'by week, month or year',       'Step back as far as you like',                  MOSS),
+    ('phone_stripes', '3-stripes.png', 'a stripe for every week',      'Your year in color, page by page',              SAND),
+    ('phone_months',  '4-months.png',  'watch the year change',        'Every month, side by side',                     SKY),
     ('phone_share',   '5-share.png',   'share it your way',            'As a story, a square or a wallpaper',           DUSK),
     ('phone_browse',  '6-browse.png',  'find a week by its color',     'Tap a color to see when it showed up',          SAND),
-    ('phone_widgets', '7-widgets.png', 'on your home screen too',      'Widgets, and a wallpaper that follows your week', SKY),
+    ('phone_widgets', '7-widgets.png', 'on your home screen too',      'Widgets for your week, month and year',         CLAY),
     ('phone_dark',    '8-dark.png',    'lovely after dark',            'Light and dark, both looked after',             DUSK),
 ]
 
-# Tablets are shown upright, where the app's single column fills the screen best. The same set
-# serves the 7-inch and 10-inch slots.
-TABLET = dict(size=(1600, 2560), status=50, shot_h=2030, title_y=110, title_size=92, sub_size=46, border=18, radius=44)
-tablet = [
-    ('tab_week',    '1-week.png',    'room to breathe on a tablet',  'The same palette, with space around it',  CLAY),
-    ('tab_recap',   '2-recap.png',   'your year, page by page',      'A look back at everything you saw',       SKY),
-    ('tab_stripes', '3-stripes.png', 'a stripe for every week',      'The whole year at a glance',              SAND),
-    ('tab_season',  '4-season.png',  'weeks, months, seasons, years', 'Step back as far as you like',           MOSS),
-    ('tab_share',   '5-share.png',   'share it your way',            'As a story, a square or a wallpaper',     DUSK),
+# Tablets are shown on their side, where the palette stands beside its history. The same set serves
+# the 7-inch and 10-inch slots.
+TABLET = dict(size=(2560, 1600), status=50, shot_h=1200, title_y=76, title_size=88, sub_size=44, border=18, radius=36)
+wide = [
+    ('week',    '1-week.png',    'your week, beside the ones before', 'Room for all of it on a big screen',  CLAY),
+    ('year',    '2-year.png',    'by week, month or year',            'Step back as far as you like',        MOSS),
+    ('stripes', '3-stripes.png', 'a stripe for every week',           'Your year in color, page by page',    SAND),
+    ('months',  '4-months.png',  'watch the year change',             'Every month, side by side',           SKY),
+    ('share',   '5-share.png',   'share it your way',                 'As a story, a square or a wallpaper', DUSK),
 ]
+tablet = [('tab_' + src, *rest) for src, *rest in wide]
+
+CHROMEBOOK = dict(size=(1920, 1080), status=40, shot_h=800, title_y=50, title_size=62, sub_size=32, border=12, radius=20)
+chromebook = [('desk_' + src, *rest) for src, *rest in wide]
 
 # Foldables: Play asks for the unfolded screen at 1:1 and at 4:3, and the folded cover screen in
 # portrait at 10:16. Each image is exactly that shape.
 SQUARE = dict(size=(2000, 2000), status=66, shot_h=1500, title_y=106, title_size=92, sub_size=46, border=18, radius=40)
 square = [
-    ('sq_week',    'unfolded-1x1-1-week.png',    'unfold for the bigger picture', 'Your week, with room around it',   CLAY),
-    ('sq_stripes', 'unfolded-1x1-2-stripes.png', 'a stripe for every week',       'The whole year at a glance',       SAND),
-    ('sq_season',  'unfolded-1x1-3-season.png',  'weeks, months, seasons, years', 'Step back as far as you like',     MOSS),
+    ('sq_week',    'unfolded-1x1-1-week.png',    'unfold for the bigger picture', 'Your week, edge to edge',           CLAY),
+    ('sq_stripes', 'unfolded-1x1-2-stripes.png', 'a stripe for every week',       'Your year in color, page by page',  SAND),
+    ('sq_months',  'unfolded-1x1-3-months.png',  'watch the year change',         'Every month, side by side',         SKY),
 ]
 FOUR_THREE = dict(size=(2400, 1800), status=66, shot_h=1350, title_y=96, title_size=92, sub_size=46, border=18, radius=40)
 four_three = [
-    ('f43_week',    'unfolded-4x3-1-week.png',    'made for the big screen too', 'The same calm column, unfolded',      CLAY),
-    ('f43_recap',   'unfolded-4x3-2-recap.png',   'your year, page by page',     'A look back at everything you saw',   SKY),
-    ('f43_stripes', 'unfolded-4x3-3-stripes.png', 'a stripe for every week',     'The whole year at a glance',          SAND),
+    ('f43_week',    'unfolded-4x3-1-week.png',    'your week, beside the ones before', 'Unfold it and both fit',           CLAY),
+    ('f43_year',    'unfolded-4x3-2-year.png',    'by week, month or year',            'Step back as far as you like',     MOSS),
+    ('f43_stripes', 'unfolded-4x3-3-stripes.png', 'a stripe for every week',           'Your year in color, page by page', SAND),
 ]
 FOLDED = dict(size=(1200, 1920), status=66, shot_h=1480, title_y=90, title_size=66, sub_size=36, border=14, radius=50)
 folded = [
-    ('cover_week',     'folded-10x16-1-week.png',    'your week on the cover screen', 'Everything fits when the phone is folded', CLAY),
-    ('cover_stripes',  'folded-10x16-2-stripes.png', 'a stripe for every week',       'The whole year at a glance',               SAND),
-    ('cover_topcolor', 'folded-10x16-3-color.png',   'the color you saw most',        'Named, and counted by the week',           DUSK),
+    ('cover_week',   'folded-10x16-1-week.png',   'your week on the cover screen', 'Everything fits when the phone is folded', CLAY),
+    ('cover_year',   'folded-10x16-2-year.png',   'by week, month or year',        'Step back as far as you like',             MOSS),
+    ('cover_months', 'folded-10x16-3-months.png', 'watch the year change',         'Every month, side by side',                SKY),
 ]
 
 
@@ -121,7 +125,7 @@ def feature_graphic():
     W, H = 1024 * scale, 500 * scale
     im = Image.new('RGB', (W, H), CANVAS)
     d = ImageDraw.Draw(im)
-    d.text((96 * scale, 150 * scale), 'hued', font=font(132 * scale, 'light'), fill=INK)
+    d.text((96 * scale, 150 * scale), 'hued', font=font(132 * scale), fill=INK)
     d.text((100 * scale, 318 * scale), 'your life in color', font=font(34 * scale, 'light'), fill=MUTED)
 
     names = ['Terracotta', 'Harbour Blue', 'Fern', 'Dusk Violet', 'Amber']
@@ -144,7 +148,7 @@ def feature_graphic():
 
 if __name__ == '__main__':
     groups = (
-        ('phone/', PHONE, phone), ('tablet/', TABLET, tablet),
+        ('phone/', PHONE, phone), ('tablet/', TABLET, tablet), ('chromebook/', CHROMEBOOK, chromebook),
         ('foldable/', SQUARE, square), ('foldable/', FOUR_THREE, four_three), ('foldable/', FOLDED, folded),
     )
     count = 0

@@ -26,8 +26,8 @@ android {
         // 24, not lower: Play's automatic protection refuses bundles below Android 7.0.
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.2.0"
+        versionCode = 12
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

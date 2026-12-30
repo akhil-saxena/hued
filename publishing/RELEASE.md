@@ -56,7 +56,7 @@ passes, unless managed publishing is switched on.
 ## 4. Store listing
 
 Text and the list of graphics are in `publishing/play-store-listing.md`. The icon, feature graphic
-and screenshots for phones, tablets and foldables are in `publishing/`; see
+and screenshots for phones, tablets, foldables and Chromebooks are in `publishing/`; see
 `publishing/screenshot-guide.md` for how they are built. Listing changes are reviewed separately
 from the release and can be sent at the same time.
 
