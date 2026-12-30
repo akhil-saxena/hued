@@ -63,6 +63,8 @@ data class MainUiState(
     val delightMessage: String? = null,
     // The same week and month one year back, where a palette exists for it.
     val yearAgo: Map<TimePeriod, PeriodPaletteUi> = emptyMap(),
+    // This year so far, one entry per week, oldest first. Null marks a week with no photos.
+    val yearStripes: List<Color?> = emptyList(),
     // The colour sheet: one colour of one palette, and the photos it came from. Null = closed.
     val colorSheet: ColorSheetUi? = null,
     // Offer the Monday notification, once, after the first palette exists.

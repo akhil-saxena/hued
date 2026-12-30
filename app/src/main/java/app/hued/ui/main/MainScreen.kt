@@ -350,6 +350,12 @@ private fun HomeContent(
                     item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
                 }
 
+                // The year so far, a stripe a week. It gives the screen a second thing to look at
+                // and leads on to the insights.
+                if (state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
+                    item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
+                }
+
                 // Then and now: the same week, or the same month, one year back.
                 val yearAgo = state.yearAgo[state.activePeriod]
                 if (yearAgo != null) {
@@ -680,9 +686,9 @@ private fun HistoryRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isExpanded) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
             )
-            if (palette.photoCount in 1..4) {
+            if (palette.photoCount > 0) {
                 Text(
-                    text = stringResource(R.string.few_photos),
+                    text = pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalHuedTextFaint.current,
                 )
@@ -702,6 +708,18 @@ private fun HistoryRow(
             onBandClick = if (isExpanded) onOpenColor else null,
             onBandClickLabel = stringResource(R.string.cd_open_color),
         )
+
+        // Closed, the row still says something: the palette's line, in one quiet line.
+        if (!isExpanded && palette.poeticDescription.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = palette.poeticDescription,
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextFaint.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
         AnimatedVisibility(
             visible = isExpanded,
@@ -729,6 +747,43 @@ private fun HistoryRow(
                 )
             }
         }
+    }
+}
+
+private const val MIN_WEEKS_FOR_YEAR_BAND = 4
+
+/** This year so far: one stripe per week in that week's leading colour. Opens the insights. */
+@Composable
+private fun YearBand(stripes: List<Color?>, onOpen: () -> Unit) {
+    val gap = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
+    val label = stringResource(R.string.year_so_far)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = stringResource(R.string.insights),
+                onClick = onOpen,
+            ),
+    ) {
+        SectionHeading(label)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(HuedRadius.small)),
+        ) {
+            stripes.forEach { color ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(color ?: gap),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(HuedSpacing.section))
     }
 }
 

@@ -1,5 +1,9 @@
 package app.hued.ui.insights
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import app.hued.ui.browse.HueFamily
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
 import app.hued.ui.theme.HuedSpacing
@@ -79,6 +83,15 @@ private data class InsightsData(
     val totalPhotos: Int,
     val weeksTracked: Int,
     val longestStreak: Int,
+    val currentStreak: Int,
+    // The last twelve months, oldest first: each month's leading colour, or null without photos.
+    val months: List<Pair<LocalDate, Color?>>,
+    // The share of the past year's weeks that leaned warm, 0 to 1.
+    val warmShare: Float?,
+    val brightestWeek: WeekColors?,
+    val quietestWeek: WeekColors?,
+    // A colour family that has not led a week for a while, and for how many weeks.
+    val missingHue: Pair<HueFamily, Int>?,
     // Oldest first. Null marks a week with no photos.
     val weeklyColors: List<Color?>,
     val barcodeStart: LocalDate,
@@ -144,6 +157,28 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
                 dominantByWeek[barcodeStart.plusWeeks(i.toLong()).toEpochDay()]?.toComposeColor()
             }
 
+            // The past year of weeks, as colours, for the observations further down.
+            val pastYear = weeks
+                .filter { it.startDate >= barcodeStart.toEpochDay() }
+                .map { entity ->
+                    val colors = runCatching { json.decodeFromString<List<String>>(entity.colors) }
+                        .getOrDefault(emptyList()).map { it.toComposeColor() }
+                    WeekColors(
+                        start = LocalDate.ofEpochDay(entity.startDate),
+                        colors = colors,
+                        dominant = entity.dominantColor.toComposeColor(),
+                        photoCount = entity.photoCount,
+                    )
+                }
+            val extremes = InsightsMath.extremes(pastYear)
+            val monthColors = repository.getAllPalettes(TimePeriod.MONTH).first()
+                .associate { it.startDate to it.dominantColor.toComposeColor() }
+            val thisMonth = DateUtils.startOfMonth(LocalDate.now())
+            val months = (11 downTo 0).map { back ->
+                val month = thisMonth.minusMonths(back.toLong())
+                month to monthColors[month.toEpochDay()]
+            }
+
             val yearPalette = repository.getLatestPalette(TimePeriod.YEAR).first()
             val yearHexes: List<String> = yearPalette?.colors?.let { raw ->
                 runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
@@ -159,6 +194,12 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
                 totalPhotos = repository.getTotalPhotoCount(),
                 weeksTracked = weeks.size,
                 longestStreak = longestWeekStreak(weeks.map { it.startDate }),
+                currentStreak = InsightsMath.currentStreak(weeks.mapTo(HashSet()) { it.startDate }, thisWeek),
+                months = months,
+                warmShare = InsightsMath.warmShare(pastYear),
+                brightestWeek = extremes?.first,
+                quietestWeek = extremes?.second,
+                missingHue = InsightsMath.missingHue(pastYear, thisWeek),
                 weeklyColors = weeklyColors,
                 barcodeStart = barcodeStart,
                 barcodeEnd = thisWeek,
@@ -235,6 +276,10 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
     Row(modifier = Modifier.fillMaxWidth()) {
         Stat(data.totalPhotos, stringResource(R.string.total_photos), Modifier.weight(1f))
         Stat(data.weeksTracked, stringResource(R.string.weeks_tracked), Modifier.weight(1f))
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Stat(data.currentStreak, stringResource(R.string.current_streak), Modifier.weight(1f))
         Stat(data.longestStreak, stringResource(R.string.longest_streak), Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(36.dp))
@@ -266,13 +311,88 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
         Text(monthYear(data.barcodeStart), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
         Text(monthYear(data.barcodeEnd), style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
     }
-    Spacer(modifier = Modifier.height(6.dp))
-    Text(
-        text = stringResource(R.string.last_52_weeks_hint),
-        style = MaterialTheme.typography.labelSmall,
-        color = LocalHuedTextFaint.current,
-    )
     Spacer(modifier = Modifier.height(36.dp))
+
+    // ── MONTH BY MONTH ── the colour that led each of the last twelve months.
+    if (data.months.any { it.second != null }) {
+        SectionHeading(stringResource(R.string.recap_month_by_month))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            data.months.forEach { (month, color) ->
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(HuedRadius.small))
+                            .background(color ?: gap),
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = month.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalHuedTextFaint.current,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(36.dp))
+    }
+
+    // ── WARM AND COOL ── how the past year's weeks divide.
+    data.warmShare?.let { share ->
+        val warmPercent = (share * 100).roundToInt()
+        SectionHeading(stringResource(R.string.warm_and_cool))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+                .clip(RoundedCornerShape(HuedRadius.pill))
+                .clearAndSetSemantics { },
+        ) {
+            if (warmPercent > 0) Box(Modifier.weight(warmPercent.toFloat()).fillMaxHeight().background(WarmSide))
+            if (warmPercent < 100) Box(Modifier.weight(100f - warmPercent).fillMaxHeight().background(CoolSide))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(
+                if (warmPercent >= 50) R.string.weeks_leaned_warm else R.string.weeks_leaned_cool,
+                if (warmPercent >= 50) warmPercent else 100 - warmPercent,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalHuedTextMuted.current,
+        )
+        Spacer(modifier = Modifier.height(36.dp))
+    }
+
+    // ── BRIGHTEST AND QUIETEST ── the two weeks at either end of the past year.
+    val brightest = data.brightestWeek
+    val quietest = data.quietestWeek
+    if (brightest != null && quietest != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            WeekNote(stringResource(R.string.recap_brightest_week), brightest, Modifier.weight(1f))
+            WeekNote(stringResource(R.string.recap_quietest_week), quietest, Modifier.weight(1f))
+        }
+        Spacer(modifier = Modifier.height(36.dp))
+    }
+
+    // ── A COLOUR GONE QUIET ── one line, only when there is one to mention.
+    data.missingHue?.let { (family, weeksAway) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(family.swatch),
+            )
+            Text(
+                text = stringResource(R.string.missing_hue, stringResource(family.labelRes), weeksAway),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(36.dp))
+    }
 
     // ── YEAR IN COLOR ──
     if (data.yearColors.isNotEmpty()) {
@@ -306,6 +426,25 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
 
 private fun monthYear(date: LocalDate): String =
     "${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${date.year}"
+
+// The two ends of the warm/cool bar: the app's own terracotta and harbour blue.
+private val WarmSide = Color(0xFFCB6D51)
+private val CoolSide = Color(0xFF3B6B8A)
+
+/** A labelled week: its palette as a small strip, and its dates. */
+@Composable
+private fun WeekNote(label: String, week: WeekColors, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        SectionHeading(label)
+        PaletteStrip(colors = week.colors, height = 56.dp, cornerRadius = HuedRadius.small)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = DateUtils.formatWeek(week.start),
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalHuedTextFaint.current,
+        )
+    }
+}
 
 @Composable
 private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {

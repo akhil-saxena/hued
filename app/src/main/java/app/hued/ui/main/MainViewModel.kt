@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import app.hued.ui.insights.InsightsMath
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -379,15 +380,23 @@ class MainViewModel @Inject constructor(
     /** Recompute the streak count and the "a year ago" palettes for the week and the month. */
     private suspend fun recomputeExtras() {
         val today = LocalDate.now()
-        val weekStarts = withContext(Dispatchers.IO) { paletteRepository.getWeekStartDates() }.toHashSet()
-        val streak = computeStreak(weekStarts, today)
+        val weeks = withContext(Dispatchers.IO) { paletteRepository.getAllPalettes(TimePeriod.WEEK).first() }
+        val thisWeek = DateUtils.startOfWeek(today)
+        val streak = InsightsMath.currentStreak(weeks.mapTo(HashSet()) { it.startDate }, thisWeek)
+        // The year so far, one stripe a week, for the band on the home screen.
+        val firstWeek = DateUtils.startOfWeek(LocalDate.of(today.year, 1, 1))
+        val yearStripes = InsightsMath.stripes(
+            weeks.associate { it.startDate to it.dominantColor.toComposeColor() },
+            firstWeek,
+            thisWeek,
+        )
 
         val yearAgo = buildMap {
             yearAgoPalette(TimePeriod.WEEK, DateUtils.startOfWeek(today).minusWeeks(52))?.let { put(TimePeriod.WEEK, it) }
             yearAgoPalette(TimePeriod.MONTH, DateUtils.startOfMonth(today).minusYears(1))?.let { put(TimePeriod.MONTH, it) }
         }
 
-        _localState.update { it.copy(streakWeeks = streak, yearAgo = yearAgo) }
+        _localState.update { it.copy(streakWeeks = streak, yearAgo = yearAgo, yearStripes = yearStripes) }
     }
 
     private suspend fun yearAgoPalette(period: TimePeriod, start: LocalDate): PeriodPaletteUi? {
@@ -472,22 +481,6 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    /** Consecutive ISO weeks (ending at the current week, with a one-week grace) that captured color. */
-    private fun computeStreak(weekStartDays: Set<Long>, today: LocalDate): Int {
-        if (weekStartDays.isEmpty()) return 0
-        var cursor = DateUtils.startOfWeek(today)
-        // Grace: the current week may not have photos yet — start from last week if so.
-        if (cursor.toEpochDay() !in weekStartDays) {
-            cursor = cursor.minusWeeks(1)
-        }
-        var streak = 0
-        while (cursor.toEpochDay() in weekStartDays) {
-            streak++
-            cursor = cursor.minusWeeks(1)
-        }
-        return streak
     }
 
     /** A gentle, optional observation about the current palette. Returns null when nothing stands out. */

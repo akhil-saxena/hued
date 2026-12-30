@@ -137,8 +137,13 @@
     <string name="weeks_tracked">weeks so far</string>
     <string name="palette_of_the_year">your year in color</string>
     <string name="last_52_weeks">the past year, week by week</string>
-    <string name="last_52_weeks_hint">each stripe is one week\u2019s strongest color</string>
     <string name="longest_streak">longest run</string>
+    <string name="current_streak">weeks in a row</string>
+    <string name="warm_and_cool">warm and cool</string>
+    <string name="weeks_leaned_warm">%d%% of your weeks leaned warm.</string>
+    <string name="weeks_leaned_cool">%d%% of your weeks leaned cool.</string>
+    <string name="missing_hue">No %1$s for %2$d weeks.</string>
+    <string name="year_so_far">the year so far</string>
     <string name="insights_empty">Nothing to show yet. Once hued has read some photos, this page fills up.</string>
 
     <!-- Browse / search -->
