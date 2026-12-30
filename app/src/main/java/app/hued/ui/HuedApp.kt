@@ -1,27 +1,19 @@
 package app.hued.ui
 
 import app.hued.data.repository.PeriodKey
-import androidx.compose.ui.unit.sp
 import app.hued.ui.theme.Wordmark
 import app.hued.ui.theme.HuedSpacing
-import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,13 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.hued.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -48,8 +35,6 @@ import app.hued.ui.main.MainViewModel
 import app.hued.ui.onboarding.OnboardingScreen
 import app.hued.ui.share.ShareOverlay
 import app.hued.ui.theme.HuedTheme
-import app.hued.ui.theme.LocalHuedTextFaint
-import app.hued.ui.theme.LocalHuedTextMuted
 
 @Composable
 fun HuedApp(openPeriod: PeriodKey? = null, openRecapYear: Int? = null) {
@@ -75,7 +60,7 @@ fun HuedApp(openPeriod: PeriodKey? = null, openRecapYear: Int? = null) {
     // Android's own screens for giving access; their answers go straight to the view model.
     val accessActions = rememberPhotoAccessActions(
         onFolderPicked = { viewModel.onEvent(MainEvent.FolderPicked(it)) },
-        onPhotosPermission = { viewModel.onEvent(MainEvent.PhotosPermissionAnswered(it)) },
+        onPhotosAllowed = { viewModel.onEvent(MainEvent.PhotosAllowed) },
     )
     // Coming back to the app is the moment to notice what changed while it was away.
     LifecycleResumeEffect(Unit) {
@@ -88,15 +73,14 @@ fun HuedApp(openPeriod: PeriodKey? = null, openRecapYear: Int? = null) {
             OpeningPage()
             return@HuedTheme
         }
-        if (needsOnboarding) {
-            CenteredContent(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
-                OnboardingScreen(
-                    actions = accessActions,
-                    permissionRefused = state.photosPermissionRefused,
-                )
+        Crossfade(targetState = needsOnboarding, animationSpec = tween(300), label = "onboarding") { onboarding ->
+            if (onboarding) {
+                CenteredContent(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                    OnboardingScreen(accessActions)
+                }
+            } else {
+                MainScreen(viewModel = viewModel, accessActions = accessActions, openRecapYear = openRecapYear)
             }
-        } else {
-            MainScreen(viewModel = viewModel, accessActions = accessActions, openRecapYear = openRecapYear)
         }
 
         // Share overlay — shown when shareTarget is set

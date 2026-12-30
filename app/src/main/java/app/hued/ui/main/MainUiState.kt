@@ -70,8 +70,6 @@ data class MainUiState(
     val grantedFolders: List<GrantedFolderUi> = emptyList(),
     // …every folder found within the current access, each included or left out…
     val folders: List<FolderUiState> = emptyList(),
-    // …and whether the system refused the photos permission without showing its dialog.
-    val photosPermissionRefused: Boolean = false,
     // The same week and month one year back, where a palette exists for it.
     val yearAgo: Map<TimePeriod, PeriodPaletteUi> = emptyMap(),
     // This year so far, one entry per week, oldest first. Null marks a week with no photos.
@@ -118,7 +116,7 @@ sealed interface MainEvent {
     data class FolderPicked(val treeUri: String) : MainEvent
 
     /** The system photos permission dialog was answered. */
-    data class PhotosPermissionAnswered(val granted: Boolean) : MainEvent
+    data object PhotosAllowed : MainEvent
     data class RemoveFolder(val treeUri: String) : MainEvent
     data object OpenPhotoAccess : MainEvent
     data object ClosePhotoAccess : MainEvent

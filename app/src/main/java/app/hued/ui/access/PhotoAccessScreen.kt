@@ -1,9 +1,6 @@
 package app.hued.ui.access
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,7 +51,6 @@ fun PhotoAccessScreen(
     grantedFolders: List<GrantedFolderUi>,
     folders: List<FolderUiState>,
     processingState: ProcessingState,
-    permissionRefused: Boolean,
     actions: PhotoAccessActions,
     onRemoveFolder: (treeUri: String) -> Unit,
     onToggleFolder: (path: String, include: Boolean) -> Unit,
@@ -145,28 +141,18 @@ fun PhotoAccessScreen(
             }
         }
 
-        if (permissionRefused && access == PhotoAccess.NONE || access == PhotoAccess.SELECTED && Build.VERSION.SDK_INT >= 34) {
-            // After a refusal Android may not show its dialog again; the app's page in system
-            // settings is then the only place the photos permission can be changed.
+        if (access == PhotoAccess.SELECTED && Build.VERSION.SDK_INT >= 34) {
+            // Its dialog only offers another selection; all photos is a choice in system settings.
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(
-                    if (access == PhotoAccess.SELECTED) R.string.photo_access_selected_hint else R.string.permission_denied_message,
-                ),
+                text = stringResource(R.string.photo_access_selected_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalHuedTextMuted.current,
             )
             Spacer(modifier = Modifier.height(8.dp))
             PillButton(
                 text = stringResource(R.string.open_app_settings),
-                onClick = {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", context.packageName, null),
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                },
+                onClick = { openAppSettings(context) },
                 color = LocalHuedTextMuted.current,
             )
         }

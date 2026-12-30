@@ -8,9 +8,6 @@
     <string name="notification_month_ready">%s in color is ready.</string>
     <string name="notification_year_ready">%d in color is ready.</string>
 
-    <!-- Permission -->
-    <string name="dcim_hint">Pick where your camera saves, usually DCIM.</string>
-
     <!-- Photo access -->
     <string name="photo_access">photo access</string>
     <string name="photo_access_value_all">all photos</string>
@@ -42,12 +39,12 @@
 
     <!-- Empty states -->
     <string name="no_photos_message">Nothing here yet. Take a few photos.</string>
+    <string name="no_photos_in_folder">No photos there yet. Try another folder.</string>
     <string name="no_photos_partial">Nothing here yet. Select more photos or choose a folder.</string>
     <string name="refreshing_palette">Reading your new photos\u2026</string>
 
     <!-- Processing -->
     <string name="processing_notification">Reading your photos\u2026</string>
-    <string name="processing_stays_on_device">It all happens on your phone.</string>
     <string name="scanning_gallery">Finding your photos\u2026</string>
 
     <!-- Periods -->

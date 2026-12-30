@@ -1,6 +1,14 @@
 package app.hued.ui.access
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,25 +35,48 @@ private fun cameraFolder(): Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CO
     null
 }
 
+// A dialog has to appear before it can be answered; a refusal quicker than this was not a person.
+private const val NOBODY_ANSWERS_FASTER_MILLIS = 350L
+
+/** The app's own page in system settings, where every permission can be changed. */
+internal fun openAppSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
 @Composable
 fun rememberPhotoAccessActions(
     onFolderPicked: (treeUri: String) -> Unit,
-    onPhotosPermission: (granted: Boolean) -> Unit,
+    onPhotosAllowed: () -> Unit,
 ): PhotoAccessActions {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         // Null means the picker was closed without choosing: nothing changes.
         if (uri != null) onFolderPicked(uri.toString())
     }
+    val context = LocalContext.current
+    // When the dialog was asked for, to tell an answer from a dialog that never came.
+    var askedAt by remember { mutableLongStateOf(0L) }
     val permissionDialog = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { answers ->
         // On Android 14+ "select photos" grants only the user-selected permission; that counts.
-        onPhotosPermission(answers.values.any { it })
+        if (answers.values.any { it }) {
+            onPhotosAllowed()
+        } else if (SystemClock.elapsedRealtime() - askedAt < NOBODY_ANSWERS_FASTER_MILLIS) {
+            // Refused twice, Android answers for the user without showing anything. The app's page
+            // in system settings is then the only way, so the button leads there.
+            openAppSettings(context)
+        }
     }
     return remember(folderPicker, permissionDialog) {
         PhotoAccessActions(
             chooseFolder = { folderPicker.launch(cameraFolder()) },
-            allowPhotos = { permissionDialog.launch(PhotoAccessManager.mediaPermissions()) },
+            allowPhotos = {
+                askedAt = SystemClock.elapsedRealtime()
+                permissionDialog.launch(PhotoAccessManager.mediaPermissions())
+            },
         )
     }
 }

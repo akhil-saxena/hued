@@ -210,7 +210,6 @@ fun MainScreen(
                 grantedFolders = state.grantedFolders,
                 folders = state.folders,
                 processingState = state.processingState,
-                permissionRefused = state.photosPermissionRefused,
                 actions = accessActions,
                 onRemoveFolder = { viewModel.onEvent(MainEvent.RemoveFolder(it)) },
                 onToggleFolder = { path, include ->

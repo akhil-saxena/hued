@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +64,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -73,7 +71,6 @@ import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -82,7 +79,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -97,6 +93,7 @@ import app.hued.data.model.TimePeriod
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.Gap
 import app.hued.ui.components.ProcessingStatus
+import app.hued.ui.components.rememberTouchExploration
 import app.hued.ui.components.PeriodPill
 import app.hued.ui.theme.LocalHuedTextMuted
 
@@ -227,7 +224,8 @@ internal fun HomeContent(
     var wasReading by remember { mutableStateOf(false) }
     LaunchedEffect(reading) {
         if (reading) {
-            wasReading = true
+            // Not after the very first read: the first palette says it.
+            wasReading = state.currentPalette != null
             justFinished = false
         } else if (wasReading) {
             wasReading = false
@@ -529,20 +527,6 @@ private const val PAGE_MILLIS = 320
 /** A scroll smaller than this, in pixels, is a finger resting and not a direction. */
 private const val PILL_SLOP = 4f
 
-/** Whether a screen reader is finding its way by touch, when nothing may slip off the screen. */
-@Composable
-private fun rememberTouchExploration(): Boolean {
-    val context = LocalContext.current
-    val manager = remember { context.getSystemService(AccessibilityManager::class.java) }
-    var on by remember { mutableStateOf(manager.isTouchExplorationEnabled) }
-    DisposableEffect(manager) {
-        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
-        manager.addTouchExplorationStateChangeListener(listener)
-        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
-    }
-    return on
-}
-
 @Composable
 internal fun EmptyHero(state: MainUiState, onOpenPhotoAccess: () -> Unit) {
     Spacer(modifier = Modifier.height(80.dp))
@@ -561,13 +545,14 @@ internal fun EmptyHero(state: MainUiState, onOpenPhotoAccess: () -> Unit) {
         text = when (state.photoAccess) {
             PhotoAccess.NONE -> stringResource(R.string.permission_denied_message)
             PhotoAccess.SELECTED -> stringResource(R.string.no_photos_partial)
-            else -> stringResource(R.string.no_photos_message)
+            PhotoAccess.FOLDERS -> stringResource(R.string.no_photos_in_folder)
+            PhotoAccess.ALL -> stringResource(R.string.no_photos_message)
         },
         style = MaterialTheme.typography.bodyLarge,
         color = LocalHuedTextMuted.current,
     )
-    // With nothing to read, or only a hand-picked few, the way forward is the access screen.
-    if (state.photoAccess == PhotoAccess.NONE || state.photoAccess == PhotoAccess.SELECTED) {
+    // Unless hued already sees everything, the way forward is the access screen.
+    if (state.photoAccess != PhotoAccess.ALL) {
         Spacer(modifier = Modifier.height(16.dp))
         PillButton(
             text = stringResource(R.string.photo_access),

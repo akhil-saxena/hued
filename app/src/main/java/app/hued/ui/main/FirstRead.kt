@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.data.model.ProcessingState
-import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 // The screen shown while photos are read for the first time, or read again.
@@ -110,12 +109,6 @@ internal fun FirstRunProcessing(processing: ProcessingState.InitialProcessing) {
             },
             style = MaterialTheme.typography.bodyLarge,
             color = LocalHuedTextMuted.current,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.processing_stays_on_device),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
         )
     }
 }

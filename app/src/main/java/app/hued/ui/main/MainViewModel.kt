@@ -215,14 +215,11 @@ class MainViewModel @Inject constructor(
             is MainEvent.FolderPicked -> {
                 if (accessManager.addFolder(event.treeUri.toUri())) photoAccessChanged()
             }
-            is MainEvent.PhotosPermissionAnswered -> {
-                _localState.update { it.copy(photosPermissionRefused = !event.granted) }
-                if (event.granted) {
-                    // Choosing the photos permission replaces any folders picked before: the two
-                    // are alternatives, and granted folders would otherwise still take precedence.
-                    accessManager.removeAllFolders()
-                    photoAccessChanged()
-                }
+            is MainEvent.PhotosAllowed -> {
+                // Choosing the photos permission replaces any folders picked before: the two are
+                // alternatives, and granted folders would otherwise still take precedence.
+                accessManager.removeAllFolders()
+                photoAccessChanged()
             }
             is MainEvent.RemoveFolder -> {
                 accessManager.removeFolder(event.treeUri)
@@ -378,7 +375,14 @@ class MainViewModel @Inject constructor(
             if (checkpoint?.isComplete == true) processor.rebuildStale()
             when {
                 // An unfinished checkpoint is a first read that was interrupted: carry on with it.
-                checkpoint?.isComplete != true -> ProcessingService.start(context)
+                checkpoint?.isComplete != true -> {
+                    // Or the very first one, when access was given in Android's own settings.
+                    if (checkpoint == null) {
+                        settingsStore.skipClosedWeek()
+                        photoWatch.arm()
+                    }
+                    ProcessingService.start(context)
+                }
                 photoWatch.unchangedSince(generation) -> {
                     // Nothing new to read. Still make sure the widgets and the wallpaper show the
                     // newest palette — a no-op unless an earlier attempt to set them failed, or a
