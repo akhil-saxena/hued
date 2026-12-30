@@ -72,7 +72,7 @@ fun PhotoAccessScreen(
     ) {
         ScreenHeader(
             title = stringResource(R.string.photo_access),
-            actionLabel = stringResource(R.string.done),
+            actionLabel = stringResource(R.string.back),
             onAction = onClose,
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -171,7 +171,8 @@ fun PhotoAccessScreen(
             )
         }
 
-        if (folders.isNotEmpty()) {
+        // One folder, and it is in: leaving it out would leave nothing, so there is no choice to show.
+        if (folders.size > 1 || folders.any { !it.isIncluded }) {
             Spacer(modifier = Modifier.height(HuedSpacing.section))
             SectionDivider()
             Spacer(modifier = Modifier.height(20.dp))

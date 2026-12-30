@@ -107,9 +107,10 @@ fun SettingRow(
 
 /** A setting that is simply on or off: the whole row is the switch. */
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     SettingRow(
         title = title,
+        hint = hint,
         modifier = Modifier.toggleable(
             value = checked,
             role = Role.Switch,

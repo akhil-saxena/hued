@@ -22,6 +22,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -75,7 +79,9 @@ class CollectionsViewModel @Inject constructor(
             _state.update { it.copy(folders = folders) }
         }
         viewModelScope.launch {
-            library.collections.collect { saved ->
+            // Worked out again when the number of colours changes.
+            val depth = settings.settingsFlow.map { it.paletteDepth }.distinctUntilChanged()
+            combine(library.collections, depth) { saved, _ -> saved }.collectLatest { saved ->
                 // They are all there at once, by name, so their tab does not turn up late; each
                 // one's colours follow as they are worked out.
                 val before = _state.value.collections.associateBy { it.id }

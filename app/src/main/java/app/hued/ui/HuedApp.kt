@@ -1,6 +1,6 @@
 package app.hued.ui
 
-import app.hued.data.model.TimePeriod
+import app.hued.data.repository.PeriodKey
 import androidx.compose.ui.unit.sp
 import app.hued.ui.theme.Wordmark
 import app.hued.ui.theme.HuedSpacing
@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,14 +52,18 @@ import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 @Composable
-fun HuedApp(openPeriod: TimePeriod? = null, openRecapYear: Int? = null) {
+fun HuedApp(openPeriod: PeriodKey? = null, openRecapYear: Int? = null) {
     val viewModel: MainViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // A tapped note opens on the period it was about.
+    // A tapped note opens on the period it was about. Once: turning a tablet must not go back to it.
+    var noteOpened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openPeriod) {
-        if (openPeriod != null) viewModel.onEvent(MainEvent.SelectPeriod(openPeriod))
+        if (openPeriod != null && !noteOpened) {
+            noteOpened = true
+            viewModel.onEvent(MainEvent.OpenPeriod(openPeriod))
+        }
     }
 
     // Skip onboarding if we already have data (e.g. reinstall with existing gallery)

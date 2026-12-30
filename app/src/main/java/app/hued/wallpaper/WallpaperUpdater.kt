@@ -34,7 +34,7 @@ class WallpaperUpdater @Inject constructor(
     /**
      * Keeps the wallpaper on the newest weekly palette, when the user has asked for that. Called
      * whenever palettes may have changed — after every processing run that changed something,
-     * each time the app comes to the front, and by the Monday worker. It does nothing unless the
+     * each time the app comes to the front, and by the daily worker. It does nothing unless the
      * palette, the target or the band style differs from what was last applied.
      *
      * @return true when a wallpaper was set by this call.

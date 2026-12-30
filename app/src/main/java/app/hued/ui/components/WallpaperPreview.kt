@@ -3,8 +3,8 @@ package app.hued.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -12,9 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hued.ui.theme.HuedRadius
 import app.hued.ui.theme.LocalHuedTextMuted
@@ -23,29 +20,31 @@ import app.hued.wallpaper.WallpaperStyle
 
 /**
  * A small picture of the wallpaper, in the shape of this phone's screen. It is drawn from the
- * same layout arithmetic as the real one, so what it shows is what will be applied.
+ * same layout arithmetic as the real one, so what it shows is what will be applied. As wide as it
+ * is told to be.
  */
 @Composable
 fun WallpaperPreview(
     colors: List<Color>,
     weights: List<Float>,
     style: WallpaperStyle,
-    description: String,
     modifier: Modifier = Modifier,
-    width: Dp = 92.dp,
+    selected: Boolean = false,
 ) {
     // The shape of the window the app is in, tall way up.
     val window = LocalWindowInfo.current.containerSize
     val short = minOf(window.width, window.height).coerceAtLeast(1)
     val long = maxOf(window.width, window.height).coerceAtLeast(1)
-    val shape = RoundedCornerShape(HuedRadius.large)
+    val shape = RoundedCornerShape(HuedRadius.medium)
     Canvas(
         modifier = modifier
-            .width(width)
             .aspectRatio(short.toFloat() / long)
             .clip(shape)
-            .border(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.3f), shape)
-            .semantics { contentDescription = description },
+            .border(
+                if (selected) 2.dp else 0.75.dp,
+                if (selected) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current.copy(alpha = 0.3f),
+                shape,
+            ),
     ) {
         WallpaperLayout.tiles(style, colors.size, weights, size.width, size.height).forEach { tile ->
             drawRect(

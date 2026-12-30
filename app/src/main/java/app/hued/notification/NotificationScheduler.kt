@@ -5,10 +5,9 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDateTime
-import java.time.temporal.TemporalAdjusters
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,60 +17,41 @@ class NotificationScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-    companion object {
-        const val WEEKLY_WORK_NAME = "hued_weekly_palette"
-        private const val LEGACY_PROCESS_WORK_NAME = "hued_weekly_process"
-        const val MONDAY_HOUR = 9
-        private const val RECAP_WORK_NAME = "hued_recap_notes"
-        private const val RECAP_HOUR = 10
-    }
-
-    fun scheduleWeeklyRefresh() {
-        val now = LocalDateTime.now()
-        val nextMonday = now.with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
-            .withHour(MONDAY_HOUR)
-            .withMinute(0)
-            .withSecond(0)
-
-        val initialDelay = Duration.between(now, nextMonday)
-        val delayMinutes = if (initialDelay.isNegative) {
-            Duration.between(now, nextMonday.plusWeeks(1)).toMinutes()
-        } else {
-            initialDelay.toMinutes()
-        }
-
-        val notifyWork = PeriodicWorkRequestBuilder<MondayNotificationWorker>(7, TimeUnit.DAYS)
-            .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
-            .build()
-
-        // Enqueue the periodic notification worker. UPDATE (not KEEP) so schedule changes in future
-        // app versions actually take effect on existing installs.
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            WEEKLY_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            notifyWork,
-        )
-
-        // Earlier versions queued a separate one-off job to read new photos; the Monday worker
-        // does that itself now. Drop any copy still waiting from before the update.
-        WorkManager.getInstance(context).cancelUniqueWork(LEGACY_PROCESS_WORK_NAME)
-    }
-
     /**
-     * A once-a-day check, mid-morning, for a month or a year that has just closed. Safe to call
-     * on every start: an existing schedule is left as it is.
+     * A once-a-day look, mid-morning, for a week, a month or a year that has just closed. Safe to
+     * call on every start: an existing schedule is left as it is.
      */
-    fun scheduleRecapNotes() {
+    fun scheduleNotes() {
+        val workManager = WorkManager.getInstance(context)
+        // Earlier versions ran the weekly note on a seven-day timer of its own, which could come
+        // loose from Monday. The daily look decides by the date instead.
+        LEGACY_WORK_NAMES.forEach(workManager::cancelUniqueWork)
+
         val now = LocalDateTime.now()
-        var next = now.withHour(RECAP_HOUR).withMinute(0).withSecond(0)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val work = PeriodicWorkRequestBuilder<RecapNoteWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(Duration.between(now, next).toMinutes(), TimeUnit.MINUTES)
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            RECAP_WORK_NAME,
+        val today = now.toLocalDate().atTime(NOTE_HOUR, 0)
+        val next = if (today.isAfter(now)) today else today.plusDays(1)
+        workManager.enqueueUniquePeriodicWork(
+            WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
-            work,
+            daily().setInitialDelay(Duration.between(now, next).toMinutes(), TimeUnit.MINUTES).build(),
         )
+    }
+
+    /** Called by the worker as it finishes, so that the next look is at the hour, not a day from now. */
+    fun scheduleTomorrow() {
+        val next = LocalDateTime.now().toLocalDate().plusDays(1).atTime(NOTE_HOUR, 0)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            daily().setNextScheduleTimeOverride(next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()).build(),
+        )
+    }
+
+    private fun daily() = PeriodicWorkRequestBuilder<RecapNoteWorker>(1, TimeUnit.DAYS)
+
+    private companion object {
+        const val WORK_NAME = "hued_recap_notes"
+        const val NOTE_HOUR = 10
+        val LEGACY_WORK_NAMES = listOf("hued_weekly_palette", "hued_weekly_process")
     }
 }

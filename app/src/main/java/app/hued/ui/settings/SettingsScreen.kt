@@ -1,10 +1,8 @@
 package app.hued.ui.settings
 
 import app.hued.ui.components.SwitchRow
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import app.hued.ui.components.PillButton
 import app.hued.ui.theme.LocalHuedTextMuted
 import java.time.LocalDate
 import app.hued.notification.NotePreferences
@@ -14,6 +12,19 @@ import androidx.compose.ui.Alignment
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.ui.components.WallpaperPreview
+import app.hued.ui.components.PaletteStrip
+import app.hued.ui.components.QuietFocus
+import app.hued.data.local.entity.PaletteResultEntity
+import app.hued.data.local.entity.PeriodPaletteEntity
+import app.hued.processing.ColorAggregator
+import android.content.pm.PackageManager
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+import java.time.ZoneId
 import app.hued.util.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -39,7 +50,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,8 +79,6 @@ import app.hued.data.model.PhotoAccess
 import app.hued.notification.NotificationPermissionHelper
 import app.hued.ui.components.ChoiceRow
 import app.hued.ui.components.HuedStepper
-import app.hued.ui.components.HuedSwitch
-import app.hued.ui.components.HuedDialog
 import app.hued.ui.components.ScreenHeader
 import app.hued.ui.components.SettingRow
 import app.hued.ui.components.ValueRow
@@ -91,6 +99,7 @@ interface SettingsEntryPoint {
     fun wallpaperUpdater(): WallpaperUpdater
     fun notificationPermissionHelper(): NotificationPermissionHelper
     fun paletteRepository(): PaletteRepository
+    fun colorAggregator(): ColorAggregator
 }
 
 private val PALETTE_DEPTH_RANGE = 3..15
@@ -112,8 +121,7 @@ private enum class Section(val titleRes: Int) {
  * screen behind each row. The top level never needs scrolling; anything with more than one
  * control lives one tap down.
  *
- * @param onReprocess the palette depth was changed and the re-read confirmed; the new depth has
- * already been saved.
+ * @param onDepthChange how many colours a palette has was changed.
  * @param onOpenDevTools when non-null (debug builds only), a row opens the developer tools.
  */
 @Composable
@@ -121,7 +129,7 @@ fun SettingsScreen(
     photoAccess: PhotoAccess,
     grantedFolderCount: Int,
     onOpenPhotoAccess: () -> Unit,
-    onReprocess: () -> Unit,
+    onDepthChange: (Int) -> Unit,
     onClose: () -> Unit,
     onOpenDevTools: (() -> Unit)? = null,
 ) {
@@ -136,45 +144,17 @@ fun SettingsScreen(
     val notes by settingsProvider.notePreferencesFlow.collectAsState(initial = NotePreferences())
     val notificationsAllowed = notificationsAllowed(entryPoint.notificationPermissionHelper())
 
-    // The palette depth only takes effect once the photos are read again, so a change is held
-    // here and saved only when that re-read is confirmed. Nothing has to be put back if it is
-    // declined, and the setting can never disagree with the palettes on screen.
-    var depthDraft by rememberSaveable { mutableStateOf<Int?>(null) }
-    val depth = depthDraft ?: settings.paletteDepth
-    val needsReprocess = depthDraft != null && depthDraft != settings.paletteDepth
-    var showDoneDialog by remember { mutableStateOf(false) }
+    // Shown at once; the palettes follow a moment after the last tap.
+    var chosenDepth by rememberSaveable { mutableStateOf<Int?>(null) }
+    val depth = chosenDepth ?: settings.paletteDepth
 
-    // "back" from a section returns to the list; "done" on the list leaves settings. Either way
-    // a changed depth is settled first.
-    val leave = {
-        when {
-            needsReprocess -> showDoneDialog = true
-            section != null -> section = null
-            else -> onClose()
-        }
-    }
-    BackHandler(enabled = !showDoneDialog, onBack = leave)
+    // "back" from a section returns to the list; "done" on the list leaves settings.
+    val leave = { if (section != null) section = null else onClose() }
+    BackHandler(onBack = leave)
 
-    if (showDoneDialog) {
-        HuedDialog(
-            title = stringResource(R.string.apply_changes),
-            body = stringResource(R.string.reprocess_message),
-            confirmLabel = stringResource(R.string.reprocess_all),
-            onConfirm = {
-                showDoneDialog = false
-                scope.launch {
-                    // Saved first: the re-read picks the depth up from the settings.
-                    depthDraft?.let { settingsProvider.setPaletteDepth(it) }
-                    onReprocess()
-                }
-            },
-            dismissLabel = stringResource(R.string.cancel),
-            onDismiss = {
-                showDoneDialog = false
-                depthDraft = null
-            },
-            onDismissRequest = { showDoneDialog = false },
-        )
+    // The newest week, which the palettes and the wallpaper sections show their choices on.
+    val week by produceState<WeekSample?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { entryPoint.weekSample() }
     }
 
     Column(
@@ -235,12 +215,26 @@ fun SettingsScreen(
             }
 
             Section.PALETTES -> {
+                val palette = remember(week, depth) { week?.at(depth, entryPoint.colorAggregator()) }
+                if (palette != null) {
+                    PaletteStrip(
+                        colors = palette.first,
+                        colorWeights = palette.second,
+                        useWeightedBands = settings.weightedBands,
+                        height = 96.dp,
+                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 val depthDescription = pluralStringResource(R.plurals.palette_depth_value, depth, depth)
                 SettingRow(title = stringResource(R.string.palette_depth)) {
                     HuedStepper(
                         value = depth,
                         range = PALETTE_DEPTH_RANGE,
-                        onChange = { depthDraft = it },
+                        onChange = {
+                            chosenDepth = it
+                            onDepthChange(it)
+                        },
                         decreaseLabel = stringResource(R.string.cd_fewer_colors),
                         increaseLabel = stringResource(R.string.cd_more_colors),
                         modifier = Modifier.semantics { stateDescription = depthDescription },
@@ -261,27 +255,14 @@ fun SettingsScreen(
                     }
                     Unit
                 }
-                // What will be applied: the newest week, in the chosen style. Before there is a
+                // Each style, drawn with what will be applied: the newest week. Before there is a
                 // week to show, the app's own five colours stand in.
-                val week by produceState<Pair<List<Color>, List<Float>>?>(initialValue = null) {
-                    value = withContext(Dispatchers.IO) {
-                        entryPoint.paletteRepository().getLatestPalette(TimePeriod.WEEK).first()?.let { palette ->
-                            val json = Json { ignoreUnknownKeys = true }
-                            val colors = runCatching { json.decodeFromString<List<String>>(palette.colors) }
-                                .getOrDefault(emptyList()).map { it.toComposeColor() }
-                            val weights = palette.colorWeights
-                                ?.let { runCatching { json.decodeFromString<List<Float>>(it) }.getOrNull() }.orEmpty()
-                            colors to weights
-                        }
-                    }
-                }
-                val previewColors = week?.first?.takeIf { it.isNotEmpty() } ?: SamplePalette
-                WallpaperPreview(
-                    colors = previewColors,
-                    weights = if (settings.weightedBands) week?.second.orEmpty() else emptyList(),
-                    style = settings.wallpaperStyle,
-                    description = stringResource(R.string.cd_wallpaper_preview),
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                val palette = remember(week, depth) { week?.at(depth, entryPoint.colorAggregator()) }
+                WallpaperStyles(
+                    colors = palette?.first ?: SamplePalette,
+                    weights = if (settings.weightedBands) palette?.second.orEmpty() else emptyList(),
+                    selected = settings.wallpaperStyle,
+                    onSelect = { style -> apply { settingsProvider.setWallpaperStyle(style) } },
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 SwitchRow(stringResource(R.string.auto_wallpaper), settings.wallpaperFollowsWeek) { follows ->
@@ -301,13 +282,6 @@ fun SettingsScreen(
                     selectedIndex = targets.indexOf(settings.wallpaperTarget),
                     onSelect = { index -> apply { settingsProvider.setWallpaperTarget(targets[index]) } },
                 )
-                val styles = WallpaperStyle.entries
-                ChoiceRow(
-                    title = stringResource(R.string.wallpaper_style),
-                    options = styles.map { stringResource(it.labelRes()) },
-                    selectedIndex = styles.indexOf(settings.wallpaperStyle),
-                    onSelect = { index -> apply { settingsProvider.setWallpaperStyle(styles[index]) } },
-                )
             }
 
             Section.NOTIFICATIONS -> NotesSection(notes, notificationsAllowed) { changed ->
@@ -316,6 +290,68 @@ fun SettingsScreen(
         }
         Spacer(modifier = Modifier.height(32.dp))
     }
+}
+
+/** The styles side by side, each a small picture of the wallpaper it makes; tapping one chooses it. */
+@Composable
+private fun WallpaperStyles(
+    colors: List<Color>,
+    weights: List<Float>,
+    selected: WallpaperStyle,
+    onSelect: (WallpaperStyle) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        WallpaperStyle.entries.forEach { style ->
+            val isSelected = style == selected
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = QuietFocus.Row,
+                        onClick = { onSelect(style) },
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WallpaperPreview(colors, weights, style, Modifier.fillMaxWidth(), isSelected)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(style.labelRes()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
+                    maxLines = 1,
+                    // Five across: a large font gives way here rather than cut a name short.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize),
+                )
+            }
+        }
+    }
+}
+
+/** The newest week and the colours kept from its photos, so a palette of any size can be drawn at once. */
+private class WeekSample(val palette: PeriodPaletteEntity, val photos: List<PaletteResultEntity>) {
+
+    /** Its colours and their shares, for a palette of [depth] colours. Null when there are none. */
+    fun at(depth: Int, aggregator: ColorAggregator): Pair<List<Color>, List<Float>>? {
+        val drawn = aggregator.aggregate(
+            photos, TimePeriod.WEEK, LocalDate.ofEpochDay(palette.startDate), LocalDate.ofEpochDay(palette.endDate), depth,
+        )
+        val json = Json { ignoreUnknownKeys = true }
+        val colors = json.decodeFromString<List<String>>(drawn.colors).map { it.toComposeColor() }
+        val weights = drawn.colorWeights?.let { json.decodeFromString<List<Float>>(it) }.orEmpty()
+        return if (colors.isEmpty()) null else colors to weights
+    }
+}
+
+private suspend fun SettingsEntryPoint.weekSample(): WeekSample? {
+    val palette = paletteRepository().getLatestPalette(TimePeriod.WEEK).first() ?: return null
+    fun millis(epochDay: Long) = LocalDate.ofEpochDay(epochDay).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    return WeekSample(palette, paletteRepository().getResultsForPeriod(millis(palette.startDate), millis(palette.endDate)))
 }
 
 internal fun WallpaperTarget.labelRes(): Int = when (this) {
@@ -340,7 +376,7 @@ private fun notificationsAllowed(permission: NotificationPermissionHelper): Bool
         resumes++
         onPauseOrDispose { }
     }
-    return remember(resumes) { permission.hasNotificationPermission() }
+    return remember(resumes) { permission.notificationsAllowed() }
 }
 
 /** What the notifications row shows on the top level: the notes that are on, or "off". */
@@ -372,12 +408,18 @@ private fun NotesSection(
     val set = { changed: NotePreferences, turnedOn: Boolean ->
         onChange(changed)
         if (turnedOn && !allowed) {
-            if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings(context)
+            // Given already, yet not allowed: they were switched off in Android's own settings.
+            val given = Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (given) openNotificationSettings(context) else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    SwitchRow(stringResource(R.string.note_weekly), preferences.weekly && allowed) { set(preferences.copy(weekly = it), it) }
-    SwitchRow(stringResource(R.string.note_monthly), preferences.monthly && allowed) { set(preferences.copy(monthly = it), it) }
-    SwitchRow(stringResource(R.string.note_yearly), preferences.yearly && allowed) { set(preferences.copy(yearly = it), it) }
+    // While notifications are not allowed every note is off, whatever was chosen before: switching
+    // one on then must not bring the others with it.
+    val shown = if (allowed) preferences else NotePreferences(weekly = false, monthly = false, yearly = false)
+    SwitchRow(stringResource(R.string.note_weekly), shown.weekly, stringResource(R.string.note_weekly_when)) { set(shown.copy(weekly = it), it) }
+    SwitchRow(stringResource(R.string.note_monthly), shown.monthly, stringResource(R.string.note_monthly_when)) { set(shown.copy(monthly = it), it) }
+    SwitchRow(stringResource(R.string.note_yearly), shown.yearly, stringResource(R.string.note_yearly_when)) { set(shown.copy(yearly = it), it) }
 }
 
 private fun openNotificationSettings(context: Context) {

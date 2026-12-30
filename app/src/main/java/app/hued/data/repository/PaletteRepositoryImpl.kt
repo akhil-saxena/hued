@@ -80,9 +80,6 @@ class PaletteRepositoryImpl @Inject constructor(
     override suspend fun clearCheckpoint() =
         processingCheckpointDao.clear()
 
-    override suspend fun getPhotoCountForPeriod(startEpochDay: Long, endEpochDay: Long): Int =
-        periodPaletteDao.getPhotoCountForPeriod(startEpochDay, endEpochDay)
-
     override suspend fun deleteAllResults() =
         paletteResultDao.deleteAll()
 

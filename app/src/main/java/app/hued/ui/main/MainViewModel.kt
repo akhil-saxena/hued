@@ -26,6 +26,7 @@ import app.hued.util.toComposeColor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
@@ -61,7 +63,6 @@ class MainViewModel @Inject constructor(
     private val mapper: PaletteUiMapper,
     private val photoFinder: ColorPhotoFinder,
     private val settingsStore: SettingsStore,
-    private val notificationScheduler: app.hued.notification.NotificationScheduler,
     private val colorAggregator: app.hued.processing.ColorAggregator,
 ) : ViewModel() {
 
@@ -254,12 +255,25 @@ class MainViewModel @Inject constructor(
                     loadPhotoAccess()
                 }
             }
-            is MainEvent.ReprocessGallery -> {
-                // The service owns the clearing as well as the re-read, in that order and after
-                // stopping any run in flight. Clearing here and then merely asking the service to
-                // "start" let a run that was already going carry on and overwrite the cleared data.
-                _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
-                ProcessingService.start(context, ProcessingMode.FRESH)
+            is MainEvent.OpenPeriod -> {
+                onEvent(MainEvent.SelectPeriod(event.key.type))
+                viewModelScope.launch {
+                    val page = uiState.mapNotNull { it.pages[event.key.type] }.first { it.current != null }
+                    val earlier = page.history.firstOrNull { it.startEpochDay == event.key.startEpochDay } ?: return@launch
+                    _localState.update { it.copy(expandedPeriodId = earlier.id) }
+                }
+            }
+            is MainEvent.SetPaletteDepth -> {
+                changingDepth?.cancel()
+                changingDepth = viewModelScope.launch {
+                    settingsStore.setPaletteDepth(event.depth)
+                    // Should the app close before they are rebuilt, the next look finishes the job.
+                    settingsStore.setPalettesStale(true)
+                    // Several taps in a row are one change.
+                    delay(DEPTH_SETTLES_MILLIS)
+                    processor.rebuildStale()
+                    recomputeExtras()
+                }
             }
             is MainEvent.NamePeriod -> {
                 val (period, palette) = uiState.value.find(event.paletteId) ?: return
@@ -292,7 +306,7 @@ class MainViewModel @Inject constructor(
                     )
                 }
                 ProcessingService.start(context, ProcessingMode.SYNC)
-                notificationScheduler.scheduleWeeklyRefresh()
+                settingsStore.skipClosedWeek()
                 photoWatch.arm()
                 loadPhotoAccess()
             }
@@ -333,6 +347,7 @@ class MainViewModel @Inject constructor(
         _localState.update { it.copy(shareTarget = null, shareTargetPeriod = null) }
     }
 
+    private var changingDepth: kotlinx.coroutines.Job? = null
     private var lookingForPhotos: kotlinx.coroutines.Job? = null
     private var lastFullLookAt = 0L
 
@@ -359,6 +374,8 @@ class MainViewModel @Inject constructor(
             }
             if (generation == null) lastFullLookAt = now
             val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
+            // Palettes that a cut-off run or a changed setting left half rebuilt.
+            if (checkpoint?.isComplete == true) processor.rebuildStale()
             when {
                 // An unfinished checkpoint is a first read that was interrupted: carry on with it.
                 checkpoint?.isComplete != true -> ProcessingService.start(context)
@@ -447,6 +464,7 @@ class MainViewModel @Inject constructor(
 
         // The newest palette and the few rows under it that can be seen without scrolling.
         const val FIRST_SCREEN = 6
+        const val DEPTH_SETTLES_MILLIS = 600L
         const val FULL_LOOK_EVERY_MILLIS = 5 * 60 * 1000L
     }
 }

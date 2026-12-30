@@ -200,6 +200,8 @@ Before anything is added to a screen, and whenever one is looked at again:
 - A palette has one line about it. No second remark under it.
 - Insights says what no other screen does; months and the brightest week are in the recap.
 - A list is for finding; the detail belongs to what is opened.
+- At most one note a day. When a week, a month or a year close together, the longest speaks for all.
+- A setting that changes how colours look shows it, on the newest week, and takes effect at once.
 
 ## Voice
 

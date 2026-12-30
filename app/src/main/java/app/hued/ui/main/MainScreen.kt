@@ -226,14 +226,7 @@ fun MainScreen(
                 photoAccess = state.photoAccess,
                 grantedFolderCount = state.grantedFolderCount,
                 onOpenPhotoAccess = openPhotoAccess,
-                onReprocess = {
-                    // Which screen is showing is decided here, not in the view model. Confirming
-                    // the re-read used to raise the event and nothing else, so settings stayed
-                    // up, still holding the same unsaved changes, and asked again on every "done".
-                    // Home is where the progress is shown.
-                    viewModel.onEvent(MainEvent.ReprocessGallery)
-                    stack = NavStack.home()
-                },
+                onDepthChange = { viewModel.onEvent(MainEvent.SetPaletteDepth(it)) },
                 onClose = up,
                 onOpenDevTools = if (BuildConfig.SHOW_DEV_TOOLS) {
                     { open(Screen.DEV_TOOLS) }

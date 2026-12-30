@@ -68,7 +68,7 @@ data class ProcessingProgress(val phase: Phase, val done: Int, val total: Int) {
 
 /**
  * The one place photos are turned into palettes. Every trigger — first run, opening the app, a
- * change of photo access, a new photo noticed in the background, the Monday worker — calls [run].
+ * change of photo access, a new photo noticed in the background, the daily worker — calls [run].
  *
  * A run compares what may be read now with what has been read already and works on the difference,
  * so it is always safe to call and cheap when nothing changed.
@@ -201,7 +201,7 @@ class GalleryProcessor @Inject constructor(
                 // so the phone stays responsive and cool.
                 val colours = coroutineScope {
                     batch.map { image ->
-                        async(defaultDispatcher) { extractSlots.withPermit { reader.colors(image.uri, depth) } }
+                        async(defaultDispatcher) { extractSlots.withPermit { reader.colors(image.uri, maxOf(depth, MIN_PHOTO_COLORS)) } }
                     }.awaitAll()
                 }
                 val entities = mutableListOf<PaletteResultEntity>()
@@ -294,6 +294,20 @@ class GalleryProcessor @Inject constructor(
     }
 
     /**
+     * Rebuilds every palette from the colours already kept from each photo, if something has
+     * marked them out of date: a changed number of colours, or a run that was cut off.
+     */
+    suspend fun rebuildStale(
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ) = mutex.withLock {
+        if (!notes.palettesStale()) return@withLock
+        aggregate(PeriodPlanner.everything(today), notes.paletteDepth(), zone)
+        notes.setPalettesStale(false)
+        surfaces.refresh()
+    }
+
+    /**
      * Rebuild every palette from the photos already stored, without reading any. For data put in
      * by hand (the developer tools' test data).
      */
@@ -366,6 +380,10 @@ class GalleryProcessor @Inject constructor(
         // Photos worked on side by side and written together. Progress moves a batch at a time.
         const val BATCH_SIZE = 8
         const val AGGREGATE_EVERY = 100
+
+        // Kept from each photo even when palettes are smaller, so that asking for more colours
+        // later has something to draw on without reading the photos again.
+        const val MIN_PHOTO_COLORS = 5
     }
 }
 

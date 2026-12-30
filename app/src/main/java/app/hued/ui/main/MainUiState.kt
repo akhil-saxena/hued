@@ -4,6 +4,7 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
 import app.hued.data.model.PhotoAccess
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
+import app.hued.data.repository.PeriodKey
 import app.hued.processing.ProcessingProgress
 import app.hued.ui.folders.FolderUiState
 import androidx.compose.ui.graphics.Color
@@ -122,7 +123,11 @@ sealed interface MainEvent {
     data object OpenPhotoAccess : MainEvent
     data object ClosePhotoAccess : MainEvent
     data class ToggleFolder(val path: String, val include: Boolean) : MainEvent
-    data object ReprocessGallery : MainEvent
+    /** Go to one week or month: the newest is on show there already, an earlier one is unfolded. */
+    data class OpenPeriod(val key: PeriodKey) : MainEvent
+
+    /** How many colours a palette has was changed. */
+    data class SetPaletteDepth(val depth: Int) : MainEvent
 
     /** Give the palette's period a name, or take it away with null. */
     data class NamePeriod(val paletteId: Long, val name: String?) : MainEvent

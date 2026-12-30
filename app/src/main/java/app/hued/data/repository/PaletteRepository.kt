@@ -48,8 +48,6 @@ interface PaletteRepository {
 
     suspend fun clearCheckpoint()
 
-    suspend fun getPhotoCountForPeriod(startEpochDay: Long, endEpochDay: Long): Int
-
     suspend fun deleteAllResults()
 
     /** The URI of every photo that has been read. */

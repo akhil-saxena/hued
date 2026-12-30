@@ -206,8 +206,11 @@
     <string name="note_weekly">weekly</string>
     <string name="note_monthly">monthly</string>
     <string name="note_yearly">yearly</string>
+    <string name="note_weekly_when">on Mondays</string>
+    <string name="note_monthly_when">on the 1st</string>
+    <string name="note_yearly_when">in January</string>
     <string name="off">off</string>
-    <string name="palette_depth">colors per palette</string>
+    <string name="palette_depth">most colors in a palette</string>
     <string name="weighted_bands">wider bands for bigger colors</string>
     <string name="cd_fewer_colors">fewer colors</string>
     <string name="cd_more_colors">more colors</string>
@@ -226,9 +229,6 @@
     <string name="wallpaper_target_both">both</string>
     <string name="photo_sources">folders</string>
     <string name="photo_sources_hint">tap to leave one out</string>
-    <string name="apply_changes">redo your palettes?</string>
-    <string name="reprocess_message">This reads your photos again.</string>
-    <string name="reprocess_all">redo</string>
     <string name="version">hued v%s</string>
     <string name="version_short">v%s</string>
 
@@ -273,7 +273,6 @@
         <item quantity="one">palette, %d color</item>
         <item quantity="other">palette, %d colors</item>
     </plurals>
-    <string name="cd_wallpaper_preview">wallpaper preview</string>
     <plurals name="images_count">
         <item quantity="one">%,d photo</item>
         <item quantity="other">%,d photos</item>

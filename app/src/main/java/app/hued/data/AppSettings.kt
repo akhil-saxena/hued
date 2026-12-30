@@ -1,6 +1,9 @@
 package app.hued.data
 
 import app.hued.notification.NotePreferences
+import app.hued.notification.Noted
+import app.hued.notification.RecapNotes
+import java.time.LocalDate
 import app.hued.wallpaper.WallpaperStyle
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -57,6 +60,7 @@ val PALETTES_STALE = booleanPreferencesKey("palettes_stale")
 val NOTES_WEEKLY = booleanPreferencesKey("notes_weekly")
 val NOTES_MONTHLY = booleanPreferencesKey("notes_monthly")
 val NOTES_YEARLY = booleanPreferencesKey("notes_yearly")
+val LAST_WEEK_NOTED = longPreferencesKey("last_week_noted")
 val LAST_MONTH_NOTED = stringPreferencesKey("last_month_noted")
 val LAST_YEAR_NOTED = intPreferencesKey("last_year_noted")
 // What a share card carries, remembered from one share to the next.
@@ -203,15 +207,23 @@ class SettingsStore @Inject constructor(
         }
     }
 
-    suspend fun lastMonthNoted(): String? = context.settingsDataStore.data.first()[LAST_MONTH_NOTED]
-
-    suspend fun setLastMonthNoted(month: String) {
-        context.settingsDataStore.edit { it[LAST_MONTH_NOTED] = month }
+    suspend fun noted(): Noted {
+        val prefs = context.settingsDataStore.data.first()
+        return Noted(prefs[LAST_WEEK_NOTED], prefs[LAST_MONTH_NOTED], prefs[LAST_YEAR_NOTED])
     }
 
-    suspend fun lastYearNoted(): Int? = context.settingsDataStore.data.first()[LAST_YEAR_NOTED]
+    suspend fun setNoted(noted: Noted) {
+        context.settingsDataStore.edit { prefs ->
+            noted.week?.let { prefs[LAST_WEEK_NOTED] = it }
+            noted.month?.let { prefs[LAST_MONTH_NOTED] = it }
+            noted.year?.let { prefs[LAST_YEAR_NOTED] = it }
+        }
+    }
 
-    suspend fun setLastYearNoted(year: Int) {
-        context.settingsDataStore.edit { it[LAST_YEAR_NOTED] = year }
+    /** Photos given for the first time: the week before is not news, so the first note is the next one. */
+    suspend fun skipClosedWeek(today: LocalDate = LocalDate.now()) {
+        context.settingsDataStore.edit { prefs ->
+            if (prefs[LAST_WEEK_NOTED] == null) prefs[LAST_WEEK_NOTED] = RecapNotes.closedWeek(today).toEpochDay()
+        }
     }
 }

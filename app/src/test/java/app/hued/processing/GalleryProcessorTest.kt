@@ -93,7 +93,6 @@ class GalleryProcessorTest {
         override fun observeCheckpoint(): Flow<ProcessingCheckpointEntity?> = checkpoint
         override suspend fun saveCheckpoint(checkpoint: ProcessingCheckpointEntity) { this.checkpoint.value = checkpoint }
         override suspend fun clearCheckpoint() { checkpoint.value = null }
-        override suspend fun getPhotoCountForPeriod(startEpochDay: Long, endEpochDay: Long) = 0
         override suspend fun deleteAllResults() = results.clear()
         override suspend fun getReadImageUris() = results.keys.toList()
         override suspend fun deleteResults(uris: Collection<String>) { uris.forEach { results.remove(it) } }
@@ -283,6 +282,26 @@ class GalleryProcessorTest {
         // No checkpoint here once left the app waiting on "looking through your photos" for ever.
         assertEquals(true, repository.checkpoint.value?.isComplete)
         assertTrue(repository.palettes.isEmpty())
+    }
+
+    @Test
+    fun `another number of colors rebuilds the palettes without reading a photo`() = runTest {
+        source.photos = listOf(photo("a"), photo("b", today.minusMonths(2)))
+        run()
+        readUris.clear()
+        aggregated.clear()
+
+        processor.rebuildStale(today, zone)
+        assertTrue(aggregated.isEmpty()) // nothing was marked out of date
+
+        notes.depth = 9
+        notes.stale = true
+        processor.rebuildStale(today, zone)
+
+        assertTrue(readUris.isEmpty())
+        assertTrue(TimePeriod.WEEK to app.hued.util.DateUtils.startOfWeek(today) in aggregated)
+        assertEquals(2, repository.results.size)
+        assertFalse(notes.stale)
     }
 
     @Test

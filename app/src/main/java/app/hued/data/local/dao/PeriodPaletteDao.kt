@@ -28,11 +28,6 @@ interface PeriodPaletteDao {
     @Query("SELECT COUNT(*) FROM PeriodPalette WHERE periodType = 'WEEK'")
     suspend fun getWeekCount(): Int
 
-    // Sum the photo counts of the matching week palette(s). COUNT(*) would only ever return 0/1
-    // (one row per week), which made the weekly-notification threshold impossible to reach.
-    @Query("SELECT COALESCE(SUM(photoCount), 0) FROM PeriodPalette WHERE periodType = 'WEEK' AND startDate >= :startDate AND endDate <= :endDate")
-    suspend fun getPhotoCountForPeriod(startDate: Long, endDate: Long): Int
-
     // Restricted to WEEK rows. Counting every period type together triple-counted each colour —
     // a week's dominant colour also appears as its month's and its year's dominant colour — so the
     // "most-seen colour" was really "the colour that happened to dominate the coarsest buckets".
