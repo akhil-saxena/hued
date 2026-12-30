@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.hued.processing.ProcessingNotes
+import app.hued.wallpaper.WallpaperTarget
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -18,16 +19,23 @@ import javax.inject.Singleton
 data class DevToolsSettings(
     val paletteDepth: Int = 5,
     val weightedBands: Boolean = false,
-    val autoWallpaper: AutoWallpaper = AutoWallpaper.OFF,
+    // Whether the device wallpaper follows the newest weekly palette…
+    val wallpaperFollowsWeek: Boolean = false,
+    // …and which screen a wallpaper goes on, for that and for "use as wallpaper".
+    val wallpaperTarget: WallpaperTarget = WallpaperTarget.BOTH,
+    // This phone refused to set one screen on its own, so wallpapers go on both.
+    val singleScreenWallpaperUnsupported: Boolean = false,
 )
-
-/** Whether, and where, the device wallpaper follows the newest weekly palette. */
-enum class AutoWallpaper { OFF, LOCK_SCREEN, LOCK_AND_HOME }
 
 val Context.devToolsDataStore by preferencesDataStore(name = "dev_tools")
 val PALETTE_DEPTH = intPreferencesKey("palette_depth")
 val WEIGHTED_BANDS = booleanPreferencesKey("weighted_bands")
-val AUTO_WALLPAPER = intPreferencesKey("auto_wallpaper")
+// The old three-way wallpaper setting (0 off, 1 lock screen, 2 both). Still read, so people who
+// set it keep what they chose until they change one of the two settings that replaced it.
+val LEGACY_AUTO_WALLPAPER = intPreferencesKey("auto_wallpaper")
+val WALLPAPER_FOLLOWS_WEEK = booleanPreferencesKey("wallpaper_follows_week")
+val WALLPAPER_TARGET = stringPreferencesKey("wallpaper_target")
+val WALLPAPER_SINGLE_SCREEN_UNSUPPORTED = booleanPreferencesKey("wallpaper_single_screen_unsupported")
 // What the wallpaper was last set from, so the same palette is never applied twice.
 val WALLPAPER_APPLIED = stringPreferencesKey("wallpaper_applied")
 
@@ -48,7 +56,10 @@ class DevToolsSettingsProvider @Inject constructor(
         DevToolsSettings(
             paletteDepth = prefs[PALETTE_DEPTH] ?: 5,
             weightedBands = prefs[WEIGHTED_BANDS] ?: false,
-            autoWallpaper = AutoWallpaper.entries.getOrElse(prefs[AUTO_WALLPAPER] ?: 0) { AutoWallpaper.OFF },
+            wallpaperFollowsWeek = prefs[WALLPAPER_FOLLOWS_WEEK] ?: ((prefs[LEGACY_AUTO_WALLPAPER] ?: 0) != 0),
+            wallpaperTarget = WallpaperTarget.entries.firstOrNull { it.name == prefs[WALLPAPER_TARGET] }
+                ?: WallpaperTarget.defaultFor(prefs[LEGACY_AUTO_WALLPAPER]),
+            singleScreenWallpaperUnsupported = prefs[WALLPAPER_SINGLE_SCREEN_UNSUPPORTED] ?: false,
         )
     }
 
@@ -58,13 +69,21 @@ class DevToolsSettingsProvider @Inject constructor(
         context.devToolsDataStore.edit { it[PALETTE_DEPTH] = value }
     }
 
-    suspend fun setAutoWallpaper(value: AutoWallpaper) {
+    suspend fun setWallpaperFollowsWeek(follows: Boolean) {
         context.devToolsDataStore.edit {
-            it[AUTO_WALLPAPER] = value.ordinal
+            it[WALLPAPER_FOLLOWS_WEEK] = follows
             // Forget what was applied when switching off: the wallpaper may be changed by hand
             // meanwhile, and switching back on should always put the palette up again.
-            if (value == AutoWallpaper.OFF) it.remove(WALLPAPER_APPLIED)
+            if (!follows) it.remove(WALLPAPER_APPLIED)
         }
+    }
+
+    suspend fun setWallpaperTarget(target: WallpaperTarget) {
+        context.devToolsDataStore.edit { it[WALLPAPER_TARGET] = target.name }
+    }
+
+    suspend fun setSingleScreenWallpaperUnsupported(unsupported: Boolean) {
+        context.devToolsDataStore.edit { it[WALLPAPER_SINGLE_SCREEN_UNSUPPORTED] = unsupported }
     }
 
     suspend fun lastAppliedWallpaper(): String? = context.devToolsDataStore.data.first()[WALLPAPER_APPLIED]

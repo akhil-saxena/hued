@@ -56,6 +56,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import app.hued.R
+import app.hued.ui.settings.SettingsEntryPoint
+import app.hued.wallpaper.WallpaperOutcome
+import app.hued.wallpaper.WallpaperTarget
+import dagger.hilt.android.EntryPointAccessors
 import app.hued.data.model.TimePeriod
 import app.hued.ui.components.PillButton
 import app.hued.ui.main.PeriodPaletteUi
@@ -315,17 +319,20 @@ private suspend fun shareBitmap(context: Context, bitmap: Bitmap) {
     }
 }
 
+/** Puts the card on the screen chosen in settings, and says where it went. */
 private suspend fun setAsWallpaper(context: Context, bitmap: Bitmap) {
-    val ok = withContext(Dispatchers.IO) {
-        try {
-            android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
-            true
-        } catch (e: Exception) {
-            android.util.Log.e("ShareOverlay", "Failed to set wallpaper", e)
-            false
+    val entryPoint = EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java)
+    val target = entryPoint.devToolsSettingsProvider().getCurrent().wallpaperTarget
+    val message = when (entryPoint.wallpaperUpdater().apply(bitmap)) {
+        WallpaperOutcome.APPLIED -> when (target) {
+            WallpaperTarget.HOME -> R.string.wallpaper_set_home
+            WallpaperTarget.LOCK -> R.string.wallpaper_set_lock
+            WallpaperTarget.BOTH -> R.string.wallpaper_set_both
         }
+        WallpaperOutcome.APPLIED_TO_BOTH -> R.string.wallpaper_set_both_instead
+        WallpaperOutcome.FAILED -> R.string.wallpaper_failed
     }
-    toast(context, if (ok) R.string.wallpaper_set else R.string.wallpaper_failed)
+    toast(context, message)
 }
 
 private suspend fun saveBitmapToGallery(context: Context, bitmap: Bitmap) {

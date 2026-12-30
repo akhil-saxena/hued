@@ -159,7 +159,10 @@
 
     <!-- Wallpaper -->
     <string name="set_wallpaper">use as wallpaper</string>
-    <string name="wallpaper_set">Wallpaper set</string>
+    <string name="wallpaper_set_home">Wallpaper set on your home screen</string>
+    <string name="wallpaper_set_lock">Wallpaper set on your lock screen</string>
+    <string name="wallpaper_set_both">Wallpaper set on both screens</string>
+    <string name="wallpaper_set_both_instead">This phone sets both screens together, so it went on both</string>
     <string name="wallpaper_failed">Couldn\u2019t set the wallpaper</string>
 
     <!-- Share -->
@@ -192,9 +195,12 @@
     <string name="developer_tools">developer tools</string>
     <string name="auto_wallpaper">follows your week</string>
     <string name="auto_wallpaper_hint">the newest week\u2019s palette becomes your wallpaper, on its own</string>
-    <string name="auto_wallpaper_off">off</string>
-    <string name="auto_wallpaper_lock">lock screen</string>
-    <string name="auto_wallpaper_both">both</string>
+    <string name="wallpaper_target">goes on</string>
+    <string name="wallpaper_target_hint">for the weekly wallpaper and \u201Cuse as wallpaper\u201D</string>
+    <string name="wallpaper_target_unsupported">this phone sets both screens together, so it goes on both</string>
+    <string name="wallpaper_target_home">home screen</string>
+    <string name="wallpaper_target_lock">lock screen</string>
+    <string name="wallpaper_target_both">both</string>
     <string name="photo_sources">folders inside</string>
     <string name="photo_sources_hint">tap a folder to leave it out</string>
     <string name="apply_changes">redo your palettes?</string>

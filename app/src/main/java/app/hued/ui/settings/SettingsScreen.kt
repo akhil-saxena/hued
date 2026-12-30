@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.hued.BuildConfig
 import app.hued.R
-import app.hued.data.AutoWallpaper
 import app.hued.data.DevToolsSettings
 import app.hued.data.DevToolsSettingsProvider
 import app.hued.data.model.PhotoAccess
@@ -61,6 +60,7 @@ import app.hued.ui.components.ValueRow
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
+import app.hued.wallpaper.WallpaperTarget
 import app.hued.wallpaper.WallpaperUpdater
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -207,18 +207,36 @@ fun SettingsScreen(
         // Nothing changes until this is switched on, and the first palette is applied the moment
         // it is.
         Group(stringResource(R.string.settings_wallpaper)) {
-            ChoiceRow(
+            SettingRow(
                 title = stringResource(R.string.auto_wallpaper),
                 hint = stringResource(R.string.auto_wallpaper_hint),
-                options = listOf(
-                    stringResource(R.string.auto_wallpaper_off),
-                    stringResource(R.string.auto_wallpaper_lock),
-                    stringResource(R.string.auto_wallpaper_both),
+                modifier = Modifier.toggleable(
+                    value = settings.wallpaperFollowsWeek,
+                    role = Role.Switch,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { follows ->
+                    scope.launch {
+                        settingsProvider.setWallpaperFollowsWeek(follows)
+                        entryPoint.wallpaperUpdater().refresh()
+                    }
+                },
+            ) {
+                HuedSwitch(checked = settings.wallpaperFollowsWeek)
+            }
+            // Where a wallpaper goes — the weekly one, and "use as wallpaper" on a share card.
+            val targets = WallpaperTarget.entries
+            ChoiceRow(
+                title = stringResource(R.string.wallpaper_target),
+                hint = stringResource(
+                    if (settings.singleScreenWallpaperUnsupported) R.string.wallpaper_target_unsupported
+                    else R.string.wallpaper_target_hint,
                 ),
-                selectedIndex = settings.autoWallpaper.ordinal,
+                options = targets.map { stringResource(it.labelRes()) },
+                selectedIndex = targets.indexOf(settings.wallpaperTarget),
                 onSelect = { index ->
                     scope.launch {
-                        settingsProvider.setAutoWallpaper(AutoWallpaper.entries[index])
+                        settingsProvider.setWallpaperTarget(targets[index])
                         entryPoint.wallpaperUpdater().refresh()
                     }
                 },
@@ -258,6 +276,12 @@ fun SettingsScreen(
         )
         Spacer(modifier = Modifier.height(32.dp))
     }
+}
+
+private fun WallpaperTarget.labelRes(): Int = when (this) {
+    WallpaperTarget.HOME -> R.string.wallpaper_target_home
+    WallpaperTarget.LOCK -> R.string.wallpaper_target_lock
+    WallpaperTarget.BOTH -> R.string.wallpaper_target_both
 }
 
 /** A labelled group of rows, closed by a hairline. */
