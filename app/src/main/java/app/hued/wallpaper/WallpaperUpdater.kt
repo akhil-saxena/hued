@@ -20,8 +20,9 @@ import javax.inject.Singleton
 
 /**
  * Keeps the device wallpaper on the newest weekly palette, when the user has asked for that in
- * settings. Called whenever palettes may have changed; it does nothing unless the palette, the
- * target or the band style differs from what was last applied.
+ * settings. Called whenever palettes may have changed — after every processing run that changed
+ * something, each time the app comes to the front, and by the Monday worker. It does nothing
+ * unless the palette, the target or the band style differs from what was last applied.
  */
 @Singleton
 class WallpaperUpdater @Inject constructor(
@@ -40,7 +41,11 @@ class WallpaperUpdater @Inject constructor(
 
             val palette = paletteRepository.getLatestPalette(TimePeriod.WEEK).first()
                 ?: return@withContext false
-            val key = "${target.name}|${palette.startDate}|${palette.colors}|${settings.weightedBands}"
+            // Everything the picture is drawn from. If any of it differs from what was last
+            // applied — new photos shifted a colour or how much of the week it took up, a new
+            // week began, a setting changed — the wallpaper is set again.
+            val shares = if (settings.weightedBands) palette.colorWeights.orEmpty() else ""
+            val key = "${target.name}|${palette.startDate}|${palette.colors}|$shares"
             if (key == settingsProvider.lastAppliedWallpaper()) return@withContext false
 
             val colors = json.decodeFromString<List<String>>(palette.colors).map { it.toComposeColor() }

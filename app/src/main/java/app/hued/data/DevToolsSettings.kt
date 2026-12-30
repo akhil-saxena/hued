@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.hued.processing.ProcessingNotes
@@ -34,6 +35,8 @@ val WALLPAPER_APPLIED = stringPreferencesKey("wallpaper_applied")
 val UNREADABLE_PHOTOS = stringSetPreferencesKey("unreadable_photos")
 // Set while photos have been read or removed but their palettes not yet rebuilt.
 val PALETTES_STALE = booleanPreferencesKey("palettes_stale")
+// The photo library's change counter when it was last looked through.
+val LIBRARY_GENERATION = longPreferencesKey("library_generation")
 // The junk-folder defaults are added once, not every time the list happens to be empty.
 val DEFAULT_EXCLUSIONS_ADDED = booleanPreferencesKey("default_exclusions_added")
 
@@ -100,5 +103,11 @@ class DevToolsSettingsProvider @Inject constructor(
 
     override suspend fun setDefaultExclusionsAdded() {
         context.devToolsDataStore.edit { it[DEFAULT_EXCLUSIONS_ADDED] = true }
+    }
+
+    suspend fun lastLibraryGeneration(): Long? = context.devToolsDataStore.data.first()[LIBRARY_GENERATION]
+
+    suspend fun setLastLibraryGeneration(generation: Long) {
+        context.devToolsDataStore.edit { it[LIBRARY_GENERATION] = generation }
     }
 }

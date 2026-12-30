@@ -61,6 +61,8 @@ class MainViewModel @Inject constructor(
     private val accessManager: PhotoAccessManager,
     private val galleryScanner: GalleryScanner,
     private val processor: GalleryProcessor,
+    private val photoWatch: app.hued.processing.PhotoWatch,
+    private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
     private val devToolsSettingsProvider: DevToolsSettingsProvider,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
@@ -158,11 +160,7 @@ class MainViewModel @Inject constructor(
                 )
             }
 
-            // After init, look for new photos if there is anything to read them from.
-            if (accessManager.state.value.canRead) {
-                backfillSeasons()
-                checkForNewPhotos()
-            }
+            if (accessManager.state.value.canRead) backfillSeasons()
         }
         // Load favorite color + detect patterns
         viewModelScope.launch {
@@ -203,8 +201,10 @@ class MainViewModel @Inject constructor(
                 sharePalette(event.paletteId)
             }
             is MainEvent.AppResumed -> {
-                // Access can change while the app is away (system settings), so ask again.
+                // Access can change while the app is away (system settings), so ask again; and
+                // photos taken meanwhile should be in the palettes by the time anyone looks.
                 accessManager.refresh()
+                lookForNewPhotos()
             }
             is MainEvent.FolderPicked -> {
                 if (accessManager.addFolder(android.net.Uri.parse(event.treeUri))) photoAccessChanged()
@@ -291,6 +291,7 @@ class MainViewModel @Inject constructor(
                 }
                 ProcessingService.start(context, ProcessingMode.SYNC)
                 notificationScheduler.scheduleWeeklyRefresh()
+                photoWatch.arm()
                 loadPhotoAccess()
             }
         } else {
@@ -338,12 +339,35 @@ class MainViewModel @Inject constructor(
         _localState.update { it.copy(shareTarget = null, shareTargetPeriod = null) }
     }
 
-    /** Start a run only when there is something to read, so opening the app stays quiet. */
-    private suspend fun checkForNewPhotos() {
-        val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
-        // An unfinished checkpoint is a first read that was interrupted: carry on with it.
-        if (checkpoint?.isComplete != true || processor.unreadPhotos().isNotEmpty()) {
-            ProcessingService.start(context)
+    private var lookingForPhotos: kotlinx.coroutines.Job? = null
+
+    /**
+     * Called every time the app comes to the front. Usually costs one number: Android keeps a
+     * counter that moves whenever the photo library changes, and if it has not moved since the
+     * last look there is nothing to do. Otherwise the library is compared with what has been read
+     * and a run is started only if something is new — it reads just those photos, rebuilds the
+     * palettes they belong to and re-applies the widgets and the wallpaper.
+     */
+    private fun lookForNewPhotos() {
+        if (lookingForPhotos?.isActive == true) return
+        lookingForPhotos = viewModelScope.launch {
+            if (!accessManager.state.value.canRead || processor.progress.value != null) return@launch
+            val generation = photoWatch.libraryGeneration()
+            val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
+            when {
+                // An unfinished checkpoint is a first read that was interrupted: carry on with it.
+                checkpoint?.isComplete != true -> ProcessingService.start(context)
+                photoWatch.unchangedSince(generation) -> {
+                    // Nothing new to read. Still make sure the widgets and the wallpaper show the
+                    // newest palette — a no-op unless an earlier attempt to set them failed, or a
+                    // new week began.
+                    surfaces.refresh()
+                    return@launch
+                }
+                processor.unreadPhotos().isNotEmpty() -> ProcessingService.start(context)
+                else -> surfaces.refresh()
+            }
+            photoWatch.remember(generation)
         }
     }
 
