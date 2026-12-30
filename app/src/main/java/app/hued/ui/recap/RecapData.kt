@@ -26,28 +26,27 @@ data class RecapData(
     val yearColorWeights: List<Float>,
     val totalPhotos: Int,
     val weeksWithPhotos: Int,
-    // One entry per Monday of the year, oldest first. Null marks a week with no photos.
+    // One entry per Monday of the year so far, oldest first. Null marks a week with no photos.
     val weeklyStripes: List<Color?>,
     val topColor: Color,
     val topColorName: String,
-    val topColorHex: String,
     val topColorWeeks: Int,
     val brightestWeek: RecapPeriod,
-    val quietestWeek: RecapPeriod,
+    val softestWeek: RecapPeriod,
     val months: List<RecapPeriod>,
 )
 
 object RecapMath {
 
-    // A week needs at least this many photos before it can be called the brightest or quietest;
+    // A week needs at least this many photos before it can be called the brightest or softest;
     // one odd photo should not decide the year's extremes.
     const val MIN_PHOTOS_FOR_EXTREMES = 5
 
-    /** Every Monday that falls in [year], oldest first. */
-    fun mondaysOf(year: Int): List<LocalDate> {
+    /** Every Monday that falls in [year], oldest first; none after [today], for a year still running. */
+    fun mondaysOf(year: Int, today: LocalDate): List<LocalDate> {
         var day = LocalDate.of(year, 1, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
         val days = mutableListOf<LocalDate>()
-        while (day.year == year) {
+        while (day.year == year && !day.isAfter(today)) {
             days += day
             day = day.plusWeeks(1)
         }
@@ -73,7 +72,7 @@ object RecapMath {
         if (weeks.isEmpty()) return null
         val trusted = weeks.filter { it.photoCount >= MIN_PHOTOS_FOR_EXTREMES }.ifEmpty { weeks }
         val brightest = trusted.maxBy { PaletteMath.vividness(it.colors) }
-        val quietest = trusted.minBy { PaletteMath.vividness(it.colors) }
-        return brightest to quietest
+        val softest = trusted.minBy { PaletteMath.vividness(it.colors) }
+        return brightest to softest
     }
 }

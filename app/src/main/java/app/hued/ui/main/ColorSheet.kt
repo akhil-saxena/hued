@@ -1,15 +1,25 @@
 package app.hued.ui.main
 
+import app.hued.ui.theme.LocalHuedRaised
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import app.hued.ui.components.HuedDialog
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.hued.R
@@ -42,71 +51,83 @@ import app.hued.ui.theme.inkOn
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
-/** Puts [text] on the clipboard and says so. */
+/** Puts [text] on the clipboard and says so, unless Android does: from 13 on it shows what was copied. */
 fun copyToClipboard(context: Context, text: String, confirmation: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("hued", text))
-    Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
 }
 
 /**
- * One colour up close: a block of it with its name and hex code, a way to copy the code, and the
- * photos from that period it was found in.
+ * One colour up close: a block of it with its name, and the photos from that period it was found in.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
+fun ColorSheet(
+    sheet: ColorSheetUi,
+    onDismiss: () -> Unit,
+    // When given, a "find weeks" button looks for this colour across every week.
+    onFind: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val ink = inkOn(sheet.color)
-    val copied = stringResource(R.string.copied_hex, sheet.hex)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        containerColor = LocalHuedRaised.current,
+        shape = RoundedCornerShape(topStart = HuedRadius.large, topEnd = HuedRadius.large),
         dragHandle = null,
     ) {
-        Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
+        Column(modifier = Modifier.padding(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 24.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(132.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .heightIn(min = 132.dp)
+                    .clip(RoundedCornerShape(HuedRadius.medium))
                     .background(sheet.color)
                     .padding(16.dp),
             ) {
-                Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                    Text(sheet.name, style = MaterialTheme.typography.headlineMedium, color = ink)
-                    Text(sheet.hex, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.8f))
-                }
-                PillButton(
-                    text = stringResource(R.string.copy_hex),
-                    onClick = { copyToClipboard(context, sheet.hex, copied) },
+                Text(
+                    text = sheet.name,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = ink,
-                    modifier = Modifier.align(Alignment.TopEnd),
+                    modifier = Modifier.align(Alignment.BottomStart),
                 )
+                if (onFind != null) {
+                    PillButton(
+                        text = stringResource(R.string.find_color),
+                        onClick = onFind,
+                        color = ink,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(20.dp))
 
             val photos = sheet.photoUris
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.color_sheet_where, sheet.periodLabel),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LocalHuedTextFaint.current,
+            val openLabel = stringResource(R.string.open_in_gallery)
+            // Asked first: opening a photo leaves hued for another app.
+            var photoToOpen by remember { mutableStateOf<String?>(null) }
+            photoToOpen?.let { uri ->
+                HuedDialog(
+                    title = stringResource(R.string.open_in_gallery_question),
+                    confirmLabel = stringResource(R.string.open),
+                    onConfirm = {
+                        photoToOpen = null
+                        if (!openInGallery(context, uri)) {
+                            Toast.makeText(context, R.string.open_in_gallery_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    dismissLabel = stringResource(R.string.cancel),
+                    onDismiss = { photoToOpen = null },
                 )
-                if (!photos.isNullOrEmpty()) {
-                    Text(
-                        text = pluralStringResource(R.plurals.images_count, photos.size, photos.size),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LocalHuedTextFaint.current,
-                    )
-                }
             }
+            Text(
+                text = stringResource(R.string.color_sheet_where),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalHuedTextFaint.current,
+            )
             Spacer(modifier = Modifier.height(12.dp))
 
             when {
@@ -128,11 +149,12 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
                     items(photos, key = { it }) { uri ->
                         AsyncImage(
                             model = ImageRequest.Builder(context).data(uri).size(360).crossfade(true).build(),
-                            contentDescription = null,
+                            contentDescription = openLabel,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(HuedRadius.small))
+                                .clickable(role = Role.Button) { photoToOpen = uri }
                                 .background(sheet.color.copy(alpha = 0.25f)),
                         )
                     }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!--
+        The status bar icon: hued's palette strip as a silhouette. Android draws notification
+        icons in one colour, so the five bands are separated by gaps (as in the themed launcher
+        icon) or they would flatten into one block. Bands are 3.2 wide with 0.8 between them.
+    -->
+    <path android:fillColor="#FFFFFF" android:pathData="M2.4,5h3.2v14h-3.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M6.4,5h3.2v14h-3.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M10.4,5h3.2v14h-3.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M14.4,5h3.2v14h-3.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M18.4,5h3.2v14h-3.2z" />
+</vector>

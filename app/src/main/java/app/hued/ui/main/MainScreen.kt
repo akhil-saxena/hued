@@ -1,120 +1,95 @@
 package app.hued.ui.main
 
-import android.Manifest
-import android.os.Build
+import app.hued.ui.components.WideContentMaxWidth
+import app.hued.ui.components.ContentMaxWidth
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import app.hued.ui.share.ShareOverlay
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hued.BuildConfig
-import app.hued.R
-import app.hued.data.model.PermissionState
-import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
+import app.hued.ui.access.PhotoAccessActions
+import app.hued.ui.access.PhotoAccessScreen
 import app.hued.ui.browse.BrowseScreen
 import app.hued.ui.components.CenteredContent
-import app.hued.ui.components.NudgeCard
-import app.hued.ui.components.PaletteStrip
-import app.hued.ui.components.PillButton
-import app.hued.ui.components.TimePeriodSelector
 import app.hued.ui.devtools.DevToolsScreen
 import app.hued.ui.insights.InsightsScreen
 import app.hued.ui.recap.RecapScreen
 import app.hued.ui.settings.SettingsScreen
-import app.hued.ui.theme.LocalHuedTextFaint
-import app.hued.ui.theme.LocalHuedTextMuted
 
-/** The screens reachable from home. Order matters: a later screen slides in from the right. */
-private enum class Screen { HOME, BROWSE, INSIGHTS, RECAP, SETTINGS, DEV_TOOLS }
+// Screens that are palettes, which use the room of a tablet or a desktop window. The others are
+// lists of settings and forms, and stay in one readable column.
+private val WideScreens = setOf(Screen.HOME, Screen.BROWSE, Screen.INSIGHTS)
 
 @Composable
 fun MainScreen(
+    accessActions: PhotoAccessActions,
     viewModel: MainViewModel = hiltViewModel(),
+    // The year whose recap a tapped note asked for.
+    openRecapYear: Int? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    // The year the recap is showing, and the screen to go back to when it closes.
+    // Where the user is, as the path that led there. Saved, so turning the phone — or Android
+    // closing the app in the background — comes back to the same screen. See NavStack.
+    var stack by rememberSaveable(
+        stateSaver = listSaver(save = { path -> path.map { it.name } }, restore = { NavStack.restoreNames(it) }),
+    ) { mutableStateOf(NavStack.start) }
+    val screen = NavStack.current(stack)
+    val open = { target: Screen -> stack = NavStack.open(stack, target) }
+    // One step up. Every "close", "done" and "back" in the app, and the system back button, is this.
+    val up = { NavStack.back(stack)?.let { stack = it }; Unit }
+    // Each screen keeps its own state (a search, a section) for as long as it is on the path.
+    val screenStates = rememberSaveableStateHolder()
+    LaunchedEffect(stack) {
+        Screen.entries.filter { it !in stack }.forEach(screenStates::removeState)
+    }
+
+    // The year the recap is showing.
     var recapYear by rememberSaveable { mutableStateOf<Int?>(null) }
-    var recapFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
+    val openPhotoAccess = { open(Screen.PHOTO_ACCESS) }
+    // A colour handed to browse by "find weeks" on a colour sheet.
+    var browseColor by rememberSaveable { mutableStateOf<String?>(null) }
+    val findColor = { hex: String ->
+        browseColor = hex
+        open(Screen.BROWSE)
+    }
     val openRecap = { year: Int ->
         recapYear = year
-        recapFrom = screen
-        screen = Screen.RECAP
+        open(Screen.RECAP)
     }
 
-    // The Monday notification is offered by a card on the home screen; only a "yes" there
-    // brings up the system's own permission dialog.
-    val notificationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { /* either answer is fine — the notification is optional */ }
-
-    val closeSettings = {
-        viewModel.onEvent(MainEvent.HideSettings)
-        screen = Screen.HOME
+    // Once: turning the phone must not reopen a recap that has been closed.
+    var recapNoteHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRecapYear) {
+        if (openRecapYear != null && !recapNoteHandled) {
+            recapNoteHandled = true
+            openRecap(openRecapYear)
+        }
     }
+
+    // System back is one step up, from anywhere but home. Screens with steps of their own (a
+    // settings section) are drawn later and so are asked first.
+    BackHandler(enabled = screen != Screen.HOME, onBack = up)
 
     AnimatedContent(
         targetState = screen,
@@ -132,675 +107,81 @@ fun MainScreen(
             .background(MaterialTheme.colorScheme.background),
         label = "screen",
     ) { current ->
+        screenStates.SaveableStateProvider(current) {
         // The recap paints whole pages in colour, so it lays itself out edge to edge. Every other
         // screen is a column, held to a readable width on tablets and unfolded phones.
         if (current == Screen.RECAP) {
             RecapScreen(
                 year = recapYear ?: java.time.LocalDate.now().year,
-                onClose = { screen = recapFrom },
+                onClose = up,
             )
-        } else CenteredContent {
+        } else CenteredContent(maxWidth = if (current in WideScreens) WideContentMaxWidth else ContentMaxWidth) {
         when (current) {
             Screen.HOME -> HomeContent(
                 state = state,
                 onEvent = viewModel::onEvent,
-                onOpenBrowse = { screen = Screen.BROWSE },
-                onOpenInsights = { screen = Screen.INSIGHTS },
-                onOpenSettings = {
-                    viewModel.onEvent(MainEvent.ShowSettings)
-                    screen = Screen.SETTINGS
-                },
+                onOpenBrowse = { open(Screen.BROWSE) },
+                onOpenInsights = { open(Screen.INSIGHTS) },
+                onOpenSettings = { open(Screen.SETTINGS) },
+                onOpenPhotoAccess = openPhotoAccess,
                 onOpenRecap = openRecap,
-                onAcceptNotifications = {
-                    viewModel.onEvent(MainEvent.NotificationNudgeAnswered(accepted = true))
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                },
             )
-            Screen.BROWSE -> BrowseScreen(onClose = { screen = Screen.HOME })
-            Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
+            Screen.BROWSE -> BrowseScreen(
+                weeks = state.pages[TimePeriod.WEEK]?.let { listOfNotNull(it.current) + it.history },
+                useWeightedBands = state.useWeightedBands,
+                onOpenColor = { id, index -> viewModel.onEvent(MainEvent.OpenColor(id, index)) },
+                onShare = { id -> viewModel.onEvent(MainEvent.SharePalette(id)) },
+                onClose = up,
+                initialColorHex = browseColor,
+                onColorTaken = { browseColor = null },
+            )
+            Screen.INSIGHTS -> InsightsScreen(onClose = up, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
-            Screen.SETTINGS -> SettingsScreen(
+            Screen.PHOTO_ACCESS -> {
+                // Loaded when the screen appears, however it got here — a tap, or being restored.
+                LaunchedEffect(Unit) { viewModel.onEvent(MainEvent.OpenPhotoAccess) }
+                PhotoAccessScreen(
+                access = state.photoAccess,
+                grantedFolders = state.grantedFolders,
                 folders = state.folders,
+                processingState = state.processingState,
+                actions = accessActions,
+                onRemoveFolder = { viewModel.onEvent(MainEvent.RemoveFolder(it)) },
                 onToggleFolder = { path, include ->
                     viewModel.onEvent(MainEvent.ToggleFolder(path, include))
                 },
-                onReprocess = { viewModel.onEvent(MainEvent.ReprocessGallery) },
-                onClose = closeSettings,
+                onClose = {
+                    viewModel.onEvent(MainEvent.ClosePhotoAccess)
+                    up()
+                },
+                )
+            }
+            Screen.SETTINGS -> SettingsScreen(
+                photoAccess = state.photoAccess,
+                grantedFolderCount = state.grantedFolderCount,
+                onOpenPhotoAccess = openPhotoAccess,
+                onDepthChange = { viewModel.onEvent(MainEvent.SetPaletteDepth(it)) },
+                onClose = up,
                 onOpenDevTools = if (BuildConfig.SHOW_DEV_TOOLS) {
-                    { screen = Screen.DEV_TOOLS }
+                    { open(Screen.DEV_TOOLS) }
                 } else {
                     null
                 },
             )
-            Screen.DEV_TOOLS -> {
-                BackHandler { screen = Screen.SETTINGS }
-                DevToolsScreen(onClose = { screen = Screen.SETTINGS })
-            }
+            Screen.DEV_TOOLS -> DevToolsScreen(onClose = up)
+        }
         }
         }
     }
 
     state.colorSheet?.let { sheet ->
-        ColorSheet(sheet = sheet, onDismiss = { viewModel.onEvent(MainEvent.CloseColor) })
-    }
-}
-
-@Composable
-private fun HomeContent(
-    state: MainUiState,
-    onEvent: (MainEvent) -> Unit,
-    onOpenBrowse: () -> Unit,
-    onOpenInsights: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenRecap: (year: Int) -> Unit,
-    onAcceptNotifications: () -> Unit,
-) {
-    // Whether the "a year ago" palette is opened up into a labelled strip.
-    var yearAgoOpen by rememberSaveable { mutableStateOf(false) }
-
-    val periods = TimePeriod.entries
-    val currentIndex = periods.indexOf(state.activePeriod)
-
-    val isProcessing = state.processingState is ProcessingState.InitialProcessing
-    val isUpdatingHistory = state.processingState is ProcessingState.UpdatingHistory
-
-    // Only take over the whole screen on the very first run, when there's nothing to show yet.
-    // Incremental processing of newly-added photos shouldn't blank out existing palettes.
-    if (isProcessing && state.currentPalette == null) {
-        FirstRunProcessing(state.processingState as ProcessingState.InitialProcessing)
-        return
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
-        // Sticky wordmark + actions
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 12.dp, top = 8.dp)
-                .height(56.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HeaderIcon(R.drawable.ic_browse, stringResource(R.string.browse), onOpenBrowse)
-                HeaderIcon(R.drawable.ic_insights, stringResource(R.string.insights), onOpenInsights)
-                HeaderIcon(R.drawable.ic_settings, stringResource(R.string.settings), onOpenSettings)
-            }
-        }
-
-        Box(modifier = Modifier.weight(1f)) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(currentIndex) {
-                        var totalDrag = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { totalDrag = 0f },
-                            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
-                            onDragEnd = {
-                                val threshold = 80f
-                                if (totalDrag < -threshold && currentIndex < periods.lastIndex) {
-                                    onEvent(MainEvent.SelectPeriod(periods[currentIndex + 1]))
-                                } else if (totalDrag > threshold && currentIndex > 0) {
-                                    onEvent(MainEvent.SelectPeriod(periods[currentIndex - 1]))
-                                }
-                            },
-                        )
-                    },
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 48.dp),
-            ) {
-                item(key = "selector") {
-                    TimePeriodSelector(
-                        selected = state.activePeriod,
-                        onSelect = { onEvent(MainEvent.SelectPeriod(it)) },
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                val current = state.currentPalette
-
-                if (current != null) {
-                    item(key = "hero") {
-                        Hero(
-                            palette = current,
-                            state = state,
-                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
-                            onShare = { onEvent(MainEvent.SharePalette(current.id)) },
-                        )
-                    }
-
-                    // Around the turn of the year: the recap of the year that is ending.
-                    val recapYear = state.recapYear
-                    if (recapYear != null) {
-                        item(key = "recap") {
-                            NudgeCard(
-                                title = stringResource(R.string.recap_card_title, recapYear),
-                                body = stringResource(R.string.recap_card_body),
-                                acceptLabel = stringResource(R.string.recap_card_open),
-                                onAccept = { onOpenRecap(recapYear) },
-                                declineLabel = stringResource(R.string.later),
-                                onDecline = { onEvent(MainEvent.DismissRecapCard) },
-                            )
-                            Spacer(modifier = Modifier.height(28.dp))
-                        }
-                    }
-
-                    // Asked once, here, with a reason — not by a system dialog out of nowhere.
-                    // One invitation at a time: this one waits until the recap card is gone.
-                    if (state.showNotificationNudge && recapYear == null) {
-                        item(key = "notify") {
-                            NudgeCard(
-                                title = stringResource(R.string.notify_card_title),
-                                body = stringResource(R.string.notify_card_body),
-                                acceptLabel = stringResource(R.string.notify_card_yes),
-                                onAccept = onAcceptNotifications,
-                                declineLabel = stringResource(R.string.no_thanks),
-                                onDecline = { onEvent(MainEvent.NotificationNudgeAnswered(accepted = false)) },
-                            )
-                            Spacer(modifier = Modifier.height(28.dp))
-                        }
-                    }
-                } else {
-                    item(key = "empty") { EmptyHero(state) }
-                }
-
-                // Then and now: the same week, or the same month, one year back.
-                val yearAgo = state.yearAgo[state.activePeriod]
-                if (yearAgo != null) {
-                    item(key = "yearAgo") {
-                        YearAgo(
-                            then = yearAgo,
-                            now = current,
-                            period = state.activePeriod,
-                            isOpen = yearAgoOpen,
-                            onToggle = { yearAgoOpen = !yearAgoOpen },
-                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(yearAgo.id, index)) },
-                        )
-                    }
-                }
-
-                if (state.history.isNotEmpty()) {
-                    item(key = "earlier") { SectionLabel(stringResource(R.string.earlier)) }
-
-                    items(items = state.history, key = { it.id }) { palette ->
-                        HistoryRow(
-                            palette = palette,
-                            isExpanded = state.expandedPeriodId == palette.id,
-                            useWeightedBands = state.useWeightedBands,
-                            onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
-                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
-                            onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
-                        )
-                    }
-                }
-
-                // Processing older data footer
-                if (isUpdatingHistory) {
-                    item(key = "processing") {
-                        val updating = state.processingState as ProcessingState.UpdatingHistory
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.processing_earlier),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LocalHuedTextMuted.current,
-                            )
-                            Text(
-                                text = stringResource(R.string.count_of_total, updating.totalProcessed, updating.totalFound),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalHuedTextFaint.current,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Content scrolls away under the header through a short fade, not a hard edge.
-            val canvas = MaterialTheme.colorScheme.background
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(16.dp)
-                    .background(Brush.verticalGradient(listOf(canvas, canvas.copy(alpha = 0f)))),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Hero(
-    palette: PeriodPaletteUi,
-    state: MainUiState,
-    onOpenColor: (index: Int) -> Unit,
-    onShare: () -> Unit,
-) {
-    // Only claim "this week/month/year" when the hero palette actually covers the live period.
-    // Otherwise the newest data is older, so say "most recent" instead.
-    val periodWord = if (palette.isCurrentPeriod) {
-        when (state.activePeriod) {
-            TimePeriod.WEEK -> stringResource(R.string.this_week)
-            TimePeriod.MONTH -> stringResource(R.string.this_month)
-            TimePeriod.SEASON -> stringResource(R.string.this_season)
-            TimePeriod.YEAR -> stringResource(R.string.this_year)
-        }
-    } else {
-        stringResource(R.string.most_recent)
-    }
-    val eyebrow = if (palette.photoCount > 0) {
-        stringResource(
-            R.string.eyebrow_with_count,
-            periodWord,
-            pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
-        )
-    } else {
-        periodWord
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = eyebrow,
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextMuted.current,
-        )
-        if (state.streakWeeks >= 1 && state.activePeriod == TimePeriod.WEEK) {
-            Text(
-                text = if (state.streakWeeks == 1) {
-                    stringResource(R.string.streak_one_week)
-                } else {
-                    pluralStringResource(R.plurals.streak_weeks, state.streakWeeks, state.streakWeeks)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-            )
-        }
-    }
-    Spacer(modifier = Modifier.height(10.dp))
-
-    // The palette is the screen: a tall strip whose bands name themselves. Tap a band for that
-    // colour and its photos; press and hold to copy the whole palette.
-    val context = LocalContext.current
-    val copied = stringResource(R.string.copied_palette)
-    PaletteStrip(
-        colors = palette.colors,
-        height = 248.dp,
-        cornerRadius = 6.dp,
-        colorNames = palette.colorNames,
-        colorWeights = palette.colorWeights,
-        useWeightedBands = state.useWeightedBands,
-        bandLabels = palette.colorNames,
-        onBandClick = onOpenColor,
-        onBandClickLabel = stringResource(R.string.cd_open_color),
-        onLongClick = {
-            copyToClipboard(
-                context,
-                PaletteMath.asText(palette.periodLabel, palette.colorNames, palette.hexCodes),
-                copied,
-            )
-        },
-        onLongClickLabel = stringResource(R.string.cd_copy_palette),
-    )
-    Spacer(modifier = Modifier.height(18.dp))
-
-    Text(
-        text = palette.periodLabel,
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-    Spacer(modifier = Modifier.height(4.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = palette.poeticDescription,
-                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                color = LocalHuedTextMuted.current,
-            )
-            // One quiet line at most: the delight observation, or a caveat about the data.
-            val note = when {
-                state.delightMessage != null -> state.delightMessage
-                palette.photoCount in 1..4 -> stringResource(R.string.few_photos_note)
-                state.permissionState is PermissionState.Partial -> stringResource(R.string.partial_access_note)
-                else -> null
-            }
-            if (note != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextFaint.current,
-                )
-            }
-        }
-        PillButton(
-            text = stringResource(R.string.share),
-            onClick = onShare,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 16.dp),
-        )
-    }
-    Spacer(modifier = Modifier.height(36.dp))
-}
-
-@Composable
-private fun EmptyHero(state: MainUiState) {
-    Spacer(modifier = Modifier.height(80.dp))
-    Text(
-        text = when {
-            state.processingState is ProcessingState.Updating ->
-                stringResource(R.string.refreshing_palette)
-            state.permissionState is PermissionState.Denied ||
-                state.permissionState is PermissionState.Revoked ->
-                stringResource(R.string.permission_needed)
-            state.permissionState is PermissionState.Partial ->
-                stringResource(R.string.no_photos_partial)
-            else -> stringResource(R.string.no_photos_message)
-        },
-        style = MaterialTheme.typography.bodyLarge,
-        color = LocalHuedTextMuted.current,
-    )
-    if (state.processingState is ProcessingState.Updating) {
-        Spacer(modifier = Modifier.height(16.dp))
-        LinearProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp),
-            trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-        )
-    }
-    Spacer(modifier = Modifier.height(32.dp))
-}
-
-/**
- * The same week or month a year back. Closed it is a slim strip with one line on how the mood has
- * moved; a tap opens it into a labelled strip like the hero.
- */
-@Composable
-private fun YearAgo(
-    then: PeriodPaletteUi,
-    now: PeriodPaletteUi?,
-    period: TimePeriod,
-    isOpen: Boolean,
-    onToggle: () -> Unit,
-    onOpenColor: (index: Int) -> Unit,
-) {
-    val stripHeight by animateDpAsState(if (isOpen) 168.dp else 32.dp, tween(280), label = "yearAgo")
-    val periodWord = stringResource(
-        when (period) {
-            TimePeriod.WEEK -> R.string.period_week
-            TimePeriod.MONTH -> R.string.period_month
-            TimePeriod.SEASON -> R.string.period_season
-            TimePeriod.YEAR -> R.string.period_year
-        },
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onToggle,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.year_ago, periodWord),
-                style = MaterialTheme.typography.labelMedium,
-                color = LocalHuedTextFaint.current,
-            )
-            Text(
-                text = then.periodLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        PaletteStrip(
-            colors = then.colors,
-            height = stripHeight,
-            colorNames = then.colorNames,
-            cornerRadius = 4.dp,
-            bandLabels = if (isOpen) then.colorNames else emptyList(),
-            onBandClick = if (isOpen) onOpenColor else null,
-            onBandClickLabel = stringResource(R.string.cd_open_color),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        if (now != null) {
-            val comparison = when (PaletteMath.compare(now.colors, then.colors)) {
-                Comparison.WARMER -> R.string.compare_warmer
-                Comparison.COOLER -> R.string.compare_cooler
-                Comparison.BRIGHTER -> R.string.compare_brighter
-                Comparison.SOFTER -> R.string.compare_softer
-                Comparison.SIMILAR -> R.string.compare_similar
-            }
-            Text(
-                text = stringResource(comparison, periodWord),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-        if (then.poeticDescription.isNotBlank()) {
-            Text(
-                text = then.poeticDescription,
-                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                color = LocalHuedTextMuted.current,
-            )
-        }
-        Spacer(modifier = Modifier.height(28.dp))
-    }
-}
-
-@Composable
-private fun HistoryRow(
-    palette: PeriodPaletteUi,
-    isExpanded: Boolean,
-    useWeightedBands: Boolean,
-    onToggle: () -> Unit,
-    onOpenColor: (index: Int) -> Unit,
-    onShare: () -> Unit,
-) {
-    val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onToggle,
-            )
-            .padding(vertical = 9.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = palette.periodLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isExpanded) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
-            )
-            if (palette.photoCount in 1..4) {
-                Text(
-                    text = stringResource(R.string.few_photos),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextFaint.current,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        PaletteStrip(
-            colors = palette.colors,
-            height = stripHeight,
-            colorNames = palette.colorNames,
-            colorWeights = palette.colorWeights,
-            useWeightedBands = useWeightedBands && isExpanded,
-            cornerRadius = 4.dp,
-            // Opening a row turns it into a small version of the hero.
-            bandLabels = if (isExpanded) palette.colorNames else emptyList(),
-            // Closed, a tap anywhere opens the row; open, each band is its own button.
-            onBandClick = if (isExpanded) onOpenColor else null,
-            onBandClickLabel = stringResource(R.string.cd_open_color),
-        )
-
-        AnimatedVisibility(
-            visible = isExpanded,
-            enter = expandVertically(tween(280)) + fadeIn(tween(280, delayMillis = 80)),
-            exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = palette.poeticDescription,
-                    style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                    color = LocalHuedTextMuted.current,
-                    modifier = Modifier.weight(1f),
-                )
-                PillButton(
-                    text = stringResource(R.string.share),
-                    onClick = onShare,
-                    color = LocalHuedTextMuted.current,
-                    modifier = Modifier.padding(start = 16.dp),
-                )
-            }
-        }
-    }
-}
-
-private val processingPalette = listOf(
-    Color(0xFFCB6D51),
-    Color(0xFF3B6B8A),
-    Color(0xFF4A7C59),
-    Color(0xFF7B6897),
-    Color(0xFFC49540),
-)
-
-/**
- * The first read of the gallery. Progress is a palette strip that fills in left to right, so the
- * wait already looks like what the app is about to show.
- */
-@Composable
-private fun FirstRunProcessing(processing: ProcessingState.InitialProcessing) {
-    val target = if (processing.totalFound > 0) {
-        (processing.totalProcessed.toFloat() / processing.totalFound).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val fraction by animateFloatAsState(target, tween(400), label = "progress")
-    val canvas = MaterialTheme.colorScheme.background
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .drawWithContent {
-                    // The whole strip, with the part not read yet veiled by the canvas colour.
-                    drawContent()
-                    drawRect(
-                        color = canvas,
-                        topLeft = Offset(size.width * fraction, 0f),
-                        size = Size(size.width * (1f - fraction), size.height),
-                        alpha = 0.82f,
-                    )
-                },
-        ) {
-            processingPalette.forEach { color ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(color),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(28.dp))
-        Text(
-            text = stringResource(R.string.building_color_history),
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = if (processing.totalFound > 0) {
-                pluralStringResource(R.plurals.processing_progress, processing.totalFound, processing.totalProcessed, processing.totalFound)
-            } else {
-                stringResource(R.string.scanning_gallery)
+        ColorSheet(
+            sheet = sheet,
+            onDismiss = { viewModel.onEvent(MainEvent.CloseColor) },
+            onFind = {
+                viewModel.onEvent(MainEvent.CloseColor)
+                findColor(sheet.hex)
             },
-            style = MaterialTheme.typography.bodyLarge,
-            color = LocalHuedTextMuted.current,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.processing_stays_on_device),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
-        )
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = LocalHuedTextFaint.current,
-    )
-    Spacer(modifier = Modifier.height(10.dp))
-}
-
-@Composable
-private fun HeaderIcon(
-    iconRes: Int,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    IconButton(onClick = onClick) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(22.dp),
-            tint = LocalHuedTextMuted.current,
         )
     }
 }

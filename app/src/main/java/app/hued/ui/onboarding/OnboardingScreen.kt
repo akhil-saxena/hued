@@ -1,11 +1,12 @@
 package app.hued.ui.onboarding
 
+import app.hued.ui.theme.Wordmark
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
-import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,13 +18,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.sp
+import app.hued.ui.access.PhotoAccessActions
 import app.hued.ui.components.PillButton
+import app.hued.ui.components.rememberTouchExploration
 import app.hued.ui.theme.inkOn
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -45,10 +43,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,11 +56,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.hued.R
-import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,54 +94,44 @@ private val SWATCH_COUNT = 5
 private val SWATCH_SIZE = 56.dp
 private val INNER_GAP = 3.dp
 private val INNER_RADIUS = 3.dp
-private val OUTER_RADIUS = 6.dp
+private val OUTER_RADIUS = HuedRadius.medium
 
-private val resultNames = listOf("Terracotta", "Harbour Blue", "Fern", "Dusk Violet", "Amber")
+private val resultNames = listOf("Terracotta", "Harbor Blue", "Fern", "Dusk Violet", "Amber")
 
 /**
  * One screen: a short animation shows what hued does (several colours in, one palette out), then
- * the promise, the three things worth knowing, and the button that asks for photo access. Tapping
- * anywhere skips the animation.
+ * the promise, the three things worth knowing, and the two ways to give it photos: pick folders in
+ * the system folder picker, or allow all photos in the system permission dialog. Tapping anywhere
+ * skips the animation. It plays once, and not at all for a screen reader or with animations off.
  */
 @Composable
-fun OnboardingScreen(
-    onPermissionResult: (granted: Boolean) -> Unit,
-    onComplete: () -> Unit,
-) {
+fun OnboardingScreen(actions: PhotoAccessActions) {
     val context = LocalContext.current
     var skipped by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
+    val screenReader = rememberTouchExploration()
+    var finished by rememberSaveable {
+        mutableStateOf(Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
+    }
+    val from = if (finished) 1f else 0f
 
     // Per-swatch stagger appearance
-    val swatchAppeared = remember { List(SWATCH_COUNT) { Animatable(0f) } }
+    val swatchAppeared = remember { List(SWATCH_COUNT) { Animatable(from) } }
     // Per-swatch: non-dominant fade out
     val nonDominantAlpha = remember { List(SWATCH_COUNT) { Animatable(1f) } }
     // Per-swatch: dominant scale up
     val dominantScale = remember { List(SWATCH_COUNT) { Animatable(1f) } }
     // Per-band: strip band alpha
-    val bandAlpha = remember { List(SWATCH_COUNT) { Animatable(0f) } }
+    val bandAlpha = remember { List(SWATCH_COUNT) { Animatable(from) } }
     // Swatch row: collapses once every colour has been picked
-    val swatchAreaAlpha = remember { Animatable(1f) }
+    val swatchAreaAlpha = remember { Animatable(1f - from) }
     // Copy + button entrance
-    val ctaAlpha = remember { Animatable(0f) }
-    val ctaOffsetY = remember { Animatable(24f) }
-
-    // Denying used to leave the user on an unchanged screen with no explanation of why nothing
-    // happened.
-    var permissionDenied by remember { mutableStateOf(false) }
-
-    val galleryPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { permissions ->
-        val granted = permissions.values.any { it }
-        permissionDenied = !granted
-        onPermissionResult(granted)
-        onComplete()
-    }
+    val ctaAlpha = remember { Animatable(from) }
+    val ctaOffsetY = remember { Animatable(24f * (1f - from)) }
 
     // Restarting on `skipped` cancels the running sequence, so a tap jumps straight to the end.
-    LaunchedEffect(skipped) {
-        if (skipped) {
+    LaunchedEffect(skipped, screenReader) {
+        if (finished) return@LaunchedEffect
+        if (skipped || screenReader) {
             swatchAppeared.forEach { it.snapTo(1f) }
             bandAlpha.forEach { it.snapTo(1f) }
             swatchAreaAlpha.snapTo(0f)
@@ -168,15 +155,15 @@ fun OnboardingScreen(
             // Non-dominant cubes fade out, dominant scales up
             launch { nonDominantAlpha[i].animateTo(0.15f, tween(350)) }
             launch { dominantScale[i].animateTo(1.15f, tween(280, easing = FastOutSlowInEasing)) }
-            delay(220)
+            delay(160)
 
             // Band appears in strip
             launch { bandAlpha[i].animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
-            delay(180)
+            delay(120)
 
             // Dominant settles back
             launch { dominantScale[i].animateTo(1f, tween(200)) }
-            delay(120)
+            delay(80)
         }
 
         delay(300)
@@ -189,24 +176,15 @@ fun OnboardingScreen(
         finished = true
     }
 
+    Box {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .clickable(
-                enabled = !finished,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { skipped = true }
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = HuedSpacing.screen),
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 20.dp),
-        )
+        Wordmark(modifier = Modifier.padding(top = 20.dp))
 
         // Centred when there is room; scrolls when there isn't (short or split screens).
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
@@ -244,7 +222,9 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp)
-                .clip(RoundedCornerShape(OUTER_RADIUS)),
+                .clip(RoundedCornerShape(OUTER_RADIUS))
+                // An illustration: its made-up names are not worth reading out.
+                .clearAndSetSemantics { },
         ) {
             resultPalette.forEachIndexed { index, color ->
                 Box(
@@ -258,7 +238,7 @@ fun OnboardingScreen(
                     Text(
                         text = resultNames[index],
                         style = MaterialTheme.typography.labelSmall,
-                        color = inkOn(color).copy(alpha = 0.86f),
+                        color = inkOn(color),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
@@ -298,64 +278,46 @@ fun OnboardingScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
+            // Access is granted in Android's own screens, and what is granted there is exactly
+            // what hued reads: a folder from the folder picker, or all photos from the dialog.
+            // All photos leads: one tap in a dialog people know. A folder takes a few more.
             PillButton(
-                text = stringResource(R.string.show_me_my_colors),
-                onClick = {
-                    val permissions = when {
-                        Build.VERSION.SDK_INT >= 34 -> arrayOf(
-                            Manifest.permission.READ_MEDIA_IMAGES,
-                            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-                        )
-                        Build.VERSION.SDK_INT >= 33 -> arrayOf(
-                            Manifest.permission.READ_MEDIA_IMAGES,
-                        )
-                        else -> arrayOf(
-                            Manifest.permission.READ_EXTERNAL_STORAGE,
-                        )
-                    }
-                    galleryPermissionLauncher.launch(permissions)
-                },
+                text = stringResource(R.string.use_all_photos),
+                onClick = actions.allowPhotos,
                 color = MaterialTheme.colorScheme.onBackground,
                 filled = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
-
-            if (permissionDenied) {
-                // After a refusal Android may not show its dialog again, so offer the way to the
-                // app's permission page as well.
-                Text(
-                    text = stringResource(R.string.permission_denied_message),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextMuted.current,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                PillButton(
-                    text = stringResource(R.string.open_app_settings),
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    },
-                    color = LocalHuedTextMuted.current,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.dcim_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalHuedTextFaint.current,
-                )
-            }
+            PillButton(
+                text = stringResource(R.string.choose_folders),
+                onClick = actions.chooseFolder,
+                color = LocalHuedTextMuted.current,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            )
         }
 
         } // scrolling column
         } // BoxWithConstraints
     }
+        // Over everything until the end: the buttons are in place before they can be seen, and a
+        // tap meant to skip must not press one.
+        if (!finished) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { skipped = true }
+                    .clearAndSetSemantics { },
+            )
+        }
+    } // Box
 }
 
 /** One line of the onboarding promise, led by a dot in one of the palette's colours. */

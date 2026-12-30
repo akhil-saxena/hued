@@ -12,7 +12,7 @@ Every photo you take has color in it. Put a week of them together and you get a 
 
 hued shows you that.
 
-Open the app and this week's palette is already there, filling the screen, with each color named right on it. Scroll down for the weeks before. Switch to months, seasons or years to step back.
+Open the app and this week's palette is already there, filling the screen, with each color named right on it. Scroll down for the weeks before. Switch to months or years to step back.
 
 YOUR PHOTOS STAY ON YOUR PHONE
 
@@ -20,27 +20,27 @@ hued can't go online. It has no internet permission, no account, no analytics an
 
 WHAT YOU CAN DO
 
-• See your week, month, season and year as a palette
-• Tap a color to see its name, its hex code and the photos it came from
+• See your week, month and year as a palette, and swipe between them
+• Tap a color to see its name and the photos it came from, and open any of them in your gallery
 • Compare this week with the same week last year
-• Look back on a whole year, page by page: the color that led it, a stripe for every week, your brightest and quietest weeks
-• Share a palette as a story, a square or a wallpaper, or copy its colors as text
-• Let your wallpaper follow your week, on its own
-• Put this week or this month on your home screen with a widget
-• Find past weeks by color
-• Choose which folders hued reads, and how many colors each palette has
+• Look back on a whole year, page by page: the color that led it, a stripe for every week, your brightest and softest weeks
+• Share a palette as a story or a square, choosing what the card carries, with a line of your own if you like
+• Let your wallpaper follow your week, on the home screen, the lock screen or both, as stripes, bands, blocks, tiles or frames
+• Put your week, month, year so far or a single color on your home screen with a widget
+• Find past weeks by color, by color name or by month
+• Choose which folders hued reads, in Android's own folder picker
 
 A FEW NICE TOUCHES
 
 Every color gets a name, from a list of more than 31,000. Every palette gets one short line to go with it, like "A swimming pool from above" or "Coffee, no milk".
 
-On Mondays, if you'd like, hued tells you last week's colors are ready. One note a week, nothing else.
+If you'd like, hued tells you when a week, a month or a year of colors is ready. You choose which.
 
 HOW IT WORKS
 
-hued reads the photos in the folders you allow, picks out the main colors in each, and groups similar shades together. The first read takes a few minutes for a large gallery and happens once. After that it only looks at new photos.
+hued reads the photos in the folders you pick (or all your photos, if you prefer), picks out the main colors in each, and groups similar shades together. The first read takes a few minutes for a large gallery and happens once. After that it only looks at new photos.
 
-Works on phones, tablets and foldables, in light and dark.
+Works on phones, tablets, foldables and Chromebooks, in light and dark, and with large text.
 
 ---
 
@@ -65,8 +65,9 @@ saxena.akhil42@gmail.com
 | App icon | `icon-512.png` | 512 x 512 |
 | Feature graphic | `feature-graphic.png` | 1024 x 500 |
 | Phone screenshots | `screenshots/phone/` (8) | 1080 x 2160 |
-| 7-inch tablet screenshots | `screenshots/tablet/` (5, same set) | 1600 x 2560 |
-| 10-inch tablet screenshots | `screenshots/tablet/` (5) | 1600 x 2560 |
+| 7-inch tablet screenshots | `screenshots/tablet/` (5, same set) | 2560 x 1600 |
+| 10-inch tablet screenshots | `screenshots/tablet/` (5) | 2560 x 1600 |
+| Chromebook screenshots | `screenshots/chromebook/` (5) | 1920 x 1080 |
 | Foldable, unfolded 1:1 | `screenshots/foldable/unfolded-1x1-*.png` (3) | 2000 x 2000 |
 | Foldable, unfolded 4:3 | `screenshots/foldable/unfolded-4x3-*.png` (3) | 2400 x 1800 |
 | Foldable, folded portrait 10:16 | `screenshots/foldable/folded-10x16-*.png` (3) | 1200 x 1920 |

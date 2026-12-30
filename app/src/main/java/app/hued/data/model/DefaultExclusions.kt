@@ -5,7 +5,7 @@ val DEFAULT_EXCLUDED_FOLDERS = listOf(
     "WhatsApp Video",
     "Screenshots",
     "Telegram",
-    "Downloads",
+    "Download",
     ".thumbnails",
     "WhatsApp Animated Gifs",
     "WhatsApp Stickers",

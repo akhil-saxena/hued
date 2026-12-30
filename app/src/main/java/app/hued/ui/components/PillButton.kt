@@ -1,5 +1,9 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.OUTLINE_ALPHA
+import androidx.compose.material3.minimumInteractiveComponentSize
+import app.hued.ui.theme.LocalHuedTextFaint
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,23 +52,29 @@ internal val CenteredLabel = TextStyle(
 fun PillButton(
     text: String,
     onClick: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.onBackground,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onBackground,
     filled: Boolean = false,
+    // A button that cannot be used yet stays where it is, greyed, so it is clear there is one.
+    enabled: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(HuedRadius.pill)
+    val color = if (enabled) color else LocalHuedTextFaint.current.copy(alpha = 0.4f)
 
     Box(
         modifier = modifier
+            // The pill looks 36dp tall; what can be touched is never less than 48dp.
+            .minimumInteractiveComponentSize()
             .clip(shape)
             .then(
                 if (filled) Modifier.background(color)
-                else Modifier.border(0.75.dp, color.copy(alpha = 0.35f), shape),
+                else Modifier.border(0.75.dp, color.copy(alpha = OUTLINE_ALPHA), shape),
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = color),
                 role = Role.Button,
+                enabled = enabled,
             ) { onClick() }
             .defaultMinSize(minHeight = 36.dp)
             .padding(horizontal = 16.dp, vertical = 6.dp),

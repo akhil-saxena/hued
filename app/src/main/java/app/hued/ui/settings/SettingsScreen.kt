@@ -1,65 +1,91 @@
 package app.hued.ui.settings
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import app.hued.ui.components.SwitchRow
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import app.hued.ui.theme.LocalHuedTextMuted
+import java.time.LocalDate
+import app.hued.notification.NotePreferences
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import app.hued.data.model.TimePeriod
+import app.hued.data.repository.PaletteRepository
+import app.hued.ui.components.WallpaperPreview
+import app.hued.ui.components.PaletteStrip
+import app.hued.ui.components.QuietFocus
+import app.hued.data.local.entity.PaletteResultEntity
+import app.hued.data.local.entity.PeriodPaletteEntity
+import app.hued.processing.ColorAggregator
+import android.content.pm.PackageManager
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+import java.time.ZoneId
+import app.hued.util.toComposeColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import app.hued.wallpaper.WallpaperStyle
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.hued.BuildConfig
 import app.hued.R
-import app.hued.data.AutoWallpaper
-import app.hued.data.DevToolsSettings
-import app.hued.data.DevToolsSettingsProvider
-import app.hued.ui.components.HuedSegmented
+import app.hued.data.AppSettings
+import app.hued.data.SettingsStore
+import app.hued.data.model.PhotoAccess
+import app.hued.notification.NotificationPermissionHelper
+import app.hued.ui.components.ChoiceRow
 import app.hued.ui.components.HuedStepper
-import app.hued.ui.components.HuedSwitch
-import app.hued.ui.components.PillButton
 import app.hued.ui.components.ScreenHeader
-import app.hued.ui.folders.FolderUiState
+import app.hued.ui.components.SettingRow
+import app.hued.ui.components.ValueRow
+import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.LocalHuedTextFaint
+import app.hued.wallpaper.WallpaperTarget
 import app.hued.wallpaper.WallpaperUpdater
-import app.hued.ui.theme.LocalHuedTextMuted
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -69,21 +95,41 @@ import kotlinx.coroutines.launch
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface SettingsEntryPoint {
-    fun devToolsSettingsProvider(): DevToolsSettingsProvider
+    fun settingsStore(): SettingsStore
     fun wallpaperUpdater(): WallpaperUpdater
+    fun notificationPermissionHelper(): NotificationPermissionHelper
+    fun paletteRepository(): PaletteRepository
+    fun colorAggregator(): ColorAggregator
 }
 
 private val PALETTE_DEPTH_RANGE = 3..15
 
+// Stands in for a palette in the wallpaper preview until there is one: the colours of the icon.
+private val SamplePalette = listOf(
+    Color(0xFFCB6D51), Color(0xFF3B6B8A), Color(0xFF4A7C59), Color(0xFF7B6897), Color(0xFFC49540),
+)
+
+/** The parts of settings that open from the top level. */
+private enum class Section(val titleRes: Int) {
+    PALETTES(R.string.settings_palettes),
+    WALLPAPER(R.string.settings_wallpaper),
+    NOTIFICATIONS(R.string.settings_notifications),
+}
+
 /**
- * @param onOpenDevTools when non-null (debug builds), a row at the bottom opens the developer
- * tools screen.
+ * Settings is a short list — one row per subject, each showing where it stands — and a small
+ * screen behind each row. The top level never needs scrolling; anything with more than one
+ * control lives one tap down.
+ *
+ * @param onDepthChange how many colours a palette has was changed.
+ * @param onOpenDevTools when non-null (debug builds only), a row opens the developer tools.
  */
 @Composable
 fun SettingsScreen(
-    folders: List<FolderUiState>,
-    onToggleFolder: (path: String, include: Boolean) -> Unit,
-    onReprocess: () -> Unit,
+    photoAccess: PhotoAccess,
+    grantedFolderCount: Int,
+    onOpenPhotoAccess: () -> Unit,
+    onDepthChange: (Int) -> Unit,
     onClose: () -> Unit,
     onOpenDevTools: (() -> Unit)? = null,
 ) {
@@ -92,283 +138,296 @@ fun SettingsScreen(
     val entryPoint = remember {
         EntryPointAccessors.fromApplication(context, SettingsEntryPoint::class.java)
     }
-    val settingsProvider = remember { entryPoint.devToolsSettingsProvider() }
-    val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
-    var showDoneDialog by remember { mutableStateOf(false) }
+    val settingsProvider = remember { entryPoint.settingsStore() }
+    val settings by settingsProvider.settingsFlow.collectAsState(initial = AppSettings())
+    var section by rememberSaveable { mutableStateOf<Section?>(null) }
+    val notes by settingsProvider.notePreferencesFlow.collectAsState(initial = NotePreferences())
+    val notificationsAllowed = notificationsAllowed(entryPoint.notificationPermissionHelper())
 
-    // Changes that only take effect once the gallery is read again: the palette depth and which
-    // folders are read. They are remembered as they were when the screen opened, so declining the
-    // re-read can put them back — otherwise the settings and the palettes would disagree.
-    var originalDepth by remember { mutableStateOf<Int?>(null) }
-    val originalFolders = remember { mutableStateMapOf<String, Boolean>() }
-    LaunchedEffect(Unit) { originalDepth = settingsProvider.getCurrent().paletteDepth }
+    // Shown at once; the palettes follow a moment after the last tap.
+    var chosenDepth by rememberSaveable { mutableStateOf<Int?>(null) }
+    val depth = chosenDepth ?: settings.paletteDepth
 
-    val depthChanged = originalDepth != null && settings.paletteDepth != originalDepth
-    val foldersChanged = folders.any { folder ->
-        originalFolders[folder.path]?.let { it != folder.isIncluded } == true
-    }
-    val needsReprocess = depthChanged || foldersChanged
+    // "back" from a section returns to the list; "done" on the list leaves settings.
+    val leave = { if (section != null) section = null else onClose() }
+    BackHandler(onBack = leave)
 
-    val finish = { if (needsReprocess) showDoneDialog = true else onClose() }
-    val undoChanges = {
-        originalDepth?.let { depth -> scope.launch { settingsProvider.setPaletteDepth(depth) } }
-        folders.forEach { folder ->
-            val original = originalFolders[folder.path]
-            if (original != null && original != folder.isIncluded) onToggleFolder(folder.path, original)
-        }
-    }
-
-    // System back behaves like "done" instead of leaving the app.
-    BackHandler(enabled = !showDoneDialog, onBack = finish)
-
-    // Done confirmation dialog — only if changes were made
-    if (showDoneDialog) {
-        AlertDialog(
-            onDismissRequest = { showDoneDialog = false },
-            containerColor = MaterialTheme.colorScheme.background,
-            title = {
-                Text(
-                    stringResource(R.string.apply_changes),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            },
-            text = {
-                Text(
-                    stringResource(R.string.reprocess_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalHuedTextMuted.current,
-                )
-            },
-            confirmButton = {
-                PillButton(
-                    text = stringResource(R.string.reprocess_all),
-                    onClick = { showDoneDialog = false; onReprocess() },
-                )
-            },
-            dismissButton = {
-                PillButton(
-                    text = stringResource(R.string.discard),
-                    onClick = { showDoneDialog = false; undoChanges(); onClose() },
-                    color = LocalHuedTextMuted.current,
-                )
-            },
-        )
+    // The newest week, which the palettes and the wallpaper sections show their choices on.
+    val week by produceState<WeekSample?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { entryPoint.weekSample() }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = HuedSpacing.screen)
             .verticalScroll(rememberScrollState()),
     ) {
+        val current = section
         ScreenHeader(
-            title = stringResource(R.string.settings),
-            actionLabel = stringResource(R.string.done),
-            onAction = finish,
+            title = stringResource(current?.titleRes ?: R.string.settings),
+            actionLabel = stringResource(if (current == null) R.string.done else R.string.back),
+            onAction = leave,
         )
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Spacer(modifier = Modifier.height(24.dp))
+        when (current) {
+            null -> {
+                ValueRow(
+                    title = stringResource(R.string.settings_palettes),
+                    value = pluralStringResource(R.plurals.palette_depth_value, depth, depth),
+                    onClick = { section = Section.PALETTES },
+                )
+                ValueRow(
+                    title = stringResource(R.string.settings_wallpaper),
+                    value = stringResource(
+                        if (settings.wallpaperFollowsWeek) settings.wallpaperTarget.labelRes() else R.string.off,
+                    ),
+                    onClick = { section = Section.WALLPAPER },
+                )
+                ValueRow(
+                    title = stringResource(R.string.photo_access),
+                    value = when (photoAccess) {
+                        PhotoAccess.ALL -> stringResource(R.string.photo_access_value_all)
+                        PhotoAccess.SELECTED -> stringResource(R.string.photo_access_value_selected)
+                        PhotoAccess.FOLDERS -> pluralStringResource(
+                            R.plurals.photo_access_value_folders, grantedFolderCount, grantedFolderCount,
+                        )
+                        PhotoAccess.NONE -> stringResource(R.string.photo_access_value_none)
+                    },
+                    onClick = onOpenPhotoAccess,
+                )
+                ValueRow(
+                    title = stringResource(R.string.settings_notifications),
+                    value = notificationsValue(notes, notificationsAllowed),
+                    onClick = { section = Section.NOTIFICATIONS },
+                )
+                if (onOpenDevTools != null) {
+                    ValueRow(title = stringResource(R.string.developer_tools), value = "", onClick = onOpenDevTools)
+                }
+                Spacer(modifier = Modifier.height(HuedSpacing.section))
+                Text(
+                    text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalHuedTextFaint.current,
+                )
+            }
 
-        // ── OPTIONS ──
-        SectionLabel(stringResource(R.string.options))
-        Spacer(modifier = Modifier.height(8.dp))
+            Section.PALETTES -> {
+                val palette = remember(week, depth) { week?.at(depth, entryPoint.colorAggregator()) }
+                if (palette != null) {
+                    PaletteStrip(
+                        colors = palette.first,
+                        colorWeights = palette.second,
+                        useWeightedBands = settings.weightedBands,
+                        height = 96.dp,
+                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                val depthDescription = pluralStringResource(R.plurals.palette_depth_value, depth, depth)
+                SettingRow(title = stringResource(R.string.palette_depth)) {
+                    HuedStepper(
+                        value = depth,
+                        range = PALETTE_DEPTH_RANGE,
+                        onChange = {
+                            chosenDepth = it
+                            onDepthChange(it)
+                        },
+                        decreaseLabel = stringResource(R.string.cd_fewer_colors),
+                        increaseLabel = stringResource(R.string.cd_more_colors),
+                        modifier = Modifier.semantics { stateDescription = depthDescription },
+                    )
+                }
+                SwitchRow(stringResource(R.string.weighted_bands), settings.weightedBands) {
+                    scope.launch { settingsProvider.setWeightedBands(it) }
+                }
+            }
 
-        val depthDescription = pluralStringResource(
-            R.plurals.palette_depth_value, settings.paletteDepth, settings.paletteDepth,
-        )
-        SettingRow(
-            title = stringResource(R.string.palette_depth),
-            hint = stringResource(R.string.palette_depth_hint),
-        ) {
-            HuedStepper(
-                value = settings.paletteDepth,
-                range = PALETTE_DEPTH_RANGE,
-                onChange = { scope.launch { settingsProvider.setPaletteDepth(it) } },
-                decreaseLabel = stringResource(R.string.cd_fewer_colors),
-                increaseLabel = stringResource(R.string.cd_more_colors),
-                modifier = Modifier.semantics { stateDescription = depthDescription },
-            )
-        }
-
-        SettingRow(
-            title = stringResource(R.string.weighted_bands),
-            hint = stringResource(R.string.weighted_bands_hint),
-            modifier = Modifier.toggleable(
-                value = settings.weightedBands,
-                role = Role.Switch,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { scope.launch { settingsProvider.setWeightedBands(it) } },
-        ) {
-            HuedSwitch(checked = settings.weightedBands)
-        }
-
-        // The wallpaper follows the week. Nothing changes until this is switched on, and the first
-        // palette is applied the moment it is.
-        Column(modifier = Modifier.padding(vertical = 12.dp)) {
-            Text(
-                stringResource(R.string.auto_wallpaper),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                stringResource(R.string.auto_wallpaper_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            HuedSegmented(
-                options = listOf(
-                    stringResource(R.string.auto_wallpaper_off),
-                    stringResource(R.string.auto_wallpaper_lock),
-                    stringResource(R.string.auto_wallpaper_both),
-                ),
-                selectedIndex = settings.autoWallpaper.ordinal,
-                onSelect = { index ->
+            Section.WALLPAPER -> {
+                // Nothing changes until this is switched on, and the first palette is applied the
+                // moment it is. Every change below re-applies it.
+                val apply = { change: suspend () -> Unit ->
                     scope.launch {
-                        settingsProvider.setAutoWallpaper(AutoWallpaper.entries[index])
+                        change()
                         entryPoint.wallpaperUpdater().refresh()
                     }
-                },
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        SectionDivider()
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // ── PHOTO SOURCES ──
-        SectionLabel(stringResource(R.string.photo_sources))
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = stringResource(R.string.photo_sources_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        folders.forEach { folder ->
-            FolderRow(
-                folder = folder,
-                onToggle = {
-                    originalFolders.putIfAbsent(folder.path, folder.isIncluded)
-                    onToggleFolder(folder.path, it)
-                },
-            )
-        }
-
-        if (onOpenDevTools != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-            SectionDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenDevTools)
-                    .padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.developer_tools),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    Unit
+                }
+                // Each style, drawn with what will be applied: the newest week. Before there is a
+                // week to show, the app's own five colours stand in.
+                val palette = remember(week, depth) { week?.at(depth, entryPoint.colorAggregator()) }
+                WallpaperStyles(
+                    colors = palette?.first ?: SamplePalette,
+                    weights = if (settings.weightedBands) palette?.second.orEmpty() else emptyList(),
+                    selected = settings.wallpaperStyle,
+                    onSelect = { style -> apply { settingsProvider.setWallpaperStyle(style) } },
                 )
-                Text("\u203A", style = MaterialTheme.typography.bodyMedium, color = LocalHuedTextFaint.current)
+                Spacer(modifier = Modifier.height(12.dp))
+                SwitchRow(stringResource(R.string.auto_wallpaper), settings.wallpaperFollowsWeek) { follows ->
+                    apply { settingsProvider.setWallpaperFollowsWeek(follows) }
+                }
+                // Where a wallpaper goes — the weekly one, and "use as wallpaper" on a share card.
+                val targets = WallpaperTarget.entries
+                ChoiceRow(
+                    title = stringResource(R.string.wallpaper_target),
+                    // Said only when it matters: this phone could not set one screen on its own.
+                    hint = if (settings.singleScreenWallpaperUnsupported) {
+                        stringResource(R.string.wallpaper_target_unsupported)
+                    } else {
+                        null
+                    },
+                    options = targets.map { stringResource(it.labelRes()) },
+                    selectedIndex = targets.indexOf(settings.wallpaperTarget),
+                    onSelect = { index -> apply { settingsProvider.setWallpaperTarget(targets[index]) } },
+                )
+            }
+
+            Section.NOTIFICATIONS -> NotesSection(notes, notificationsAllowed) { changed ->
+                scope.launch { settingsProvider.setNotePreferences(changed) }
             }
         }
-
-        // Footer
-        Spacer(modifier = Modifier.height(40.dp))
-        Text(
-            text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
-        )
         Spacer(modifier = Modifier.height(32.dp))
     }
 }
 
+/** The styles side by side, each a small picture of the wallpaper it makes; tapping one chooses it. */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextFaint.current)
-}
-
-@Composable
-private fun SectionDivider() {
-    HorizontalDivider(thickness = 0.5.dp, color = LocalHuedTextMuted.current.copy(alpha = 0.18f))
-}
-
-/** A setting: its name and a one-line explanation on the left, its control on the right. */
-@Composable
-private fun SettingRow(
-    title: String,
-    hint: String,
-    modifier: Modifier = Modifier,
-    control: @Composable () -> Unit,
+private fun WallpaperStyles(
+    colors: List<Color>,
+    weights: List<Float>,
+    selected: WallpaperStyle,
+    onSelect: (WallpaperStyle) -> Unit,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(hint, style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
+        WallpaperStyle.entries.forEach { style ->
+            val isSelected = style == selected
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = QuietFocus.Row,
+                        onClick = { onSelect(style) },
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                WallpaperPreview(colors, weights, style, Modifier.fillMaxWidth(), isSelected)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(style.labelRes()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
+                    maxLines = 1,
+                    // Five across: a large font gives way here rather than cut a name short.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize),
+                )
+            }
         }
-        control()
     }
 }
 
-@Composable
-private fun FolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit) {
-    val included = stringResource(R.string.cd_folder_included)
-    val excluded = stringResource(R.string.cd_folder_excluded)
-    val ink = MaterialTheme.colorScheme.onBackground
-    val faint = LocalHuedTextFaint.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = folder.isIncluded,
-                role = Role.Checkbox,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onToggle(it) }
-            .semantics { stateDescription = if (folder.isIncluded) included else excluded }
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // A ring that fills in when the folder is read. An excluded folder stays readable —
-        // struck through, not faded out.
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .border(1.dp, if (folder.isIncluded) ink else faint, CircleShape)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (folder.isIncluded) {
-                Text("\u2713", style = MaterialTheme.typography.labelSmall, color = ink)
-            }
-        }
-        Text(
-            text = folder.displayName,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (folder.isIncluded) ink else faint,
-            textDecoration = if (folder.isIncluded) null else TextDecoration.LineThrough,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp),
+/** The newest week and the colours kept from its photos, so a palette of any size can be drawn at once. */
+private class WeekSample(val palette: PeriodPaletteEntity, val photos: List<PaletteResultEntity>) {
+
+    /** Its colours and their shares, for a palette of [depth] colours. Null when there are none. */
+    fun at(depth: Int, aggregator: ColorAggregator): Pair<List<Color>, List<Float>>? {
+        val drawn = aggregator.aggregate(
+            photos, TimePeriod.WEEK, LocalDate.ofEpochDay(palette.startDate), LocalDate.ofEpochDay(palette.endDate), depth,
         )
-        Text(
-            text = pluralStringResource(R.plurals.images_count, folder.photoCount, folder.photoCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = faint,
-        )
+        val json = Json { ignoreUnknownKeys = true }
+        val colors = json.decodeFromString<List<String>>(drawn.colors).map { it.toComposeColor() }
+        val weights = drawn.colorWeights?.let { json.decodeFromString<List<Float>>(it) }.orEmpty()
+        return if (colors.isEmpty()) null else colors to weights
     }
+}
+
+private suspend fun SettingsEntryPoint.weekSample(): WeekSample? {
+    val palette = paletteRepository().getLatestPalette(TimePeriod.WEEK).first() ?: return null
+    fun millis(epochDay: Long) = LocalDate.ofEpochDay(epochDay).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    return WeekSample(palette, paletteRepository().getResultsForPeriod(millis(palette.startDate), millis(palette.endDate)))
+}
+
+internal fun WallpaperTarget.labelRes(): Int = when (this) {
+    WallpaperTarget.HOME -> R.string.wallpaper_target_home
+    WallpaperTarget.LOCK -> R.string.wallpaper_target_lock
+    WallpaperTarget.BOTH -> R.string.wallpaper_target_both
+}
+
+internal fun WallpaperStyle.labelRes(): Int = when (this) {
+    WallpaperStyle.STRIPES -> R.string.wallpaper_style_stripes
+    WallpaperStyle.BANDS -> R.string.wallpaper_style_bands
+    WallpaperStyle.BLOCKS -> R.string.wallpaper_style_blocks
+    WallpaperStyle.TILES -> R.string.wallpaper_style_tiles
+    WallpaperStyle.FRAMES -> R.string.wallpaper_style_frames
+}
+
+/** Whether notifications are allowed, re-read whenever the screen comes back from a system one. */
+@Composable
+private fun notificationsAllowed(permission: NotificationPermissionHelper): Boolean {
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumes++
+        onPauseOrDispose { }
+    }
+    return remember(resumes) { permission.notificationsAllowed() }
+}
+
+/** What the notifications row shows on the top level: the notes that are on, or "off". */
+@Composable
+private fun notificationsValue(preferences: NotePreferences, allowed: Boolean): String {
+    val on = listOfNotNull(
+        stringResource(R.string.note_weekly).takeIf { preferences.weekly },
+        stringResource(R.string.note_monthly).takeIf { preferences.monthly },
+        stringResource(R.string.note_yearly).takeIf { preferences.yearly },
+    )
+    return if (!allowed || on.isEmpty()) stringResource(R.string.off) else on.joinToString(", ")
+}
+
+/**
+ * Which notes to get: when a week, a month or a year is ready. Switching one on asks Android for
+ * permission if it has not been given; if it was refused, the app's notification settings open.
+ */
+@Composable
+private fun NotesSection(
+    preferences: NotePreferences,
+    allowed: Boolean,
+    onChange: (NotePreferences) -> Unit,
+) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Android stops showing its dialog after a refusal; the settings page still works.
+        if (!granted) openNotificationSettings(context)
+    }
+    val set = { changed: NotePreferences, turnedOn: Boolean ->
+        onChange(changed)
+        if (turnedOn && !allowed) {
+            // Given already, yet not allowed: they were switched off in Android's own settings.
+            val given = Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (given) openNotificationSettings(context) else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    // While notifications are not allowed every note is off, whatever was chosen before: switching
+    // one on then must not bring the others with it.
+    val shown = if (allowed) preferences else NotePreferences(weekly = false, monthly = false, yearly = false)
+    SwitchRow(stringResource(R.string.note_weekly), shown.weekly, stringResource(R.string.note_weekly_when)) { set(shown.copy(weekly = it), it) }
+    SwitchRow(stringResource(R.string.note_monthly), shown.monthly, stringResource(R.string.note_monthly_when)) { set(shown.copy(monthly = it), it) }
+    SwitchRow(stringResource(R.string.note_yearly), shown.yearly, stringResource(R.string.note_yearly_when)) { set(shown.copy(yearly = it), it) }
+}
+
+private fun openNotificationSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    }
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

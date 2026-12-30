@@ -1,33 +1,32 @@
 package app.hued.ui.main
 
+import androidx.core.net.toUri
+import app.hued.data.model.PeriodKey
+import app.hued.processing.FolderPath
+import app.hued.ui.insights.InsightsMath
 import android.content.Context
-import android.content.Intent
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.hued.R
-import app.hued.data.DevToolsSettingsProvider
-import app.hued.data.model.PermissionState
+import app.hued.data.SettingsStore
 import app.hued.data.model.ProcessingState
+import app.hued.data.local.entity.PeriodPaletteEntity
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
 import app.hued.processing.GalleryScanner
-import app.hued.processing.PermissionStateManager
+import app.hued.processing.GalleryProcessor
+import app.hued.processing.PhotoAccessManager
+import app.hued.processing.ProcessingMode
 import app.hued.processing.ProcessingService
 import app.hued.util.DateUtils
 import app.hued.util.toComposeColor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,10 +34,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -47,101 +47,105 @@ import javax.inject.Inject
 
 private val Context.dataStore by preferencesDataStore(name = "hued_prefs")
 private val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
-private val NOTIFICATION_NUDGE_DONE = booleanPreferencesKey("notification_nudge_done")
-private val RECAP_DISMISSED_YEAR = intPreferencesKey("recap_dismissed_year")
 
-// How many matching photos the colour sheet shows at most.
-private const val COLOR_SHEET_LIMIT = 60
-
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
+    private val savedState: androidx.lifecycle.SavedStateHandle,
     @ApplicationContext private val context: Context,
     private val paletteRepository: PaletteRepository,
-    private val permissionStateManager: PermissionStateManager,
+    private val accessManager: PhotoAccessManager,
     private val galleryScanner: GalleryScanner,
+    private val processor: GalleryProcessor,
+    private val photoWatch: app.hued.processing.PhotoWatch,
+    private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
-    private val devToolsSettingsProvider: DevToolsSettingsProvider,
-    private val notificationScheduler: app.hued.notification.NotificationScheduler,
-    private val notificationPermissionHelper: app.hued.notification.NotificationPermissionHelper,
+    private val mapper: PaletteUiMapper,
+    private val photoFinder: ColorPhotoFinder,
+    private val settingsStore: SettingsStore,
     private val colorAggregator: app.hued.processing.ColorAggregator,
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val _localState = MutableStateFlow(MainUiState())
+    // The period on show is saved with the screen's state, so the app comes back to the month
+    // it was on after being turned or closed in the background.
+    private val _localState = MutableStateFlow(MainUiState(activePeriod = savedPeriod(savedState[KEY_PERIOD])))
 
-    private val palettesFlow = _localState
-        .map { it.activePeriod }
-        .flatMapLatest { period -> paletteRepository.getAllPalettes(period) }
+    // Moves on when the app comes forward on a new day, so "this week" is never last week.
+    private val today = MutableStateFlow(LocalDate.now())
 
-    private val checkpointFlow = paletteRepository.observeCheckpoint()
-    private val devToolsFlow = devToolsSettingsProvider.settingsFlow
+    // The periods whose palettes have been named once. Only touched by the flow below.
+    private val namedPeriods = mutableSetOf<TimePeriod>()
+
+    // Every period's page. All three are kept, so that swiping to the next one shows it at once.
+    private val pagesFlow = combine(
+        paletteRepository.getAllPalettes(TimePeriod.WEEK),
+        paletteRepository.getAllPalettes(TimePeriod.MONTH),
+        paletteRepository.getAllPalettes(TimePeriod.YEAR),
+        today,
+    ) { weeks, months, years, day ->
+        val palettes = mapOf(TimePeriod.WEEK to weeks, TimePeriod.MONTH to months, TimePeriod.YEAR to years)
+        val build = { period: TimePeriod, shown: List<PeriodPaletteEntity> -> page(period, shown, day) }
+        palettes to build
+    }.transform { (palettes, build) ->
+        // Every colour of every palette has to be given its name, which for years of weeks takes
+        // long enough to see. The first time, what fits on screen comes first: the period on
+        // show, then the ones beside it. The rest follow; after that the names are remembered
+        // and all come at once.
+        val onShow = _localState.value.activePeriod
+        val order = listOf(onShow) + (TimePeriod.entries - onShow)
+        val pages = mutableMapOf<TimePeriod, PeriodPage>()
+        if (namedPeriods.isEmpty()) {
+            order.forEach { period ->
+                pages[period] = build(period, palettes.getValue(period).take(FIRST_SCREEN))
+                emit(pages.toMap())
+            }
+        }
+        order.forEach { period ->
+            pages[period] = build(period, palettes.getValue(period))
+            if (period !in namedPeriods) emit(pages.toMap())
+            namedPeriods += period
+        }
+        emit(pages.toMap())
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun page(
+        period: TimePeriod,
+        shown: List<PeriodPaletteEntity>,
+        day: LocalDate,
+    ): PeriodPage {
+        val palettes = shown.map { mapper.toUi(it, period, day) }
+        val current = palettes.firstOrNull()
+        return PeriodPage(
+            current = current,
+            history = palettes.drop(1),
+        )
+    }
+
+    // What has been done (the checkpoint) and what is being done right now (the progress).
+    private val processingFlow = combine(paletteRepository.observeCheckpoint(), processor.progress) { checkpoint, progress ->
+        checkpoint to progress
+    }
+    private val settingsFlow = settingsStore.settingsFlow
+
+    // The settings row shows this. It used to be counted from the list the photo access screen
+    // loads, so it read "0 folders" until that screen had been opened.
+    private val accessFlow = combine(accessManager.state, accessManager.folderCount) { access, folders ->
+        access to folders
+    }
 
     val uiState: StateFlow<MainUiState> = combine(
         _localState,
-        permissionStateManager.state,
-        palettesFlow,
-        checkpointFlow,
-        devToolsFlow,
-    ) { local, permState, palettes, checkpoint, devSettings ->
-        val paletteUiList = palettes.map { entity ->
-            val hexColors = json.decodeFromString<List<String>>(entity.colors)
-            val composeColors = hexColors.map { it.toComposeColor() }
-            val names = hexColors.map { colorNamer.getName(it) }
-            val date = LocalDate.ofEpochDay(entity.startDate)
-            val today = LocalDate.now()
-            val label = DateUtils.formatPeriod(local.activePeriod, date)
-            val isCurrentPeriod = entity.startDate == DateUtils.startOf(local.activePeriod, today).toEpochDay()
-            val weights = entity.colorWeights?.let {
-                try {
-                    json.decodeFromString<List<Float>>(it)
-                } catch (e: Exception) {
-                    android.util.Log.w("MainViewModel", "Failed to decode colorWeights for palette ${entity.id}", e)
-                    emptyList()
-                }
-            } ?: emptyList()
-
-            PeriodPaletteUi(
-                id = entity.id,
-                periodLabel = label,
-                colors = composeColors,
-                colorNames = names,
-                hexCodes = hexColors.map { it.uppercase() },
-                colorWeights = weights,
-                poeticDescription = entity.poeticDescription,
-                photoCount = entity.photoCount,
-                dominantColorName = colorNamer.getName(entity.dominantColor),
-                favoriteColor = colorNamer.getName(entity.dominantColor),
-                isCurrentPeriod = isCurrentPeriod,
-                startEpochDay = entity.startDate,
-                endEpochDay = entity.endDate,
-            )
-        }
-
-        val processingState = when {
-            checkpoint != null && !checkpoint.isComplete && !checkpoint.currentYearDone ->
-                ProcessingState.InitialProcessing(checkpoint.totalFound, checkpoint.totalProcessed)
-            checkpoint != null && !checkpoint.isComplete && checkpoint.currentYearDone ->
-                ProcessingState.UpdatingHistory(checkpoint.totalFound, checkpoint.totalProcessed)
-            checkpoint != null && checkpoint.isComplete -> ProcessingState.Ready
-            else -> local.processingState
-        }
-
-        val current = paletteUiList.firstOrNull()
-        val currentEntity = palettes.firstOrNull()
-        val delight = if (current != null && currentEntity != null) {
-            detectDelight(current.colors, LocalDate.ofEpochDay(currentEntity.startDate), local.activePeriod)
-        } else {
-            null
-        }
-
+        accessFlow,
+        pagesFlow,
+        processingFlow,
+        settingsFlow,
+    ) { local, (photoAccess, grantedFolderCount), pages, (checkpoint, progress), settings ->
         local.copy(
-            permissionState = permState,
-            processingState = processingState,
-            useWeightedBands = devSettings.weightedBands,
-            currentPalette = current,
-            history = paletteUiList.drop(1),
-            delightMessage = delight,
+            photoAccess = photoAccess,
+            grantedFolderCount = grantedFolderCount,
+            processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState),
+            useWeightedBands = settings.weightedBands,
+            pages = pages,
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
@@ -154,18 +158,9 @@ class MainViewModel @Inject constructor(
                 it.copy(
                     hasCompletedOnboarding = onboarded,
                     isInitialized = true,
-                    showNotificationNudge = prefs[NOTIFICATION_NUDGE_DONE] != true &&
-                        notificationPermissionHelper.shouldRequestPermission(),
-                    recapYear = recapYearOnOffer(LocalDate.now())
-                        ?.takeIf { year -> prefs[RECAP_DISMISSED_YEAR] != year },
                 )
             }
 
-            // After init, check for new folders & images if already onboarded with permissions
-            if (onboarded && permissionStateManager.state.value != PermissionState.NotRequested) {
-                backfillSeasons()
-                checkForUpdates()
-            }
         }
         // Load favorite color + detect patterns
         viewModelScope.launch {
@@ -175,18 +170,26 @@ class MainViewModel @Inject constructor(
                 _localState.update { it.copy(favoriteColorName = favName) }
             }
         }
-        // Recompute streak + on-this-day whenever a processing run completes (or on open).
+        // Recompute the year so far + a year ago whenever a processing run completes (or on open).
         viewModelScope.launch {
             paletteRepository.observeCheckpoint()
                 .map { it?.isComplete == true }
                 .distinctUntilChanged()
                 .collect { recomputeExtras() }
         }
+        // A catch-up leaves the checkpoint finished throughout, so also recompute when a run ends.
+        viewModelScope.launch {
+            processor.progress
+                .map { it == null }
+                .distinctUntilChanged()
+                .collect { idle -> if (idle) recomputeExtras() }
+        }
     }
 
     fun onEvent(event: MainEvent) {
         when (event) {
             is MainEvent.SelectPeriod -> {
+                savedState[KEY_PERIOD] = event.period.name
                 _localState.update { it.copy(activePeriod = event.period, expandedPeriodId = null) }
             }
             is MainEvent.ToggleExpand -> {
@@ -198,290 +201,226 @@ class MainViewModel @Inject constructor(
             is MainEvent.SharePalette -> {
                 sharePalette(event.paletteId)
             }
-            is MainEvent.PermissionGranted -> {
-                permissionStateManager.refresh()
-                startProcessing()
+            is MainEvent.AppResumed -> {
+                // Access can change while the app is away (system settings), so ask again; and
+                // photos taken meanwhile should be in the palettes by the time anyone looks.
+                today.value = LocalDate.now()
+                accessManager.refresh()
+                lookForNewPhotos()
             }
-            is MainEvent.PermissionDenied -> {
-                permissionStateManager.updateState(PermissionState.Denied)
+            is MainEvent.FolderPicked -> {
+                if (accessManager.addFolder(event.treeUri.toUri())) photoAccessChanged()
             }
-            is MainEvent.OnboardingComplete -> {
-                viewModelScope.launch {
-                    context.dataStore.edit { it[ONBOARDING_COMPLETE] = true }
-                    _localState.update { it.copy(hasCompletedOnboarding = true) }
+            is MainEvent.PhotosAllowed -> {
+                // Choosing the photos permission replaces any folders picked before: the two are
+                // alternatives, and granted folders would otherwise still take precedence.
+                accessManager.removeAllFolders()
+                photoAccessChanged()
+            }
+            is MainEvent.RemoveFolder -> {
+                accessManager.removeFolder(event.treeUri)
+                photoAccessChanged()
+            }
+            is MainEvent.OpenPhotoAccess -> {
+                // Sent whenever the screen appears, including when it is restored, so it must
+                // not forget folders left out since it was first opened.
+                viewModelScope.launch { loadPhotoAccess() }
+            }
+            is MainEvent.ClosePhotoAccess -> {
+                // Folders left out or put back take effect on the way out, in one pass.
+                if (leftOutChanged) {
+                    leftOutChanged = false
+                    ProcessingService.start(context, ProcessingMode.SYNC)
                 }
-            }
-            is MainEvent.RetryPermission -> {
-                // Handled by composable re-launching permission request
-            }
-            is MainEvent.ShowSettings -> {
-                viewModelScope.launch {
-                    loadFolders()
-                    _localState.update { it.copy(showSettings = true) }
-                }
-            }
-            is MainEvent.HideSettings -> {
-                _localState.update { it.copy(showSettings = false) }
             }
             is MainEvent.ToggleFolder -> {
+                leftOutChanged = true
                 viewModelScope.launch {
                     if (event.include) {
                         // Remove both the full path AND any default exclusion that matches
                         paletteRepository.removeExcludedFolder(event.path)
                         val excludedPaths = paletteRepository.getExcludedFolders()
-                        excludedPaths.filter { event.path.contains(it, ignoreCase = true) }
+                        excludedPaths.filter { FolderPath.covers(it, event.path) }
                             .forEach { paletteRepository.removeExcludedFolder(it) }
                     } else {
                         paletteRepository.addExcludedFolder(event.path)
                     }
-                    loadFolders()
+                    loadPhotoAccess()
                 }
             }
-            is MainEvent.ReprocessGallery -> {
+            is MainEvent.OpenPeriod -> {
+                onEvent(MainEvent.SelectPeriod(event.key.type))
                 viewModelScope.launch {
-                    // Always full reprocess: clear everything so settings take effect
-                    paletteRepository.clearCheckpoint()
-                    paletteRepository.deleteAllPalettes()
-                    paletteRepository.deleteAllResults()
-                    _localState.update {
-                        it.copy(
-                            showSettings = false,
-                            processingState = ProcessingState.InitialProcessing(0, 0),
-                        )
-                    }
-                    val intent = Intent(context, ProcessingService::class.java)
-                    ContextCompat.startForegroundService(context, intent)
+                    val page = uiState.mapNotNull { it.pages[event.key.type] }.first { it.current != null }
+                    val earlier = page.history.firstOrNull { it.startEpochDay == event.key.startEpochDay } ?: return@launch
+                    _localState.update { it.copy(expandedPeriodId = earlier.id) }
                 }
             }
-            is MainEvent.ToggleNewFolder -> {
-                _localState.update { state ->
-                    val updated = state.newFolders.map { folder ->
-                        if (folder.path == event.path) folder.copy(isIncluded = event.include)
-                        else folder
-                    }
-                    state.copy(newFolders = updated)
-                }
-            }
-            is MainEvent.ConfirmNewFolders -> {
-                viewModelScope.launch {
-                    val state = _localState.value
-                    // Exclude folders the user unchecked
-                    state.newFolders.filter { !it.isIncluded }.forEach { folder ->
-                        paletteRepository.addExcludedFolder(folder.path)
-                    }
-                    _localState.update { it.copy(showNewFoldersDialog = false, newFolders = emptyList()) }
-                    // Kick off incremental processing for newly included images
-                    startIncrementalProcessing()
+            is MainEvent.SetPaletteDepth -> {
+                changingDepth?.cancel()
+                changingDepth = viewModelScope.launch {
+                    settingsStore.setPaletteDepth(event.depth)
+                    // Should the app close before they are rebuilt, the next look finishes the job.
+                    settingsStore.setPalettesStale(true)
+                    // Several taps in a row are one change.
+                    delay(DEPTH_SETTLES_MILLIS)
+                    processor.rebuildStale()
+                    recomputeExtras()
                 }
             }
             is MainEvent.OpenColor -> openColor(event.paletteId, event.colorIndex)
             is MainEvent.CloseColor -> _localState.update { it.copy(colorSheet = null) }
-            is MainEvent.NotificationNudgeAnswered -> {
-                // Asked once. Whatever the answer, the card does not come back.
-                _localState.update { it.copy(showNotificationNudge = false) }
-                viewModelScope.launch { context.dataStore.edit { it[NOTIFICATION_NUDGE_DONE] = true } }
-            }
-            is MainEvent.DismissRecapCard -> {
-                val year = _localState.value.recapYear ?: return
-                _localState.update { it.copy(recapYear = null) }
-                viewModelScope.launch { context.dataStore.edit { it[RECAP_DISMISSED_YEAR] = year } }
-            }
-            is MainEvent.DismissNewFolders -> {
-                viewModelScope.launch {
-                    // Exclude all new folders if user dismisses
-                    val state = _localState.value
-                    state.newFolders.forEach { folder ->
-                        paletteRepository.addExcludedFolder(folder.path)
-                    }
-                    _localState.update { it.copy(showNewFoldersDialog = false, newFolders = emptyList()) }
+        }
+    }
+
+    // Whether a folder was left out or put back since the photo access screen opened.
+    private var leftOutChanged = false
+
+    /**
+     * What may be read has just changed, through one of Android's own pickers. Bring the palettes
+     * in line with it: read what is new in scope, drop what no longer is.
+     */
+    private fun photoAccessChanged() {
+        val access = accessManager.refresh()
+        if (access.canRead) {
+            viewModelScope.launch {
+                context.dataStore.edit { it[ONBOARDING_COMPLETE] = true }
+                _localState.update {
+                    it.copy(
+                        hasCompletedOnboarding = true,
+                        // Until the first run reports in, say that one has been asked for.
+                        processingState = ProcessingState.InitialProcessing(0, 0),
+                    )
                 }
+                ProcessingService.start(context, ProcessingMode.SYNC)
+                settingsStore.skipClosedWeek()
+                photoWatch.arm()
+                loadPhotoAccess()
             }
+        } else {
+            viewModelScope.launch { loadPhotoAccess() }
         }
     }
 
-    private suspend fun loadFolders() {
+    /** Everything the photo access screen lists: granted folders, and the folders inside the access. */
+    private suspend fun loadPhotoAccess() {
         val excludedPaths = paletteRepository.getExcludedFolders()
-        val deviceFolders = withContext(Dispatchers.IO) {
-            galleryScanner.discoverAllFolders()
-        }
-
-        // Only show folders that currently exist on the device
-        val deviceMap = deviceFolders.associate { it.path to it.imageCount }
-
-        val folderStates = deviceMap.keys.map { path ->
-            val displayName = path.substringAfterLast("/").ifEmpty { path }
-            app.hued.ui.folders.FolderUiState(
-                path = path,
-                displayName = displayName,
-                photoCount = deviceMap[path] ?: 0,
-                isIncluded = excludedPaths.none { path.contains(it, ignoreCase = true) },
+        val images = withContext(Dispatchers.IO) { galleryScanner.scan().images }
+        val granted = accessManager.folders().map { folder ->
+            GrantedFolderUi(
+                treeUri = folder.treeUri,
+                name = folder.name,
+                // Photos found under a granted folder carry its tree in their own address.
+                photoCount = images.count { it.uri.startsWith(folder.treeUri) },
             )
-        }.sortedByDescending { it.photoCount }
-
-        _localState.update { it.copy(folders = folderStates) }
-    }
-
-    private fun startProcessing() {
-        _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
-        val intent = Intent(context, ProcessingService::class.java)
-        ContextCompat.startForegroundService(context, intent)
-        // Schedule weekly Monday notifications
-        notificationScheduler.scheduleWeeklyRefresh()
+        }
+        val folderStates = galleryScanner.folders(images).map { folder ->
+            app.hued.ui.folders.FolderUiState(
+                path = folder.path,
+                displayName = folder.path.substringAfterLast("/").ifEmpty { folder.path },
+                photoCount = folder.imageCount,
+                isIncluded = excludedPaths.none { FolderPath.covers(it, folder.path) },
+            )
+        }
+        _localState.update { it.copy(grantedFolders = granted, folders = folderStates) }
     }
 
     private fun sharePalette(paletteId: Long) {
-        val state = uiState.value
-        val palette = if (state.currentPalette?.id == paletteId) state.currentPalette
-            else state.history.find { it.id == paletteId }
-            ?: return
-
-        viewModelScope.launch {
-            _localState.update {
-                it.copy(shareTarget = palette, shareTargetPeriod = state.activePeriod)
-            }
-        }
+        val (period, palette) = uiState.value.find(paletteId) ?: return
+        _localState.update { it.copy(shareTarget = palette, shareTargetPeriod = period) }
     }
 
     fun clearShareTarget() {
         _localState.update { it.copy(shareTarget = null, shareTargetPeriod = null) }
     }
 
-    private suspend fun checkForUpdates() {
-        val allDeviceFolders = withContext(Dispatchers.IO) {
-            galleryScanner.discoverAllFolders()
-        }
-        val excludedPaths = withContext(Dispatchers.IO) {
-            paletteRepository.getExcludedFolders()
-        }
-        val knownFolders = withContext(Dispatchers.IO) {
-            paletteRepository.getFolderCounts().map { it.folderPath }.toSet()
-        }
-
-        // Folders on device that we haven't seen and aren't already excluded
-        val newFolders = allDeviceFolders.filter { folder ->
-            folder.path !in knownFolders &&
-                excludedPaths.none { folder.path.contains(it, ignoreCase = true) }
-        }
-
-        if (newFolders.isNotEmpty()) {
-            val folderStates = newFolders.map { folder ->
-                app.hued.ui.folders.FolderUiState(
-                    path = folder.path,
-                    displayName = folder.path.substringAfterLast("/").ifEmpty { folder.path },
-                    photoCount = folder.imageCount,
-                    isIncluded = true,
-                )
-            }
-            _localState.update {
-                it.copy(newFolders = folderStates, showNewFoldersDialog = true)
-            }
-        } else {
-            // No new folders — check if there are actually new images before starting service
-            val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
-            // scanGallery() filters on DATE_ADDED, so it needs the DATE_ADDED watermark. Passing
-            // lastTimestamp (a DATE_TAKEN value) compared two different clocks: photos whose
-            // DATE_TAKEN is older than their DATE_ADDED (imports, restored backups) looked "new"
-            // forever, so every launch kicked off a pointless processing run.
-            val sinceDateAdded = checkpoint?.lastDateAdded ?: 0L
-            val excludedFolders = withContext(Dispatchers.IO) { paletteRepository.getExcludedFolders() }
-            val newImages = withContext(Dispatchers.IO) {
-                galleryScanner.scanGallery(excludedFolders, sinceDateAdded)
-            }
-            if (newImages.isNotEmpty()) {
-                startIncrementalProcessing()
-            }
-        }
-    }
-
-    private fun startIncrementalProcessing() {
-        val intent = Intent(context, ProcessingService::class.java)
-        ContextCompat.startForegroundService(context, intent)
-    }
+    private var changingDepth: kotlinx.coroutines.Job? = null
+    private var lookingForPhotos: kotlinx.coroutines.Job? = null
+    private var lastFullLookAt = 0L
 
     /**
-     * Installs from before the season view have photos read but no season palettes. Build them
-     * once from what is already stored, so the season tab is not empty until the next full re-read.
+     * Called every time the app comes to the front. Usually costs one number: Android keeps a
+     * counter that moves whenever the photo library changes, and if it has not moved since the
+     * last look there is nothing to do. Otherwise the library is compared with what has been read
+     * and a run is started only if something is new or gone — it reads just the new photos, rebuilds the
+     * palettes they belong to and re-applies the widgets and the wallpaper.
      */
-    private suspend fun backfillSeasons() = withContext(Dispatchers.Default) {
-        try {
-            if (paletteRepository.getAllPalettes(TimePeriod.SEASON).first().isNotEmpty()) return@withContext
-            val oldestMonth = paletteRepository.getAllPalettes(TimePeriod.MONTH).first()
-                .minOfOrNull { it.startDate } ?: return@withContext
-            val depth = devToolsSettingsProvider.getCurrent().paletteDepth
-            val zone = java.time.ZoneId.systemDefault()
-            val last = DateUtils.startOfSeason(LocalDate.now())
-            var start = DateUtils.startOfSeason(LocalDate.ofEpochDay(oldestMonth))
-            while (!start.isAfter(last)) {
-                val end = start.plusMonths(3)
-                val results = paletteRepository.getResultsForPeriod(
-                    start.atStartOfDay(zone).toInstant().toEpochMilli(),
-                    end.atStartOfDay(zone).toInstant().toEpochMilli(),
-                )
-                if (results.isNotEmpty()) {
-                    paletteRepository.savePalette(colorAggregator.aggregate(results, TimePeriod.SEASON, start, end, depth))
-                }
-                start = end
+    private fun lookForNewPhotos() {
+        if (lookingForPhotos?.isActive == true) return
+        lookingForPhotos = viewModelScope.launch {
+            if (!accessManager.state.value.canRead || processor.progress.value != null) return@launch
+            val generation = photoWatch.libraryGeneration()
+            // Where Android cannot say whether the library changed (before Android 11, or a
+            // folder on storage it does not index), the only way to know is to look through it
+            // all. That is not worth doing every time the app comes forward, so it is done at
+            // most once every few minutes; the background watch covers the time between.
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (generation == null && lastFullLookAt != 0L && now - lastFullLookAt < FULL_LOOK_EVERY_MILLIS) {
+                surfaces.refresh()
+                return@launch
             }
-        } catch (e: Exception) {
-            android.util.Log.w("MainViewModel", "Season backfill failed", e)
+            if (generation == null) lastFullLookAt = now
+            val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
+            // Palettes that a cut-off run or a changed setting left half rebuilt.
+            if (checkpoint?.isComplete == true) processor.rebuildStale()
+            when {
+                // An unfinished checkpoint is a first read that was interrupted: carry on with it.
+                checkpoint?.isComplete != true -> {
+                    // Or the very first one, when access was given in Android's own settings.
+                    if (checkpoint == null) {
+                        settingsStore.skipClosedWeek()
+                        photoWatch.arm()
+                    }
+                    ProcessingService.start(context)
+                }
+                photoWatch.unchangedSince(generation) -> {
+                    // Nothing new to read. Still make sure the widgets and the wallpaper show the
+                    // newest palette — a no-op unless an earlier attempt to set them failed, or a
+                    // new week began.
+                    surfaces.refresh()
+                    return@launch
+                }
+                processor.needsRun() -> ProcessingService.start(context)
+                else -> surfaces.refresh()
+            }
+            photoWatch.remember(generation)
         }
     }
 
-    /** Recompute the streak count and the "a year ago" palettes for the week and the month. */
+    /** Recompute the year so far and the "a year ago" palettes for the week and the month. */
     private suspend fun recomputeExtras() {
         val today = LocalDate.now()
-        val weekStarts = withContext(Dispatchers.IO) { paletteRepository.getWeekStartDates() }.toHashSet()
-        val streak = computeStreak(weekStarts, today)
+        val weeks = withContext(Dispatchers.IO) { paletteRepository.getAllPalettes(TimePeriod.WEEK).first() }
+        val thisWeek = DateUtils.startOfWeek(today)
+        // The year so far, one stripe a week, for the band on the home screen.
+        val firstWeek = DateUtils.startOfWeek(LocalDate.of(today.year, 1, 1))
+        val yearStripes = InsightsMath.stripes(
+            weeks.associate { it.startDate to it.dominantColor.toComposeColor() },
+            firstWeek,
+            thisWeek,
+        )
 
         val yearAgo = buildMap {
             yearAgoPalette(TimePeriod.WEEK, DateUtils.startOfWeek(today).minusWeeks(52))?.let { put(TimePeriod.WEEK, it) }
             yearAgoPalette(TimePeriod.MONTH, DateUtils.startOfMonth(today).minusYears(1))?.let { put(TimePeriod.MONTH, it) }
-            yearAgoPalette(TimePeriod.SEASON, DateUtils.startOfSeason(today).minusYears(1))?.let { put(TimePeriod.SEASON, it) }
         }
 
-        _localState.update { it.copy(streakWeeks = streak, yearAgo = yearAgo) }
+        _localState.update { it.copy(yearAgo = yearAgo, yearStripes = yearStripes, recapYears = recapYears(weeks.map { w -> w.startDate })) }
     }
 
     private suspend fun yearAgoPalette(period: TimePeriod, start: LocalDate): PeriodPaletteUi? {
         val entity = withContext(Dispatchers.IO) {
             paletteRepository.getPaletteByStart(period, start.toEpochDay())
         } ?: return null
-        val hex = try {
-            json.decodeFromString<List<String>>(entity.colors)
-        } catch (e: Exception) {
-            emptyList()
-        }
-        return PeriodPaletteUi(
-            id = entity.id,
-            periodLabel = DateUtils.formatPeriod(period, start),
-            colors = hex.map { it.toComposeColor() },
-            colorNames = hex.map { colorNamer.getName(it) },
-            hexCodes = hex.map { it.uppercase() },
-            poeticDescription = entity.poeticDescription,
-            photoCount = entity.photoCount,
-            dominantColorName = colorNamer.getName(entity.dominantColor),
-            startEpochDay = entity.startDate,
-            endEpochDay = entity.endDate,
-        )
-    }
-
-    /**
-     * The recap is offered from mid-December (for the year ending) through January (for the year
-     * just ended). Outside that window it lives only on the insights screen.
-     */
-    private fun recapYearOnOffer(today: LocalDate): Int? = when {
-        today.monthValue == 12 && today.dayOfMonth >= 15 -> today.year
-        today.monthValue == 1 -> today.year - 1
-        else -> null
+        return mapper.toUi(entity, period, today = LocalDate.now())
     }
 
     /** Opens the colour sheet for one band, then finds the photos of that period that contain it. */
     private fun openColor(paletteId: Long, colorIndex: Int) {
         val state = uiState.value
-        val palette = listOfNotNull(state.currentPalette)
-            .plus(state.yearAgo.values)
-            .plus(state.history)
-            .firstOrNull { it.id == paletteId } ?: return
+        val palette = state.find(paletteId)?.second
+            ?: state.yearAgo.values.firstOrNull { it.id == paletteId }
+            ?: return
         val color = palette.colors.getOrNull(colorIndex) ?: return
 
         _localState.update {
@@ -496,24 +435,12 @@ class MainViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val uris = withContext(Dispatchers.Default) {
-                val zone = java.time.ZoneId.systemDefault()
-                val start = LocalDate.ofEpochDay(palette.startEpochDay).atStartOfDay(zone).toInstant().toEpochMilli()
-                val end = LocalDate.ofEpochDay(palette.endEpochDay).atStartOfDay(zone).toInstant().toEpochMilli()
-                paletteRepository.getResultsForPeriod(start, end)
-                    .asSequence()
-                    .filter { result ->
-                        val photoColors = try {
-                            json.decodeFromString<List<String>>(result.colors).map { it.toComposeColor() }
-                        } catch (e: Exception) {
-                            emptyList()
-                        }
-                        PaletteMath.containsColor(photoColors, color)
-                    }
-                    .take(COLOR_SHEET_LIMIT)
-                    .map { it.imageUri }
-                    .toList()
-            }
+            val zone = java.time.ZoneId.systemDefault()
+            val uris = photoFinder.photosWith(
+                color = color,
+                startMillis = LocalDate.ofEpochDay(palette.startEpochDay).atStartOfDay(zone).toInstant().toEpochMilli(),
+                endMillis = LocalDate.ofEpochDay(palette.endEpochDay).atStartOfDay(zone).toInstant().toEpochMilli(),
+            )
             // Only fill in the sheet that asked: the user may have closed it or opened another.
             _localState.update { current ->
                 val sheet = current.colorSheet
@@ -526,60 +453,12 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    /** Consecutive ISO weeks (ending at the current week, with a one-week grace) that captured color. */
-    private fun computeStreak(weekStartDays: Set<Long>, today: LocalDate): Int {
-        if (weekStartDays.isEmpty()) return 0
-        var cursor = DateUtils.startOfWeek(today)
-        // Grace: the current week may not have photos yet — start from last week if so.
-        if (cursor.toEpochDay() !in weekStartDays) {
-            cursor = cursor.minusWeeks(1)
-        }
-        var streak = 0
-        while (cursor.toEpochDay() in weekStartDays) {
-            streak++
-            cursor = cursor.minusWeeks(1)
-        }
-        return streak
-    }
+    private companion object {
+        const val KEY_PERIOD = "period"
 
-    /** A gentle, optional observation about the current palette. Returns null when nothing stands out. */
-    private fun detectDelight(colors: List<Color>, startDate: LocalDate, period: TimePeriod): String? {
-        if (period == TimePeriod.WEEK && startDate.monthValue == 1 && startDate.dayOfMonth <= 7) {
-            return context.getString(R.string.delight_new_year)
-        }
-        if (colors.size < 3) return null
-        val word = periodWord(period)
-        return try {
-            val hsls = colors.map { c ->
-                FloatArray(3).also { ColorUtils.colorToHSL(c.toArgb(), it) }
-            }
-            val saturated = hsls.filter { it[1] >= 0.15f && it[2] in 0.12f..0.90f }
-            when {
-                saturated.size <= 1 -> context.getString(R.string.delight_neutral, word)
-                saturated.size >= 3 -> {
-                    val hues = saturated.map { it[0] }.sorted()
-                    var maxGap = 360f - (hues.last() - hues.first())
-                    for (i in 1 until hues.size) {
-                        maxGap = maxOf(maxGap, hues[i] - hues[i - 1])
-                    }
-                    val arc = 360f - maxGap // angular span the hues occupy
-                    when {
-                        arc <= 45f -> context.getString(R.string.delight_monochrome, word)
-                        arc >= 300f -> context.getString(R.string.delight_rainbow, word)
-                        else -> null
-                    }
-                }
-                else -> null
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun periodWord(period: TimePeriod): String = when (period) {
-        TimePeriod.WEEK -> context.getString(R.string.period_week)
-        TimePeriod.MONTH -> context.getString(R.string.period_month)
-        TimePeriod.SEASON -> context.getString(R.string.period_season)
-        TimePeriod.YEAR -> context.getString(R.string.period_year)
+        // The newest palette and the few rows under it that can be seen without scrolling.
+        const val FIRST_SCREEN = 6
+        const val DEPTH_SETTLES_MILLIS = 600L
+        const val FULL_LOOK_EVERY_MILLIS = 5 * 60 * 1000L
     }
 }

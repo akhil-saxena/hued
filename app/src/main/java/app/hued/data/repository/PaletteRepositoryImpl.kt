@@ -1,7 +1,6 @@
 package app.hued.data.repository
 
 import app.hued.data.local.dao.ExcludedFolderDao
-import app.hued.data.local.dao.FolderCount
 import app.hued.data.local.dao.PaletteResultDao
 import app.hued.data.local.dao.PeriodPaletteDao
 import app.hued.data.local.dao.ProcessingCheckpointDao
@@ -50,6 +49,9 @@ class PaletteRepositoryImpl @Inject constructor(
     override suspend fun savePaletteResult(result: PaletteResultEntity) =
         paletteResultDao.insert(result)
 
+    override suspend fun savePaletteResults(results: List<PaletteResultEntity>) =
+        paletteResultDao.insertAll(results)
+
     override suspend fun getResultsForPeriod(
         startTimestamp: Long,
         endTimestamp: Long,
@@ -61,9 +63,6 @@ class PaletteRepositoryImpl @Inject constructor(
 
     override suspend fun getFavoriteColor(): String? =
         periodPaletteDao.getFavoriteColor()
-
-    override fun getTotalResultCount(): Flow<Int> =
-        paletteResultDao.getTotalCount()
 
     override suspend fun getCheckpoint(): ProcessingCheckpointEntity? =
         processingCheckpointDao.getCheckpoint()
@@ -77,14 +76,15 @@ class PaletteRepositoryImpl @Inject constructor(
     override suspend fun clearCheckpoint() =
         processingCheckpointDao.clear()
 
-    override suspend fun getPhotoCountForPeriod(startEpochDay: Long, endEpochDay: Long): Int =
-        periodPaletteDao.getPhotoCountForPeriod(startEpochDay, endEpochDay)
-
     override suspend fun deleteAllResults() =
         paletteResultDao.deleteAll()
 
-    override suspend fun getFolderCounts(): List<FolderCount> =
-        paletteResultDao.getFolderCounts()
+    override suspend fun getReadImageUris(): List<String> =
+        paletteResultDao.getAllImageUris()
+
+    // In batches: SQLite limits how many values one statement may bind.
+    override suspend fun deleteResults(uris: Collection<String>) =
+        uris.chunked(500).forEach { paletteResultDao.deleteByUris(it) }
 
     override fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>> =
         excludedFolderDao.getAll()

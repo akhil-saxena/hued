@@ -24,22 +24,6 @@ object DateUtils {
     fun endOfMonth(date: LocalDate = LocalDate.now()): LocalDate =
         date.withDayOfMonth(1).plusMonths(1)
 
-    fun startOfSeason(date: LocalDate = LocalDate.now()): LocalDate {
-        val seasonStart = when (date.month) {
-            Month.DECEMBER, Month.JANUARY, Month.FEBRUARY -> Month.DECEMBER
-            Month.MARCH, Month.APRIL, Month.MAY -> Month.MARCH
-            Month.JUNE, Month.JULY, Month.AUGUST -> Month.JUNE
-            Month.SEPTEMBER, Month.OCTOBER, Month.NOVEMBER -> Month.SEPTEMBER
-        }
-        val year = if (date.month == Month.DECEMBER) date.year else {
-            if (seasonStart == Month.DECEMBER) date.year - 1 else date.year
-        }
-        return LocalDate.of(year, seasonStart, 1)
-    }
-
-    fun endOfSeason(date: LocalDate = LocalDate.now()): LocalDate =
-        startOfSeason(date).plusMonths(3)
-
     fun startOfYear(date: LocalDate = LocalDate.now()): LocalDate =
         LocalDate.of(date.year, 1, 1)
 
@@ -49,33 +33,33 @@ object DateUtils {
     fun formatMonth(date: LocalDate): String =
         "${date.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${date.year}"
 
-    /**
-     * Seasons are the meteorological ones of the northern hemisphere (winter is December to
-     * February). A winter spans two years, so it is named for both: "Winter 2026–27".
-     */
-    fun formatSeason(date: LocalDate): String {
-        val start = startOfSeason(date)
-        return when (start.month) {
-            Month.DECEMBER -> "Winter ${start.year}–${String.format(java.util.Locale.US, "%02d", (start.year + 1) % 100)}"
-            Month.MARCH -> "Spring ${start.year}"
-            Month.JUNE -> "Summer ${start.year}"
-            else -> "Autumn ${start.year}"
-        }
-    }
-
     /** The label of [date]'s period at the given grain. */
     fun formatPeriod(period: app.hued.data.model.TimePeriod, date: LocalDate): String = when (period) {
         app.hued.data.model.TimePeriod.WEEK -> formatWeek(date)
         app.hued.data.model.TimePeriod.MONTH -> formatMonth(date)
-        app.hued.data.model.TimePeriod.SEASON -> formatSeason(date)
         app.hued.data.model.TimePeriod.YEAR -> "${date.year}"
+    }
+
+    /**
+     * [formatPeriod] for a screen, where this year goes without saying: "10–16 August", "August".
+     * A week keeps its year when it touches another one, unless it is the week [today] is in. What
+     * leaves the app (a shared card, copied text) uses the full label.
+     */
+    fun formatPeriodShort(period: app.hued.data.model.TimePeriod, date: LocalDate, today: LocalDate): String {
+        val full = formatPeriod(period, date)
+        val plain = when (period) {
+            app.hued.data.model.TimePeriod.WEEK ->
+                (date.year == today.year && date.plusDays(6).year == today.year) || startOfWeek(today) == date
+            app.hued.data.model.TimePeriod.MONTH -> date.year == today.year
+            app.hued.data.model.TimePeriod.YEAR -> false
+        }
+        return if (plain) full.substringBeforeLast(' ') else full
     }
 
     /** The first day of [date]'s period at the given grain. */
     fun startOf(period: app.hued.data.model.TimePeriod, date: LocalDate = LocalDate.now()): LocalDate = when (period) {
         app.hued.data.model.TimePeriod.WEEK -> startOfWeek(date)
         app.hued.data.model.TimePeriod.MONTH -> startOfMonth(date)
-        app.hued.data.model.TimePeriod.SEASON -> startOfSeason(date)
         app.hued.data.model.TimePeriod.YEAR -> startOfYear(date)
     }
 

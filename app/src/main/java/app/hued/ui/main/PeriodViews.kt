@@ -1,0 +1,325 @@
+package app.hued.ui.main
+
+import app.hued.ui.components.QuietFocus
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import app.hued.ui.theme.HuedRadius
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.hued.R
+import app.hued.data.model.TimePeriod
+import app.hued.ui.components.LineWithActions
+import app.hued.ui.components.Gap
+import app.hued.ui.components.PaletteStrip
+import app.hued.ui.components.withText
+import app.hued.ui.components.PillButton
+import app.hued.ui.components.opensAndCloses
+import app.hued.ui.theme.LocalHuedTextFaint
+import app.hued.ui.theme.LocalHuedTextMuted
+
+// How a week, a month or a year is drawn on home: the hero, "a year ago", and earlier rows.
+
+@Composable
+internal fun Hero(
+    palette: PeriodPaletteUi,
+    period: TimePeriod,
+    height: Dp,
+    state: MainUiState,
+    onOpenColor: (index: Int) -> Unit,
+    onShare: () -> Unit,
+) {
+    // Only claim "this week/month/year" when the hero palette actually covers the live period.
+    // Otherwise the newest data is older, so say "most recent" instead.
+    val periodWord = if (palette.isCurrentPeriod) {
+        when (period) {
+            TimePeriod.WEEK -> stringResource(R.string.this_week)
+            TimePeriod.MONTH -> stringResource(R.string.this_month)
+            TimePeriod.YEAR -> stringResource(R.string.this_year)
+        }
+    } else {
+        stringResource(R.string.most_recent)
+    }
+    val eyebrow = if (palette.photoCount > 0) {
+        stringResource(
+            R.string.eyebrow_with_count,
+            periodWord,
+            pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
+        )
+    } else {
+        periodWord
+    }
+
+    Text(
+        text = eyebrow,
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalHuedTextMuted.current,
+    )
+    Gap(10.dp)
+
+    // The palette is the screen: a tall strip whose bands name themselves. Tap a band for that
+    // colour and its photos; press and hold to copy the whole palette.
+    val context = LocalContext.current
+    val copied = stringResource(R.string.copied_palette)
+    PaletteStrip(
+        colors = palette.colors,
+        height = height,
+        cornerRadius = HuedRadius.medium,
+        colorNames = palette.colorNames,
+        colorWeights = palette.colorWeights,
+        useWeightedBands = state.useWeightedBands,
+        bandLabels = palette.colorNames,
+        onBandClick = onOpenColor,
+        onBandClickLabel = stringResource(R.string.cd_open_color),
+        onLongClick = {
+            copyToClipboard(
+                context,
+                PaletteMath.asText(palette.periodLabel, palette.colorNames),
+                copied,
+            )
+        },
+        onLongClickLabel = stringResource(R.string.cd_copy_palette),
+    )
+    Gap(18.dp)
+
+    Text(
+        text = palette.shortLabel,
+        style = MaterialTheme.typography.displaySmall,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() },
+    )
+    Gap(4.dp)
+    LineWithActions(
+        words = {
+            Text(
+                text = palette.poeticDescription,
+                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                color = LocalHuedTextMuted.current,
+            )
+        },
+        actions = {
+            PillButton(
+                text = stringResource(R.string.share),
+                onClick = onShare,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        },
+    )
+    Gap(24.dp)
+}
+
+/** The recap of a year, and how to open it. */
+internal class RecapLink(val year: Int, val open: () -> Unit)
+
+/**
+ * The same week or month a year back. Closed it is a slim strip with one line on how the mood has
+ * moved; a tap opens it into a labelled strip like the hero.
+ */
+@Composable
+internal fun YearAgo(
+    then: PeriodPaletteUi,
+    now: PeriodPaletteUi?,
+    period: TimePeriod,
+    isOpen: Boolean,
+    onToggle: () -> Unit,
+    onOpenColor: (index: Int) -> Unit,
+) {
+    val stripHeight by animateDpAsState(if (isOpen) 168.dp else 32.dp, tween(280), label = "yearAgo")
+    val periodWord = stringResource(
+        when (period) {
+            TimePeriod.WEEK -> R.string.period_week
+            TimePeriod.MONTH -> R.string.period_month
+            TimePeriod.YEAR -> R.string.period_year
+        },
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = QuietFocus.Row,
+                onClick = onToggle,
+            )
+            .opensAndCloses(isOpen, onToggle),
+    ) {
+        // At large font sizes the date goes under the heading instead of being squeezed beside it.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.year_ago, periodWord),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalHuedTextFaint.current,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+            Text(
+                text = then.shortLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextFaint.current,
+            )
+        }
+        Gap(10.dp)
+        PaletteStrip(
+            colors = then.colors,
+            height = stripHeight,
+            labelHeight = 168.dp,
+            colorNames = then.colorNames,
+            cornerRadius = HuedRadius.small,
+            bandLabels = if (isOpen) then.colorNames else emptyList(),
+            onBandClick = if (isOpen) onOpenColor else null,
+            onBandClickLabel = stringResource(R.string.cd_open_color),
+        )
+        Gap(8.dp)
+        if (now != null) {
+            val comparison = when (PaletteMath.compare(now.colors, then.colors)) {
+                Comparison.WARMER -> R.string.compare_warmer
+                Comparison.COOLER -> R.string.compare_cooler
+                Comparison.BRIGHTER -> R.string.compare_brighter
+                Comparison.SOFTER -> R.string.compare_softer
+                Comparison.SIMILAR -> R.string.compare_similar
+            }
+            Text(
+                text = stringResource(comparison, periodWord),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        // One line: how it compares, or, with nothing to compare it to, its own.
+        if (now == null && then.poeticDescription.isNotBlank()) {
+            Text(
+                text = then.poeticDescription,
+                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                color = LocalHuedTextMuted.current,
+            )
+        }
+        Gap(28.dp)
+    }
+}
+
+@Composable
+internal fun HistoryRow(
+    palette: PeriodPaletteUi,
+    isExpanded: Boolean,
+    useWeightedBands: Boolean,
+    onToggle: () -> Unit,
+    onOpenColor: (index: Int) -> Unit,
+    onShare: () -> Unit,
+    // Given for a year that can be looked back on.
+    onRecap: RecapLink? = null,
+) {
+    val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = QuietFocus.Row,
+                onClick = onToggle,
+            )
+            .opensAndCloses(isExpanded, onToggle)
+            .padding(vertical = 9.dp.withText()),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = palette.shortLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isExpanded) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
+            // Closed, a row is its dates and its colours; the rest is there once it is opened.
+            if (isExpanded && palette.photoCount > 0) {
+                Text(
+                    text = pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalHuedTextFaint.current,
+                )
+            }
+        }
+        Gap(6.dp)
+        PaletteStrip(
+            colors = palette.colors,
+            height = stripHeight,
+            labelHeight = 168.dp,
+            colorNames = palette.colorNames,
+            colorWeights = palette.colorWeights,
+            useWeightedBands = useWeightedBands && isExpanded,
+            cornerRadius = HuedRadius.small,
+            // Opening a row turns it into a small version of the hero.
+            bandLabels = if (isExpanded) palette.colorNames else emptyList(),
+            // Closed, a tap anywhere opens the row; open, each band is its own button.
+            onBandClick = if (isExpanded) onOpenColor else null,
+            onBandClickLabel = stringResource(R.string.cd_open_color),
+        )
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(tween(280)) + fadeIn(tween(280, delayMillis = 80)),
+            exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+        ) {
+            Column(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
+                LineWithActions(
+                    words = {
+                        Text(
+                            text = palette.poeticDescription,
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = LocalHuedTextMuted.current,
+                        )
+                    },
+                    actions = {
+                        PillButton(
+                            text = stringResource(R.string.share),
+                            onClick = onShare,
+                            color = LocalHuedTextMuted.current,
+                        )
+                    },
+                )
+                onRecap?.let { recap ->
+                    PillButton(
+                        text = stringResource(R.string.recap_open, recap.year),
+                        onClick = recap.open,
+                        color = LocalHuedTextMuted.current,
+                    )
+                }
+            }
+        }
+    }
+}

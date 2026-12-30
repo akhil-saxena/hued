@@ -26,8 +26,8 @@ android {
         // 24, not lower: Play's automatic protection refuses bundles below Android 7.0.
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.2.0"
+        versionCode = 12
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -146,6 +146,10 @@ dependencies {
 
     // Palette API
     implementation(libs.palette)
+
+    // Capture dates of photos read through a granted folder. The platform class of the same
+    // name is not kept up to date on older Android versions.
+    implementation(libs.exifinterface)
 
     // Kotlin Serialization
     implementation(libs.kotlinx.serialization.json)

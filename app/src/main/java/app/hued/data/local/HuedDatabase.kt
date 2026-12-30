@@ -21,7 +21,7 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
         ProcessingCheckpointEntity::class,
         ExcludedFolderEntity::class,
     ],
-    version = 5,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -69,7 +69,42 @@ abstract class HuedDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        // Kept as constants so a unit test can hold them against the exported schema.
+        const val CREATE_PERIOD_NAME =
+            "CREATE TABLE IF NOT EXISTS `PeriodName` (`periodType` TEXT NOT NULL, `startDate` INTEGER NOT NULL, " +
+                "`name` TEXT NOT NULL, PRIMARY KEY(`periodType`, `startDate`))"
+        const val CREATE_COLLECTION =
+            "CREATE TABLE IF NOT EXISTS `Collection` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `folderPath` TEXT, " +
+                "`createdAt` INTEGER NOT NULL)"
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Two new tables — names for periods, and saved collections. Nothing existing is
+                // touched, so every palette and every photo's colours carry over as they are.
+                db.execSQL(CREATE_PERIOD_NAME)
+                db.execSQL(CREATE_COLLECTION)
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Collections were taken out again before they were ever released.
+                db.execSQL("DROP TABLE IF EXISTS Collection")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // So were names for periods.
+                db.execSQL("DROP TABLE IF EXISTS PeriodName")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+            MIGRATION_7_8,
+        )
     }
 
     abstract fun paletteResultDao(): PaletteResultDao

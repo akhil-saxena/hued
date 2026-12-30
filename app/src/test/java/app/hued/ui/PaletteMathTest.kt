@@ -65,10 +65,10 @@ class PaletteMathTest {
     }
 
     @Test
-    fun `a palette copies as a title and one name-and-code line per colour`() {
+    fun `a palette copies as a title and one name per line`() {
         assertEquals(
-            "10–16 August 2026\nToad King  #3E6B52\nOctober  #CB712D",
-            PaletteMath.asText("10–16 August 2026", listOf("Toad King", "October"), listOf("#3E6B52", "#CB712D")),
+            "10–16 August 2026\nToad King\nOctober",
+            PaletteMath.asText("10–16 August 2026", listOf("Toad King", "October")),
         )
     }
 
@@ -88,11 +88,17 @@ class PaletteMathTest {
 
         @Test
         fun `a year's Mondays all fall in that year, a week apart`() {
-            val mondays = RecapMath.mondaysOf(2026)
+            val mondays = RecapMath.mondaysOf(2026, LocalDate.of(2027, 3, 1))
             assertEquals(LocalDate.of(2026, 1, 5), mondays.first())
             assertEquals(LocalDate.of(2026, 12, 28), mondays.last())
             assertEquals(52, mondays.size)
             assertTrue(mondays.all { it.dayOfWeek == DayOfWeek.MONDAY && it.year == 2026 })
+        }
+
+        @Test
+        fun `a year still running stops at this week, so weeks to come are not gaps`() {
+            val mondays = RecapMath.mondaysOf(2026, LocalDate.of(2026, 6, 17))
+            assertEquals(LocalDate.of(2026, 6, 15), mondays.last())
         }
 
         @Test

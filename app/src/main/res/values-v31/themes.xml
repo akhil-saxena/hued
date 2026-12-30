@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Hued" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F8F7F5</item>
+        <!-- The system splash, API 31+: the same paper the app opens on, so launch does not flash. -->
+        <item name="android:windowSplashScreenBackground">#F8F7F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

@@ -1,6 +1,5 @@
 package app.hued.data.repository
 
-import app.hued.data.local.dao.FolderCount
 import app.hued.data.local.entity.ExcludedFolderEntity
 import app.hued.data.local.entity.PaletteResultEntity
 import app.hued.data.local.entity.PeriodPaletteEntity
@@ -30,13 +29,13 @@ interface PaletteRepository {
 
     suspend fun savePaletteResult(result: PaletteResultEntity)
 
+    suspend fun savePaletteResults(results: List<PaletteResultEntity>)
+
     suspend fun getResultsForPeriod(startTimestamp: Long, endTimestamp: Long): List<PaletteResultEntity>
 
     suspend fun getExcludedFolders(): List<String>
 
     suspend fun getFavoriteColor(): String?
-
-    fun getTotalResultCount(): Flow<Int>
 
     suspend fun getCheckpoint(): ProcessingCheckpointEntity?
 
@@ -46,11 +45,12 @@ interface PaletteRepository {
 
     suspend fun clearCheckpoint()
 
-    suspend fun getPhotoCountForPeriod(startEpochDay: Long, endEpochDay: Long): Int
-
     suspend fun deleteAllResults()
 
-    suspend fun getFolderCounts(): List<FolderCount>
+    /** The URI of every photo that has been read. */
+    suspend fun getReadImageUris(): List<String>
+
+    suspend fun deleteResults(uris: Collection<String>)
 
     fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>>
 

@@ -81,56 +81,6 @@ class DateUtilsTest {
     }
 
     @Nested
-    @DisplayName("seasons")
-    inner class Seasons {
-
-        @Test
-        fun `spring summer and autumn start in their own year`() {
-            assertEquals(LocalDate.of(2026, 3, 1), DateUtils.startOfSeason(LocalDate.of(2026, 4, 10)))
-            assertEquals(LocalDate.of(2026, 6, 1), DateUtils.startOfSeason(LocalDate.of(2026, 7, 10)))
-            assertEquals(LocalDate.of(2026, 9, 1), DateUtils.startOfSeason(LocalDate.of(2026, 10, 10)))
-        }
-
-        @Test
-        fun `December belongs to the winter that starts the same year`() {
-            assertEquals(LocalDate.of(2026, 12, 1), DateUtils.startOfSeason(LocalDate.of(2026, 12, 20)))
-        }
-
-        @Test
-        fun `January and February belong to the winter that started the previous December`() {
-            // The boundary that is easy to get wrong: winter spans a year change.
-            assertEquals(LocalDate.of(2025, 12, 1), DateUtils.startOfSeason(LocalDate.of(2026, 1, 5)))
-            assertEquals(LocalDate.of(2025, 12, 1), DateUtils.startOfSeason(LocalDate.of(2026, 2, 27)))
-        }
-
-        @Test
-        fun `every season is three months long`() {
-            listOf(1, 4, 7, 10).forEach { month ->
-                val date = LocalDate.of(2026, month, 15)
-                assertEquals(
-                    DateUtils.startOfSeason(date).plusMonths(3),
-                    DateUtils.endOfSeason(date),
-                    "season starting from month $month",
-                )
-            }
-        }
-
-        @Test
-        fun `every day of a year falls inside exactly one season`() {
-            var date = LocalDate.of(2026, 1, 1)
-            while (date.year == 2026) {
-                val start = DateUtils.startOfSeason(date)
-                val end = DateUtils.endOfSeason(date)
-                assertTrue(
-                    !date.isBefore(start) && date.isBefore(end),
-                    "$date should sit in [$start, $end)",
-                )
-                date = date.plusDays(1)
-            }
-        }
-    }
-
-    @Nested
     @DisplayName("labels")
     inner class Labels {
 
@@ -152,39 +102,36 @@ class DateUtilsTest {
         }
 
         @Test
+        fun `on screen this year goes without saying`() {
+            val week = app.hued.data.model.TimePeriod.WEEK
+            val month = app.hued.data.model.TimePeriod.MONTH
+            val today = LocalDate.of(2026, 12, 30)
+            fun short(period: app.hued.data.model.TimePeriod, date: LocalDate) = DateUtils.formatPeriodShort(period, date, today)
+            assertEquals("10–16 August", short(week, LocalDate.of(2026, 8, 10)))
+            assertEquals("31 Aug – 6 Sep", short(week, LocalDate.of(2026, 8, 31)))
+            assertEquals("August", short(month, LocalDate.of(2026, 8, 1)))
+            assertEquals("August 2025", short(month, LocalDate.of(2025, 8, 1)))
+            assertEquals("11–17 August 2025", short(week, LocalDate.of(2025, 8, 11)))
+            assertEquals("2026", short(app.hued.data.model.TimePeriod.YEAR, LocalDate.of(2026, 1, 1)))
+            // Two weeks that cross into another year: the one we are in, and the one a year back.
+            assertEquals("28 Dec – 3 Jan", short(week, LocalDate.of(2026, 12, 28)))
+            assertEquals("29 Dec – 4 Jan 2026", short(week, LocalDate.of(2025, 12, 29)))
+        }
+
+        @Test
         fun `month label is capitalised with its year`() {
             assertEquals("August 2026", DateUtils.formatMonth(LocalDate.of(2026, 8, 13)))
         }
     }
 
     @Nested
-    inner class SeasonLabels {
-
-        @Test
-        fun `spring, summer and autumn are named for their year`() {
-            assertEquals("Spring 2026", DateUtils.formatSeason(LocalDate.of(2026, 4, 10)))
-            assertEquals("Summer 2026", DateUtils.formatSeason(LocalDate.of(2026, 8, 31)))
-            assertEquals("Autumn 2026", DateUtils.formatSeason(LocalDate.of(2026, 9, 1)))
-        }
-
-        @Test
-        fun `winter is named for both years it spans, from either side of new year`() {
-            assertEquals("Winter 2026–27", DateUtils.formatSeason(LocalDate.of(2026, 12, 29)))
-            assertEquals("Winter 2026–27", DateUtils.formatSeason(LocalDate.of(2027, 2, 14)))
-        }
-
-        @Test
-        fun `the second year of a winter is always two digits`() {
-            assertEquals("Winter 2008–09", DateUtils.formatSeason(LocalDate.of(2009, 1, 5)))
-            assertEquals("Winter 2099–00", DateUtils.formatSeason(LocalDate.of(2100, 1, 5)))
-        }
+    inner class PeriodStarts {
 
         @Test
         fun `period start and label agree for every grain`() {
             val day = LocalDate.of(2026, 12, 29)
             assertEquals(LocalDate.of(2026, 12, 28), DateUtils.startOf(app.hued.data.model.TimePeriod.WEEK, day))
             assertEquals(LocalDate.of(2026, 12, 1), DateUtils.startOf(app.hued.data.model.TimePeriod.MONTH, day))
-            assertEquals(LocalDate.of(2026, 12, 1), DateUtils.startOf(app.hued.data.model.TimePeriod.SEASON, day))
             assertEquals(LocalDate.of(2026, 1, 1), DateUtils.startOf(app.hued.data.model.TimePeriod.YEAR, day))
             assertEquals("2026", DateUtils.formatPeriod(app.hued.data.model.TimePeriod.YEAR, day))
             assertEquals("December 2026", DateUtils.formatPeriod(app.hued.data.model.TimePeriod.MONTH, day))
