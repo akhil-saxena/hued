@@ -99,6 +99,9 @@ Tokens live in `ui/theme/Spacing.kt`.
   wraps or scrolls; the targets do not shrink.
 - Every screen has to work at 200% font size: text wraps or the row scrolls, nothing is clipped,
   and no container that holds text has a fixed height.
+- Gaps open up with the text (`Gap`, `withText`): a little over half as much as the text grows, so
+  what belongs together still looks it. When actions wrap, every line starts on the margin.
+- The one exception is the pill, whose words stop at 140% so that every tab stays in sight.
 - For a screen reader: section labels and titles are headings; a control says what it is (button,
   tab, switch) and its state; a picture that means something has a short lowercase description,
   and one that does not has none.
@@ -112,11 +115,12 @@ Tokens live in `ui/theme/Spacing.kt`.
   the band in `inkOn`, when every band has room for its own (`BandLabels`). When one does not —
   many colours, a thin weighted band, a large font — all the names move to a legend under the
   strip: a small swatch and the name, in muted ink.
-- **Tabs** (`TimePeriodSelector`): week, month, year, and — only once one exists — collections,
-  after year. Side by side and upright; the chosen one in primary ink with a hairline under it,
-  the others muted. The row scrolls sideways before it cuts a word off. A tab that would be
-  empty is not shown. Text is never set on its side to save room, except a colour's name on its
-  own band.
+- **The pill** (`PeriodPill`): week, month, year, and — only once one exists — collections, after
+  year. It floats at the foot of home, on the canvas colour with a hairline edge; the chosen tab
+  is filled with ink. It slips away while the list is read downwards and is back at the first
+  move up, at either end of the list, and always with a screen reader. Tapping the chosen tab
+  goes back to the top. It scrolls sideways before it cuts a word off. What is used now and then
+  (browse, insights, settings) stays in the header, so there is one thing at the foot, not two.
 - **Opening**: the system splash on the canvas colour, then the page with the mark already where
   home has it. No second splash, no tagline, no version.
 - **A period's actions** (`PeriodActions`): one line under the palette's line, from the left margin.
@@ -163,6 +167,8 @@ Motion explains a change; it never decorates.
 - **Standard, 260–320ms**: screens arriving (a short slide and fade), rows opening.
 - **Slow, 400–600ms**: the canvas changing tint, progress filling in.
 - Going deeper slides in from the right; coming back reverses it.
+- **Side by side**: week, month, year and collections move with the finger, and the filled part of
+  the pill moves with them. A tap takes the same path, in 320ms. Nothing is loaded on arrival.
 
 ## Voice
 

@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import app.hued.R
 import app.hued.data.model.TimePeriod
 
-/** The tabs across the top of the home screen: the three periods, then collections. */
+/** The tabs of the home screen, in the pill at its foot: the three periods, then collections. */
 enum class HomeTab(@StringRes val labelRes: Int, val period: TimePeriod?) {
     WEEK(R.string.period_week, TimePeriod.WEEK),
     MONTH(R.string.period_month, TimePeriod.MONTH),
@@ -23,10 +23,6 @@ object HomeTabs {
     /** The tab on show: collections if it was chosen and still exists, otherwise the period's. */
     fun current(onCollections: Boolean, period: TimePeriod, collectionCount: Int): HomeTab =
         if (onCollections && collectionCount > 0) HomeTab.COLLECTIONS else HomeTab.entries.first { it.period == period }
-
-    /** The tab a swipe lands on, or null at either end. [step] is +1 for the next tab, -1 for the one before. */
-    fun neighbour(tabs: List<HomeTab>, current: HomeTab, step: Int): HomeTab? =
-        tabs.getOrNull(tabs.indexOf(current) + step)?.takeIf { current in tabs }
 }
 
 /**

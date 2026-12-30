@@ -153,16 +153,19 @@ fun PaletteStrip(
             if (named && !onBands) {
                 FlowRow(
                     modifier = Modifier
-                        .padding(top = 10.dp)
+                        .padding(top = 10.dp.withText())
                         .clearAndSetSemantics { },
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
+                    // In large text a line has room for one name, or sometimes two, which reads
+                    // as a mistake: there, every name has its own line.
+                    maxItemsInEachRow = if (fontScale >= LARGE_TEXT) 1 else Int.MAX_VALUE,
                 ) {
                     bandLabels.forEachIndexed { index, name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
+                                    .size(10.dp * fontScale.coerceAtLeast(1f))
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(colors[index]),
                             )
@@ -170,7 +173,7 @@ fun PaletteStrip(
                                 text = name,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = LocalHuedTextMuted.current,
-                                modifier = Modifier.padding(start = 6.dp),
+                                modifier = Modifier.padding(start = 6.dp.withText()),
                             )
                         }
                     }
@@ -179,6 +182,9 @@ fun PaletteStrip(
         }
     }
 }
+
+/** The font size setting from which text counts as large. */
+private const val LARGE_TEXT = 1.5f
 
 @Preview(showBackground = true, backgroundColor = 0xFFF8F7F5)
 @Composable

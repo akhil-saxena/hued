@@ -24,7 +24,6 @@ import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +58,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -69,8 +88,11 @@ import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
 import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PillButton
+import app.hued.ui.components.Gap
+import app.hued.ui.components.QuietActionPadding
+import app.hued.ui.components.quietAction
 import app.hued.ui.components.ProcessingStatus
-import app.hued.ui.components.TimePeriodSelector
+import app.hued.ui.components.PeriodPill
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
@@ -95,10 +117,10 @@ internal fun HomeContent(
     onAcceptNotifications: () -> Unit,
 ) {
     // The palette being named, while the dialog for it is up.
-    var naming by remember { mutableStateOf<PeriodPaletteUi?>(null) }
-    naming?.let { palette ->
+    var naming by remember { mutableStateOf<Pair<TimePeriod, PeriodPaletteUi>?>(null) }
+    naming?.let { (period, palette) ->
         val word = stringResource(
-            when (state.activePeriod) {
+            when (period) {
                 TimePeriod.WEEK -> R.string.period_week
                 TimePeriod.MONTH -> R.string.period_month
                 TimePeriod.YEAR -> R.string.period_year
@@ -132,6 +154,60 @@ internal fun HomeContent(
     }
     // Which collection leads the tab: the one last tapped, otherwise the newest.
     var leadingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    // The pages, one per tab. Where home is is kept outside, by period and by the collections
+    // choice: the pager starts from that, reports where it comes to rest, and follows when it is
+    // changed from elsewhere (a tapped note, a collection just saved).
+    val shownTabs by rememberUpdatedState(tabs)
+    val pager = remember { PagerState(currentPage = tabs.indexOf(tab)) { shownTabs.size } }
+    val listStates = HomeTab.entries.associateWith { rememberLazyListState() }
+    val scope = rememberCoroutineScope()
+    var pillShown by remember { mutableStateOf(true) }
+    val select by rememberUpdatedState(selectTab)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { settled ->
+            val at = shownTabs.getOrNull(settled) ?: return@collect
+            select(at)
+            pillShown = true
+            // The pages left behind go back to their top, ready to be swiped to again.
+            listStates.forEach { (other, list) -> if (other != at) list.scrollToItem(0) }
+        }
+    }
+    LaunchedEffect(tab, tabs.size) {
+        val index = tabs.indexOf(tab)
+        if (!pager.isScrollInProgress && pager.settledPage != index) {
+            pager.animateScrollToPage(index, animationSpec = tween(PAGE_MILLIS))
+        }
+    }
+    // Dragging along the pill moves the pages with it; null is letting go.
+    val pillDrag = remember { Channel<Float?>(Channel.UNLIMITED) }
+    LaunchedEffect(pager) {
+        for (first in pillDrag) {
+            if (first == null) continue
+            // Taken over by a finger on the page, or a tap: that wins, and this drag is dropped.
+            launch {
+                pager.scroll(MutatePriority.UserInput) {
+                    var dragged: Float? = first
+                    while (dragged != null) {
+                        scrollBy(dragged * pager.layoutInfo.pageSize)
+                        dragged = pillDrag.receive()
+                    }
+                }
+                pager.animateScrollToPage(pager.currentPage)
+            }.join()
+        }
+    }
+    val pillOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -PILL_SLOP) pillShown = false else if (available.y > PILL_SLOP) pillShown = true
+                return Offset.Zero
+            }
+        }
+    }
+    val onList = listStates.getValue(tab)
+    val atAnEnd by remember(onList) { derivedStateOf { !onList.canScrollBackward || !onList.canScrollForward } }
+    val keepPill = rememberTouchExploration()
 
     // Turning a period into a collection: its dates, and its name if it has one.
     val collect = { palette: PeriodPaletteUi ->
@@ -187,187 +263,185 @@ internal fun HomeContent(
             }
         }
 
-        Box(modifier = Modifier.weight(1f)) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(tab, tabs) {
-                        var totalDrag = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { totalDrag = 0f },
-                            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
-                            onDragEnd = {
-                                val threshold = 80f
-                                val step = when {
-                                    totalDrag < -threshold -> 1
-                                    totalDrag > threshold -> -1
-                                    else -> 0
-                                }
-                                if (step != 0) HomeTabs.neighbour(tabs, tab, step)?.let(selectTab)
-                            },
-                        )
-                    },
-                contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
-            ) {
-                item(key = "selector") {
-                    TimePeriodSelector(tabs = tabs, selected = tab, onSelect = selectTab)
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                // Whatever is being read — new photos, older years, everything again — says so
-                // here, at the top of every tab, with a count that moves. When it ends, one line
-                // says it has, for a few seconds.
-                if (reading) {
-                    item(key = "status") {
-                        ProcessingStatus(state.processingState)
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
-                } else {
-                    item(key = "status") {
-                        // It folds away when its time is up, so the page settles and does not jump.
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = justFinished,
-                            enter = EnterTransition.None,
-                            exit = shrinkVertically(tween(280)) + fadeOut(tween(160)),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.reading_done),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalHuedTextMuted.current,
-                                modifier = Modifier
-                                    .padding(bottom = 20.dp)
-                                    .semantics { liveRegion = LiveRegionMode.Polite },
-                            )
+        // The pages sit side by side and move with the finger.
+        Box(modifier = Modifier.weight(1f).nestedScroll(pillOnScroll)) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+                key = { shownTabs.getOrNull(it)?.name ?: it },
+            ) { index ->
+                val pageTab = shownTabs.getOrNull(index) ?: return@HorizontalPager
+                val period = pageTab.period
+                LazyColumn(
+                    state = listStates.getValue(pageTab),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = HuedSpacing.screen,
+                        end = HuedSpacing.screen,
+                        top = 8.dp,
+                        // Clear of the pill, so the last row can be read and tapped.
+                        bottom = 96.dp,
+                    ),
+                ) {
+                    // Whatever is being read — new photos, older years, everything again — says so
+                    // here, at the top of every tab, with a count that moves. When it ends, one line
+                    // says it has, for a few seconds.
+                    if (reading) {
+                        item(key = "status") {
+                            ProcessingStatus(state.processingState)
+                            Spacer(modifier = Modifier.height(20.dp))
                         }
-                    }
-                    // The palettes stay when access is taken away, but nothing new can join them.
-                    if (state.photoAccess == PhotoAccess.NONE && state.currentPalette != null) {
-                        item(key = "accessLost") {
-                            FlowRow(modifier = Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                    } else {
+                        item(key = "status") {
+                            // It folds away when its time is up, so the page settles and does not jump.
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = justFinished,
+                                enter = EnterTransition.None,
+                                exit = shrinkVertically(tween(280)) + fadeOut(tween(160)),
+                            ) {
                                 Text(
-                                    text = stringResource(R.string.access_lost),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = stringResource(R.string.reading_done),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = LocalHuedTextMuted.current,
-                                    modifier = Modifier.padding(end = 12.dp),
-                                )
-                                PillButton(
-                                    text = stringResource(R.string.photo_access),
-                                    onClick = onOpenPhotoAccess,
-                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier
+                                        .padding(bottom = 20.dp)
+                                        .semantics { if (pageTab == tab) liveRegion = LiveRegionMode.Polite },
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                        // The palettes stay when access is taken away, but nothing new can join them.
+                        if (state.photoAccess == PhotoAccess.NONE && state.currentPalette != null) {
+                            item(key = "accessLost") {
+                                FlowRow(modifier = Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.access_lost),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = LocalHuedTextMuted.current,
+                                        modifier = Modifier.padding(end = 12.dp),
+                                    )
+                                    PillButton(
+                                        text = stringResource(R.string.photo_access),
+                                        onClick = onOpenPhotoAccess,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
                         }
                     }
-                }
-
-                if (tab == HomeTab.COLLECTIONS) {
-                    val leading = collections.collections.firstOrNull { it.id == leadingId }
-                        ?: collections.collections.first()
-                    item(key = "collection") {
-                        CollectionHero(
-                            collection = leading,
-                            onOpenColor = { index -> onOpenCollectionColor(leading, index) },
-                            onShare = { leading.palette?.let(onShareCollection) },
-                            onDelete = { onDeleteCollection(leading.id) },
-                            onNew = { onNewCollection(CollectionQuery(), "") },
-                        )
-                    }
-                    val others = collections.collections.filter { it.id != leading.id }
-                    if (others.isNotEmpty()) {
-                        item(key = "others") { SectionHeading(stringResource(R.string.collections_others)) }
-                        items(items = others, key = { "collection-${it.id}" }) { collection ->
-                            CollectionRow(collection) { leadingId = collection.id }
-                        }
-                    }
-                    return@LazyColumn
-                }
-
-                val current = state.currentPalette
-
-                if (current != null) {
-                    item(key = "hero") {
-                        Hero(
-                            palette = current,
-                            state = state,
-                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
-                            onShare = { onEvent(MainEvent.SharePalette(current.id)) },
-                            onName = { naming = current },
-                            // A year is too wide a net to be worth saving as a collection.
-                            onCollect = if (state.activePeriod == TimePeriod.YEAR) null else ({ collect(current) }),
-                        )
-                    }
-
-                    // Around the turn of the year: the recap of the year that is ending.
-                    val recapYear = state.recapYear
-                    if (recapYear != null) {
-                        item(key = "recap") {
-                            NudgeCard(
-                                title = stringResource(R.string.recap_card_title, recapYear),
-                                body = stringResource(R.string.recap_card_body),
-                                acceptLabel = stringResource(R.string.recap_card_open),
-                                onAccept = { onOpenRecap(recapYear) },
-                                declineLabel = stringResource(R.string.not_now),
-                                onDecline = { onEvent(MainEvent.DismissRecapCard) },
+                    if (period == null) {
+                        val leading = collections.collections.firstOrNull { it.id == leadingId }
+                            ?: collections.collections.firstOrNull()
+                            // The last one has just been deleted, and this page is about to go too.
+                            ?: return@LazyColumn
+                        item(key = "collection") {
+                            CollectionHero(
+                                collection = leading,
+                                onOpenColor = { index -> onOpenCollectionColor(leading, index) },
+                                onShare = { leading.palette?.let(onShareCollection) },
+                                onDelete = { onDeleteCollection(leading.id) },
+                                onNew = { onNewCollection(CollectionQuery(), "") },
                             )
-                            Spacer(modifier = Modifier.height(28.dp))
                         }
-                    }
-
-                    // Asked once, here, with a reason — not by a system dialog out of nowhere.
-                    // One invitation at a time: this one waits until the recap card is gone.
-                    if (state.showNotificationNudge && recapYear == null) {
-                        item(key = "notify") {
-                            NudgeCard(
-                                title = stringResource(R.string.notify_card_title),
-                                body = stringResource(R.string.notify_card_body),
-                                acceptLabel = stringResource(R.string.notify_card_yes),
-                                onAccept = onAcceptNotifications,
-                                declineLabel = stringResource(R.string.not_now),
-                                onDecline = { onEvent(MainEvent.NotificationNudgeAnswered(accepted = false)) },
-                            )
-                            Spacer(modifier = Modifier.height(28.dp))
+                        val others = collections.collections.filter { it.id != leading.id }
+                        if (others.isNotEmpty()) {
+                            item(key = "others") { SectionHeading(stringResource(R.string.collections_others)) }
+                            items(items = others, key = { "collection-${it.id}" }) { collection ->
+                                CollectionRow(collection) { leadingId = collection.id }
+                            }
                         }
-                    }
-                } else {
-                    item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
-                }
+                    } else {
+                        val page = state.pages[period]
+                        val current = page?.current
 
-                // The year so far, a stripe a week. It gives the screen a second thing to look at
-                // and leads on to the insights.
-                if (state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
-                    item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
-                }
+                        if (current != null) {
+                            item(key = "hero") {
+                                Hero(
+                                    palette = current,
+                                    period = period,
+                                    delightMessage = page.delightMessage,
+                                    state = state,
+                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
+                                    onShare = { onEvent(MainEvent.SharePalette(current.id)) },
+                                    onName = { naming = period to current },
+                                    // A year is too wide a net to be worth saving as a collection.
+                                    onCollect = if (period == TimePeriod.YEAR) null else ({ collect(current) }),
+                                )
+                            }
 
-                // Then and now: the same week, or the same month, one year back.
-                val yearAgo = state.yearAgo[state.activePeriod]
-                if (yearAgo != null) {
-                    item(key = "yearAgo") {
-                        YearAgo(
-                            then = yearAgo,
-                            now = current,
-                            period = state.activePeriod,
-                            isOpen = yearAgoOpen,
-                            onToggle = { yearAgoOpen = !yearAgoOpen },
-                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(yearAgo.id, index)) },
-                        )
-                    }
-                }
+                            // Around the turn of the year: the recap of the year that is ending.
+                            val recapYear = state.recapYear
+                            if (recapYear != null) {
+                                item(key = "recap") {
+                                    NudgeCard(
+                                        title = stringResource(R.string.recap_card_title, recapYear),
+                                        body = stringResource(R.string.recap_card_body),
+                                        acceptLabel = stringResource(R.string.recap_card_open),
+                                        onAccept = { onOpenRecap(recapYear) },
+                                        declineLabel = stringResource(R.string.not_now),
+                                        onDecline = { onEvent(MainEvent.DismissRecapCard) },
+                                    )
+                                    Gap(28.dp)
+                                }
+                            }
 
-                if (state.history.isNotEmpty()) {
-                    item(key = "earlier") { SectionHeading(stringResource(R.string.earlier)) }
+                            // Asked once, here, with a reason — not by a system dialog out of nowhere.
+                            // One invitation at a time: this one waits until the recap card is gone.
+                            if (state.showNotificationNudge && recapYear == null) {
+                                item(key = "notify") {
+                                    NudgeCard(
+                                        title = stringResource(R.string.notify_card_title),
+                                        body = stringResource(R.string.notify_card_body),
+                                        acceptLabel = stringResource(R.string.notify_card_yes),
+                                        onAccept = onAcceptNotifications,
+                                        declineLabel = stringResource(R.string.not_now),
+                                        onDecline = { onEvent(MainEvent.NotificationNudgeAnswered(accepted = false)) },
+                                    )
+                                    Gap(28.dp)
+                                }
+                            }
+                        } else if (page != null) {
+                            item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
+                        }
 
-                    items(items = state.history, key = { it.id }) { palette ->
-                        HistoryRow(
-                            palette = palette,
-                            isExpanded = state.expandedPeriodId == palette.id,
-                            useWeightedBands = state.useWeightedBands,
-                            onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
-                            onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
-                            onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
-                            onName = { naming = palette },
-                            onCollect = if (state.activePeriod == TimePeriod.YEAR) null else ({ collect(palette) }),
-                        )
+                        // The year so far, a stripe a week. It gives the screen a second thing to look at
+                        // and leads on to the insights.
+                        if (state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
+                            item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
+                        }
+
+                        // Then and now: the same week, or the same month, one year back.
+                        val yearAgo = state.yearAgo[period]
+                        if (yearAgo != null) {
+                            item(key = "yearAgo") {
+                                YearAgo(
+                                    then = yearAgo,
+                                    now = current,
+                                    period = period,
+                                    isOpen = yearAgoOpen,
+                                    onToggle = { yearAgoOpen = !yearAgoOpen },
+                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(yearAgo.id, index)) },
+                                )
+                            }
+                        }
+
+                        if (page != null && page.history.isNotEmpty()) {
+                            item(key = "earlier") { SectionHeading(stringResource(R.string.earlier)) }
+
+                            items(items = page.history, key = { it.id }) { palette ->
+                                HistoryRow(
+                                    palette = palette,
+                                    isExpanded = state.expandedPeriodId == palette.id,
+                                    useWeightedBands = state.useWeightedBands,
+                                    onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
+                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
+                                    onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
+                                    onName = { naming = period to palette },
+                                    onCollect = if (period == TimePeriod.YEAR) null else ({ collect(palette) }),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -380,8 +454,55 @@ internal fun HomeContent(
                     .height(16.dp)
                     .background(Brush.verticalGradient(listOf(canvas, canvas.copy(alpha = 0f)))),
             )
+
+            // Slips away while reading on, and is back at the first move up.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = pillShown || pager.isScrollInProgress || atAnEnd || keepPill,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
+                exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+            ) {
+                PeriodPill(
+                    tabs = tabs,
+                    selected = shownTabs.getOrElse(pager.targetPage) { tab },
+                    position = { pager.currentPage + pager.currentPageOffsetFraction },
+                    onSelect = { chosen ->
+                        scope.launch {
+                            if (chosen == shownTabs.getOrNull(pager.currentPage)) {
+                                listStates.getValue(chosen).animateScrollToItem(0)
+                            } else {
+                                pager.animateScrollToPage(shownTabs.indexOf(chosen), animationSpec = tween(PAGE_MILLIS))
+                            }
+                        }
+                    },
+                    onDrag = { dragged -> pillDrag.trySend(dragged) },
+                    onDragEnd = { pillDrag.trySend(null) },
+                )
+            }
         }
     }
+}
+
+/** How long the pages take to cross when a tab is tapped. */
+private const val PAGE_MILLIS = 320
+
+/** A scroll smaller than this, in pixels, is a finger resting and not a direction. */
+private const val PILL_SLOP = 4f
+
+/** Whether a screen reader is finding its way by touch, when nothing may slip off the screen. */
+@Composable
+private fun rememberTouchExploration(): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(AccessibilityManager::class.java) }
+    var on by remember { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
 }
 
 @Composable
@@ -427,11 +548,12 @@ internal fun QuietAction(label: String, onClick: () -> Unit) {
         style = MaterialTheme.typography.labelSmall,
         color = LocalHuedTextFaint.current,
         modifier = Modifier
+            .quietAction()
             .clip(RoundedCornerShape(HuedRadius.pill))
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .wrapContentHeight()
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = QuietActionPadding),
     )
 }
 
@@ -469,7 +591,7 @@ internal fun YearBand(stripes: List<Color?>, onOpen: () -> Unit) {
                 )
             }
         }
-        Spacer(modifier = Modifier.height(HuedSpacing.section))
+        Gap(HuedSpacing.section)
     }
 }
 

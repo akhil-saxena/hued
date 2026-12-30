@@ -27,7 +27,6 @@ import app.hued.util.toComposeColor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,7 +34,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -52,7 +50,6 @@ private val NOTIFICATION_NUDGE_DONE = booleanPreferencesKey("notification_nudge_
 private val RECAP_DISMISSED_YEAR = intPreferencesKey("recap_dismissed_year")
 
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val savedState: androidx.lifecycle.SavedStateHandle,
@@ -79,13 +76,60 @@ class MainViewModel @Inject constructor(
     // it was on after being turned or closed in the background.
     private val _localState = MutableStateFlow(MainUiState(activePeriod = savedPeriod(savedState[KEY_PERIOD])))
 
-    // The palettes of the period on show, with whatever names the user has given them.
-    private val palettesFlow = _localState
-        .map { it.activePeriod }
-        .distinctUntilChanged()
-        .flatMapLatest { period ->
-            combine(paletteRepository.getAllPalettes(period), library.periodNames) { palettes, names -> palettes to names }
+    // Moves on when the app comes forward on a new day, so "this week" is never last week.
+    private val today = MutableStateFlow(LocalDate.now())
+
+    // The periods whose palettes have been named once. Only touched by the flow below.
+    private val namedPeriods = mutableSetOf<TimePeriod>()
+
+    // Every period's page, with whatever names the user has given. All three are kept, so that
+    // swiping to the next one shows it at once.
+    private val pagesFlow = combine(
+        paletteRepository.getAllPalettes(TimePeriod.WEEK),
+        paletteRepository.getAllPalettes(TimePeriod.MONTH),
+        paletteRepository.getAllPalettes(TimePeriod.YEAR),
+        library.periodNames,
+        today,
+    ) { weeks, months, years, names, day ->
+        val palettes = mapOf(TimePeriod.WEEK to weeks, TimePeriod.MONTH to months, TimePeriod.YEAR to years)
+        val build = { period: TimePeriod, shown: List<PeriodPaletteEntity> -> page(period, shown, names, day) }
+        palettes to build
+    }.transform { (palettes, build) ->
+        // Every colour of every palette has to be given its name, which for years of weeks takes
+        // long enough to see. The first time, what fits on screen comes first: the period on
+        // show, then the ones beside it. The rest follow; after that the names are remembered
+        // and all come at once.
+        val onShow = _localState.value.activePeriod
+        val order = listOf(onShow) + (TimePeriod.entries - onShow)
+        val pages = mutableMapOf<TimePeriod, PeriodPage>()
+        if (namedPeriods.isEmpty()) {
+            order.forEach { period ->
+                pages[period] = build(period, palettes.getValue(period).take(FIRST_SCREEN))
+                emit(pages.toMap())
+            }
         }
+        order.forEach { period ->
+            pages[period] = build(period, palettes.getValue(period))
+            if (period !in namedPeriods) emit(pages.toMap())
+            namedPeriods += period
+        }
+        emit(pages.toMap())
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun page(
+        period: TimePeriod,
+        shown: List<PeriodPaletteEntity>,
+        names: Map<PeriodKey, String>,
+        day: LocalDate,
+    ): PeriodPage {
+        val palettes = shown.map { mapper.toUi(it, period, names[PeriodKey(period, it.startDate)], day) }
+        val current = palettes.firstOrNull()
+        return PeriodPage(
+            current = current,
+            history = palettes.drop(1),
+            delightMessage = current?.let { delights.detect(it.colors, LocalDate.ofEpochDay(it.startEpochDay), period) },
+        )
+    }
 
     // What has been done (the checkpoint) and what is being done right now (the progress).
     private val processingFlow = combine(paletteRepository.observeCheckpoint(), processor.progress) { checkpoint, progress ->
@@ -99,56 +143,20 @@ class MainViewModel @Inject constructor(
         access to folders
     }
 
-    // The periods whose palettes have been named once. Only touched by the flow below.
-    private val namedPeriods = mutableSetOf<TimePeriod>()
-
     val uiState: StateFlow<MainUiState> = combine(
         _localState,
         accessFlow,
-        palettesFlow,
+        pagesFlow,
         processingFlow,
         settingsFlow,
-    ) { local, (photoAccess, grantedFolderCount), (palettes, periodNames), (checkpoint, progress), settings ->
-        // Built from however many of the palettes it is given, newest first.
-        val build = { shown: List<PeriodPaletteEntity> ->
-            val today = LocalDate.now()
-            val paletteUiList = shown.map { entity ->
-                mapper.toUi(entity, local.activePeriod, periodNames[PeriodKey(local.activePeriod, entity.startDate)], today)
-            }
-
-            val processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState)
-
-            val current = paletteUiList.firstOrNull()
-            val currentEntity = palettes.firstOrNull()
-            val delight = if (current != null && currentEntity != null) {
-                delights.detect(current.colors, LocalDate.ofEpochDay(currentEntity.startDate), local.activePeriod)
-            } else {
-                null
-            }
-
-            local.copy(
-                photoAccess = photoAccess,
-                grantedFolderCount = grantedFolderCount,
-                processingState = processingState,
-                useWeightedBands = settings.weightedBands,
-                currentPalette = current,
-                history = paletteUiList.drop(1),
-                delightMessage = delight,
-            )
-        }
-        Triple(local, palettes, build)
-    }.transform { (local, palettes, build) ->
-        // Every colour of every palette has to be given its name, which for years of weeks takes
-        // long enough to see. The first time a period is shown, the ones that fit on screen come
-        // first and the rest follow; after that the names are remembered and all come at once.
-        if (palettes.size > FIRST_SCREEN && local.activePeriod !in namedPeriods) {
-            emit(build(palettes.take(FIRST_SCREEN)))
-        }
-        // Until the first settings are in, nothing is on screen and the rest can wait.
-        if (local.isInitialized) {
-            emit(build(palettes))
-            namedPeriods += local.activePeriod
-        }
+    ) { local, (photoAccess, grantedFolderCount), pages, (checkpoint, progress), settings ->
+        local.copy(
+            photoAccess = photoAccess,
+            grantedFolderCount = grantedFolderCount,
+            processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState),
+            useWeightedBands = settings.weightedBands,
+            pages = pages,
+        )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
 
@@ -214,6 +222,7 @@ class MainViewModel @Inject constructor(
             is MainEvent.AppResumed -> {
                 // Access can change while the app is away (system settings), so ask again; and
                 // photos taken meanwhile should be in the palettes by the time anyone looks.
+                today.value = LocalDate.now()
                 accessManager.refresh()
                 lookForNewPhotos()
             }
@@ -268,11 +277,9 @@ class MainViewModel @Inject constructor(
                 ProcessingService.start(context, ProcessingMode.FRESH)
             }
             is MainEvent.NamePeriod -> {
-                val state = uiState.value
-                val palette = listOfNotNull(state.currentPalette).plus(state.history)
-                    .firstOrNull { it.id == event.paletteId } ?: return
+                val (period, palette) = uiState.value.find(event.paletteId) ?: return
                 viewModelScope.launch {
-                    library.namePeriod(PeriodKey(state.activePeriod, palette.startEpochDay), event.name)
+                    library.namePeriod(PeriodKey(period, palette.startEpochDay), event.name)
                 }
             }
             is MainEvent.OpenColor -> openColor(event.paletteId, event.colorIndex)
@@ -343,16 +350,8 @@ class MainViewModel @Inject constructor(
     }
 
     private fun sharePalette(paletteId: Long) {
-        val state = uiState.value
-        val palette = if (state.currentPalette?.id == paletteId) state.currentPalette
-            else state.history.find { it.id == paletteId }
-            ?: return
-
-        viewModelScope.launch {
-            _localState.update {
-                it.copy(shareTarget = palette, shareTargetPeriod = state.activePeriod)
-            }
-        }
+        val (period, palette) = uiState.value.find(paletteId) ?: return
+        _localState.update { it.copy(shareTarget = palette, shareTargetPeriod = period) }
     }
 
     fun clearShareTarget() {
@@ -434,10 +433,9 @@ class MainViewModel @Inject constructor(
     /** Opens the colour sheet for one band, then finds the photos of that period that contain it. */
     private fun openColor(paletteId: Long, colorIndex: Int) {
         val state = uiState.value
-        val palette = listOfNotNull(state.currentPalette)
-            .plus(state.yearAgo.values)
-            .plus(state.history)
-            .firstOrNull { it.id == paletteId } ?: return
+        val palette = state.find(paletteId)?.second
+            ?: state.yearAgo.values.firstOrNull { it.id == paletteId }
+            ?: return
         val color = palette.colors.getOrNull(colorIndex) ?: return
 
         _localState.update {

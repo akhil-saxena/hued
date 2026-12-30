@@ -41,9 +41,18 @@ data class PeriodPaletteUi(
         }
 }
 
-data class MainUiState(
-    val currentPalette: PeriodPaletteUi? = null,
+/** What home shows for one period: the newest palette, and the ones before it. */
+data class PeriodPage(
+    val current: PeriodPaletteUi? = null,
     val history: List<PeriodPaletteUi> = emptyList(),
+    // A gentle "delight moment" for the newest palette (monochrome week, new year, …). Null = none.
+    val delightMessage: String? = null,
+)
+
+data class MainUiState(
+    // Every period's page, so the next one is there while it is being swiped to. A period that
+    // has not been read from storage yet is missing.
+    val pages: Map<TimePeriod, PeriodPage> = emptyMap(),
     val activePeriod: TimePeriod = TimePeriod.WEEK,
     val useWeightedBands: Boolean = false,
     val expandedPeriodId: Long? = null,
@@ -64,8 +73,6 @@ data class MainUiState(
     val photosPermissionRefused: Boolean = false,
     // Streak: consecutive weeks (ending now) that captured color. 0 = no streak to show.
     val streakWeeks: Int = 0,
-    // A gentle "delight moment" for the current hero palette (monochrome week, new year, …). Null = none.
-    val delightMessage: String? = null,
     // The same week and month one year back, where a palette exists for it.
     val yearAgo: Map<TimePeriod, PeriodPaletteUi> = emptyMap(),
     // This year so far, one entry per week, oldest first. Null marks a week with no photos.
@@ -76,7 +83,15 @@ data class MainUiState(
     val showNotificationNudge: Boolean = false,
     // The year whose recap is on offer on the home screen (around the turn of the year). Null = none.
     val recapYear: Int? = null,
-)
+) {
+    /** The newest palette of the period on show. */
+    val currentPalette: PeriodPaletteUi? get() = pages[activePeriod]?.current
+
+    /** A palette on any of the pages, with the period it is of. */
+    fun find(paletteId: Long): Pair<TimePeriod, PeriodPaletteUi>? = pages.firstNotNullOfOrNull { (period, page) ->
+        (listOfNotNull(page.current) + page.history).firstOrNull { it.id == paletteId }?.let { period to it }
+    }
+}
 
 data class ColorSheetUi(
     val name: String,

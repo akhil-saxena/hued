@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,7 +36,10 @@ import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.data.model.PhotoAccess
 import app.hued.data.model.TimePeriod
+import app.hued.ui.components.ActionLine
+import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
+import app.hued.ui.components.withText
 import app.hued.ui.components.PillButton
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
@@ -48,6 +49,8 @@ import app.hued.ui.theme.LocalHuedTextMuted
 @Composable
 internal fun Hero(
     palette: PeriodPaletteUi,
+    period: TimePeriod,
+    delightMessage: String?,
     state: MainUiState,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
@@ -57,7 +60,7 @@ internal fun Hero(
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
     // Otherwise the newest data is older, so say "most recent" instead.
     val periodWord = if (palette.isCurrentPeriod) {
-        when (state.activePeriod) {
+        when (period) {
             TimePeriod.WEEK -> stringResource(R.string.this_week)
             TimePeriod.MONTH -> stringResource(R.string.this_month)
             TimePeriod.YEAR -> stringResource(R.string.this_year)
@@ -86,7 +89,7 @@ internal fun Hero(
             color = LocalHuedTextMuted.current,
             modifier = Modifier.padding(end = 12.dp),
         )
-        if (state.streakWeeks >= 1 && state.activePeriod == TimePeriod.WEEK) {
+        if (state.streakWeeks >= 1 && period == TimePeriod.WEEK) {
             Text(
                 text = if (state.streakWeeks == 1) {
                     stringResource(R.string.streak_one_week)
@@ -98,7 +101,7 @@ internal fun Hero(
             )
         }
     }
-    Spacer(modifier = Modifier.height(10.dp))
+    Gap(10.dp)
 
     // The palette is the screen: a tall strip whose bands name themselves. Tap a band for that
     // colour and its photos; press and hold to copy the whole palette.
@@ -123,7 +126,7 @@ internal fun Hero(
         },
         onLongClickLabel = stringResource(R.string.cd_copy_palette),
     )
-    Spacer(modifier = Modifier.height(18.dp))
+    Gap(18.dp)
 
     // The title is the name when the period has one, with its dates in small under it.
     Row {
@@ -143,7 +146,7 @@ internal fun Hero(
             color = LocalHuedTextMuted.current,
         )
     }
-    Spacer(modifier = Modifier.height(4.dp))
+    Gap(4.dp)
     Row(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -153,13 +156,13 @@ internal fun Hero(
             )
             // One quiet line at most: the delight observation, or a caveat about the data.
             val note = when {
-                state.delightMessage != null -> state.delightMessage
+                delightMessage != null -> delightMessage
                 palette.photoCount in 1..4 -> stringResource(R.string.few_photos_note)
                 state.photoAccess == PhotoAccess.SELECTED -> stringResource(R.string.partial_access_note)
                 else -> null
             }
             if (note != null) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Gap(4.dp)
                 Text(
                     text = note,
                     style = MaterialTheme.typography.labelSmall,
@@ -168,7 +171,7 @@ internal fun Hero(
             }
         }
     }
-    Spacer(modifier = Modifier.height(4.dp))
+    Gap(4.dp)
     PeriodActions(
         named = palette.name != null,
         color = MaterialTheme.colorScheme.onBackground,
@@ -176,7 +179,7 @@ internal fun Hero(
         onName = onName,
         onCollect = onCollect,
     )
-    Spacer(modifier = Modifier.height(24.dp))
+    Gap(24.dp)
 }
 
 /**
@@ -191,7 +194,7 @@ private fun PeriodActions(
     onName: () -> Unit,
     onCollect: (() -> Unit)?,
 ) {
-    FlowRow(modifier = Modifier.fillMaxWidth()) {
+    ActionLine {
         PillButton(
             text = stringResource(R.string.share),
             onClick = onShare,
@@ -234,7 +237,8 @@ internal fun YearAgo(
                 onClick = onToggle,
             ),
     ) {
-        Row(
+        // At large font sizes the date goes under the heading instead of being squeezed beside it.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -242,6 +246,7 @@ internal fun YearAgo(
                 text = stringResource(R.string.year_ago, periodWord),
                 style = MaterialTheme.typography.labelMedium,
                 color = LocalHuedTextFaint.current,
+                modifier = Modifier.padding(end = 12.dp),
             )
             Text(
                 text = then.periodLabel,
@@ -249,7 +254,7 @@ internal fun YearAgo(
                 color = LocalHuedTextFaint.current,
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Gap(10.dp)
         PaletteStrip(
             colors = then.colors,
             height = stripHeight,
@@ -260,7 +265,7 @@ internal fun YearAgo(
             onBandClick = if (isOpen) onOpenColor else null,
             onBandClickLabel = stringResource(R.string.cd_open_color),
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Gap(8.dp)
         if (now != null) {
             val comparison = when (PaletteMath.compare(now.colors, then.colors)) {
                 Comparison.WARMER -> R.string.compare_warmer
@@ -282,7 +287,7 @@ internal fun YearAgo(
                 color = LocalHuedTextMuted.current,
             )
         }
-        Spacer(modifier = Modifier.height(28.dp))
+        Gap(28.dp)
     }
 }
 
@@ -307,7 +312,7 @@ internal fun HistoryRow(
                 indication = null,
                 onClick = onToggle,
             )
-            .padding(vertical = 9.dp),
+            .padding(vertical = 9.dp.withText()),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -331,7 +336,7 @@ internal fun HistoryRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Gap(6.dp)
         PaletteStrip(
             colors = palette.colors,
             height = stripHeight,
@@ -349,7 +354,7 @@ internal fun HistoryRow(
 
         // Closed, the row still says something: the palette's line, in one quiet line.
         if (!isExpanded && palette.poeticDescription.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Gap(6.dp)
             Text(
                 text = palette.poeticDescription,
                 style = MaterialTheme.typography.labelSmall,

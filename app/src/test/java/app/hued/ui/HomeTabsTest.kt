@@ -6,7 +6,6 @@ import app.hued.ui.main.HomeTab
 import app.hued.ui.main.HomeTabs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -78,16 +77,5 @@ class HomeTabsTest {
     @Test
     fun `tapping a period tab leaves collections`() {
         assertEquals(CollectionsTabChoice(), CollectionsTabChoice(chosen = true).select(collections = false))
-    }
-
-    @Test
-    fun `a swipe moves one tab, includes collections when present, and stops at the ends`() {
-        val withCollections = HomeTabs.shown(collectionCount = 2)
-        assertEquals(HomeTab.COLLECTIONS, HomeTabs.neighbour(withCollections, HomeTab.YEAR, +1))
-        assertEquals(HomeTab.YEAR, HomeTabs.neighbour(withCollections, HomeTab.COLLECTIONS, -1))
-        assertNull(HomeTabs.neighbour(withCollections, HomeTab.COLLECTIONS, +1))
-        assertNull(HomeTabs.neighbour(withCollections, HomeTab.WEEK, -1))
-        assertNull(HomeTabs.neighbour(periods, HomeTab.YEAR, +1))
-        assertEquals(HomeTab.MONTH, HomeTabs.neighbour(periods, HomeTab.WEEK, +1))
     }
 }

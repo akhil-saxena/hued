@@ -63,7 +63,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Loc
 @Composable
 fun SectionHeading(text: String, color: Color = LocalHuedTextFaint.current) {
     SectionLabel(text, color = color)
-    Spacer(modifier = Modifier.height(HuedSpacing.labelGap))
+    Gap(HuedSpacing.labelGap)
 }
 
 /** The hairline between groups. */

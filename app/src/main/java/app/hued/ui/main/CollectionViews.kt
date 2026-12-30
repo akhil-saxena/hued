@@ -11,11 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +29,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hued.R
+import app.hued.ui.components.ActionLine
+import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
+import app.hued.ui.components.withText
 import app.hued.ui.components.PillButton
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
@@ -73,7 +73,7 @@ internal fun CollectionHero(
         style = MaterialTheme.typography.labelSmall,
         color = LocalHuedTextMuted.current,
     )
-    Spacer(modifier = Modifier.height(10.dp))
+    Gap(10.dp)
     if (palette != null) {
         PaletteStrip(
             colors = palette.colors,
@@ -85,7 +85,7 @@ internal fun CollectionHero(
             onBandClick = onOpenColor,
             onBandClickLabel = stringResource(R.string.cd_open_color),
         )
-        Spacer(modifier = Modifier.height(18.dp))
+        Gap(18.dp)
     }
     Text(
         text = collection.name,
@@ -95,15 +95,15 @@ internal fun CollectionHero(
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.semantics { heading() },
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Gap(4.dp)
     Text(
         text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
         style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
         color = LocalHuedTextMuted.current,
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Gap(4.dp)
     // The same line of actions a period has: share first, then the quieter ones.
-    FlowRow(modifier = Modifier.fillMaxWidth()) {
+    ActionLine {
         if (palette != null) {
             PillButton(
                 text = stringResource(R.string.share),
@@ -115,7 +115,7 @@ internal fun CollectionHero(
         QuietAction(stringResource(R.string.collection_new), onNew)
         QuietAction(stringResource(R.string.delete)) { confirmDelete = true }
     }
-    Spacer(modifier = Modifier.height(24.dp))
+    Gap(24.dp)
 }
 
 /** Another collection, under the leading one. Tapping it brings it to the top. */
@@ -129,7 +129,7 @@ internal fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
                 indication = null,
                 onClick = onOpen,
             )
-            .padding(vertical = 9.dp),
+            .padding(vertical = 9.dp.withText()),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
@@ -146,7 +146,7 @@ internal fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
                 color = LocalHuedTextFaint.current,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Gap(6.dp)
         collection.palette?.let { palette ->
             PaletteStrip(
                 colors = palette.colors,
