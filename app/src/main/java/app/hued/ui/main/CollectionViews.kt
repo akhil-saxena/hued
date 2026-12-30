@@ -127,7 +127,7 @@ internal fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = QuietFocus,
+                indication = QuietFocus.Row,
                 onClick = onOpen,
             )
             .padding(vertical = 9.dp.withText()),

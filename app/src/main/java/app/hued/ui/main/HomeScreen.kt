@@ -1,10 +1,11 @@
 package app.hued.ui.main
 
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.semantics.isTraversalGroup
 import app.hued.ui.components.QuietFocus
 import app.hued.ui.components.itemsAbreast
 import app.hued.ui.components.PageGutter
 import app.hued.ui.components.PageShape
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.shrinkVertically
@@ -266,7 +267,7 @@ internal fun HomeContent(
         }
 
         // The pages sit side by side and move with the finger.
-        BoxWithConstraints(modifier = Modifier.weight(1f).nestedScroll(pillOnScroll)) {
+        BoxWithConstraints(modifier = Modifier.weight(1f).nestedScroll(pillOnScroll).semantics { isTraversalGroup = true }) {
             val shape = PageShape.of(maxWidth, maxHeight)
             // Before there is anything to put beside it, the palette has the width to itself.
             val split = shape == PageShape.SIDE_BY_SIDE && state.pages.values.any { it.history.isNotEmpty() }
@@ -444,10 +445,8 @@ internal fun HomeContent(
                     // Clear of the pill, so the last row can be read and tapped.
                     bottom = 96.dp,
                 )
-                // A page off to the side is out of sight, and is not read out either.
-                val sized = if (index == pager.currentPage) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}
                 if (split) {
-                    Row(modifier = sized) {
+                    Row(modifier = Modifier.fillMaxSize()) {
                         LazyColumn(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             contentPadding = PaddingValues(
@@ -471,7 +470,7 @@ internal fun HomeContent(
                         )
                     }
                 } else {
-                    LazyColumn(state = listStates.getValue(pageTab), modifier = sized, contentPadding = edges) {
+                    LazyColumn(state = listStates.getValue(pageTab), modifier = Modifier.fillMaxSize(), contentPadding = edges) {
                         lead()
                         rest()
                     }
@@ -496,7 +495,12 @@ internal fun HomeContent(
                     // Side by side, it sits under the palette, clear of the list, and can stay.
                     .align(if (split) Alignment.BottomStart else Alignment.BottomCenter)
                     .then(if (split) Modifier.fillMaxWidth(0.5f).wrapContentWidth() else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    // Read out before the page, or it would only be reached after every week there is.
+                    .semantics {
+                        isTraversalGroup = true
+                        traversalIndex = -1f
+                    },
             ) {
                 PeriodPill(
                     tabs = tabs,
@@ -587,7 +591,7 @@ internal fun YearBand(stripes: List<Color?>, onOpen: () -> Unit) {
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = QuietFocus,
+                indication = QuietFocus.Row,
                 onClickLabel = stringResource(R.string.insights),
                 onClick = onOpen,
             ),

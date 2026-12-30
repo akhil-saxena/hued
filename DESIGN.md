@@ -171,6 +171,23 @@ Motion explains a change; it never decorates.
 - **Side by side**: week, month, year and collections move with the finger, and the filled part of
   the pill moves with them. A tap takes the same path, in 320ms. Nothing is loaded on arrival.
 
+## Wide windows
+
+Tablets, unfolded phones and desktop windows, by the room there is and not by the device (`PageShape`):
+
+- **Wider than tall, from 720dp**: the palette on the left as tall as the window allows, everything
+  else on the right. The pill sits under the palette, clear of the list, and stays.
+- **From 600dp otherwise**: one column, the palette across it, rows of palettes two abreast.
+- Browse has one, two or three abreast; insights has its colour beside its words. Nothing grows past
+  1200dp. Settings and forms stay in one column of 600dp.
+- **Keyboard and mouse**: a row, a band or a tab shows an outline (`QuietFocus`), never under a finger.
+
+## Read aloud
+
+- The order is header, tabs, page. The tabs are drawn at the foot but are read before the list.
+- A strip whose bands are buttons has no name of its own: each band says its colour.
+- A row that opens says whether it is open (`opensAndCloses`).
+
 ## Quiet
 
 Before anything is added to a screen, and whenever one is looked at again:

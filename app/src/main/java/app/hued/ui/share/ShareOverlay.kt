@@ -27,6 +27,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -185,6 +189,7 @@ fun ShareOverlay(
         label = "cardAlpha",
     )
 
+    val closeLabel = stringResource(R.string.close)
     Box(modifier = Modifier.fillMaxSize()) {
         // Scrim layer — blocks touches from reaching screen below
         Box(
@@ -195,7 +200,13 @@ fun ShareOverlay(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onDismiss,
-                ),
+                )
+                // Tapping outside closes it; for a screen reader that is a button like any other, last.
+                .semantics {
+                    contentDescription = closeLabel
+                    role = Role.Button
+                    traversalIndex = 1f
+                },
         )
         // Content layer — card + pills
         BoxWithConstraints(

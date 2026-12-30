@@ -94,7 +94,9 @@ fun PaletteStrip(
                     .fillMaxWidth()
                     .height(height)
                     .clip(RoundedCornerShape(cornerRadius))
-                    .semantics { contentDescription = description },
+                    // When each band is a button it says its own name. A name on the whole strip as well
+                    // is a stop outside the reading order, from which TalkBack skips the page.
+                    .then(if (onBandClick == null) Modifier.clearAndSetSemantics { contentDescription = description } else Modifier),
             ) {
                 colors.forEachIndexed { index, color ->
                     val weight = if (hasValidWeights) colorWeights[index] else 1f
@@ -107,7 +109,7 @@ fun PaletteStrip(
                                 if (onBandClick != null || onLongClick != null) {
                                     Modifier.combinedClickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = QuietFocus,
+                                        indication = QuietFocus.Inside,
                                         onClickLabel = onBandClickLabel,
                                         onLongClickLabel = onLongClickLabel,
                                         onLongClick = onLongClick,

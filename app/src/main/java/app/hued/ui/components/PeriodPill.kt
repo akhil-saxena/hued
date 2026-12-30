@@ -118,7 +118,7 @@ fun PeriodPill(
                                     selected = tab == selected,
                                     role = Role.Tab,
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = QuietFocus,
+                                    indication = QuietFocus.Inside,
                                 ) { onSelect(tab) },
                         )
                     }

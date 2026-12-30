@@ -1,5 +1,6 @@
 package app.hued.ui.browse
 
+import app.hued.ui.components.opensAndCloses
 import app.hued.ui.components.itemsAbreast
 import app.hued.ui.components.PageShape
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -257,8 +258,9 @@ fun BrowseScreen(
                             .fillMaxWidth()
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = QuietFocus,
+                                indication = QuietFocus.Row,
                             ) { openId = if (isOpen) null else item.id }
+                            .opensAndCloses(isOpen) { openId = if (isOpen) null else item.id }
                             .padding(vertical = 9.dp),
                     ) {
                         Text(
@@ -358,7 +360,7 @@ private fun HueDot(color: Color?, isSelected: Boolean, description: String, role
             .border(1.5.dp, if (isSelected) ink else Color.Transparent, CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = QuietFocus,
+                indication = QuietFocus.Inside,
                 role = role,
                 onClick = onClick,
             )

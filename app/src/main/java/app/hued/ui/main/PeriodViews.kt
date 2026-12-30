@@ -44,6 +44,7 @@ import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.withText
 import app.hued.ui.components.PillButton
+import app.hued.ui.components.opensAndCloses
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
@@ -210,9 +211,10 @@ internal fun YearAgo(
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = QuietFocus,
+                indication = QuietFocus.Row,
                 onClick = onToggle,
-            ),
+            )
+            .opensAndCloses(isOpen, onToggle),
     ) {
         // At large font sizes the date goes under the heading instead of being squeezed beside it.
         FlowRow(
@@ -288,9 +290,10 @@ internal fun HistoryRow(
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = QuietFocus,
+                indication = QuietFocus.Row,
                 onClick = onToggle,
             )
+            .opensAndCloses(isExpanded, onToggle)
             .padding(vertical = 9.dp.withText()),
     ) {
         Row(
