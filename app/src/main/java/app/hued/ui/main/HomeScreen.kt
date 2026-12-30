@@ -367,8 +367,12 @@ internal fun HomeContent(
                                 top = 8.dp,
                                 bottom = 32.dp,
                             ),
-                            content = rest,
-                        )
+                        ) {
+                            // A list keeps its place by its first item. What loads a moment later (last
+                            // year, the year so far) would otherwise land above the edge, out of sight.
+                            item(key = "top") { Spacer(modifier = Modifier.height(1.dp)) }
+                            rest()
+                        }
                     }
                 } else {
                     LazyColumn(state = listStates.getValue(pageTab), modifier = Modifier.fillMaxSize(), contentPadding = edges) {
