@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import app.hued.ui.theme.Wordmark
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
+import app.hued.ui.components.SectionLabel
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
@@ -575,7 +576,15 @@ internal fun YearBand(stripes: List<Color?>, onOpen: () -> Unit) {
                 onClick = onOpen,
             ),
     ) {
-        SectionHeading(label)
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            SectionLabel(label)
+            Text(
+                text = stringResource(R.string.insights) + " \u203A",
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextMuted.current,
+            )
+        }
+        Gap(HuedSpacing.labelGap)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
