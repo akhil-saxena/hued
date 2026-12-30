@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.OUTLINE_ALPHA
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -102,7 +103,7 @@ private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick:
             .minimumInteractiveComponentSize()
             .size(36.dp)
             .clip(CircleShape)
-            .border(0.75.dp, color.copy(alpha = 0.35f), CircleShape)
+            .border(0.75.dp, color.copy(alpha = OUTLINE_ALPHA), CircleShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },

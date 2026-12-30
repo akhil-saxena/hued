@@ -28,6 +28,20 @@ val HuedTextMutedDark = Color(0xFFB8B4AE)
 // Faint text on dark canvas — 7.2:1 on #141312
 val HuedTextFaintDark = Color(0xFFA5A19B)
 
+// Things that sit above the canvas — dialogs, menus, sheets. On the light canvas a dimmed
+// background is enough to set them apart, so they are the canvas colour. On the dark canvas
+// dimming does almost nothing, so they are a step lighter (and get a hairline edge). The dark
+// inks on it: primary 14.1:1, muted 8.1:1, faint 6.5:1.
+val HuedRaisedDark = Color(0xFF1F1D1B)
+
+// The filled band of a selected range (the date picker), and its like: ink at about a tenth.
+val HuedSelectionLight = Color(0xFFE6E3DE)
+val HuedSelectionDark = Color(0xFF34312E)
+
+// How strong the outline of a control is: ink at this opacity is at least 3:1 on the canvas in
+// both themes (3.4:1 light, 5.4:1 dark), so an outlined pill is visibly a pill.
+const val OUTLINE_ALPHA = 0.55f
+
 /**
  * Leans the canvas a few steps toward the warmth of [dominantColor], so the whole screen picks up
  * the mood of the palette it is showing. The tint is pulled back toward [restingCanvas] until

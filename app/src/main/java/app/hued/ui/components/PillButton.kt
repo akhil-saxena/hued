@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.OUTLINE_ALPHA
 import androidx.compose.material3.minimumInteractiveComponentSize
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.HuedRadius
@@ -67,7 +68,7 @@ fun PillButton(
             .clip(shape)
             .then(
                 if (filled) Modifier.background(color)
-                else Modifier.border(0.75.dp, color.copy(alpha = 0.35f), shape),
+                else Modifier.border(0.75.dp, color.copy(alpha = OUTLINE_ALPHA), shape),
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

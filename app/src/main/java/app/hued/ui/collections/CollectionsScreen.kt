@@ -1,5 +1,6 @@
 package app.hued.ui.collections
 
+import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.LaunchedEffect
@@ -301,7 +302,7 @@ private fun NewCollection(
 
     if (pickingDates) {
         val picker = rememberDateRangePickerState()
-        val canvas = MaterialTheme.colorScheme.background
+        val canvas = LocalHuedRaised.current
         DatePickerDialog(
             onDismissRequest = { pickingDates = false },
             colors = DatePickerDefaults.colors(containerColor = canvas),

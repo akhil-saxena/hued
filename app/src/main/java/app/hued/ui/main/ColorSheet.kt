@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +78,7 @@ fun ColorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = LocalHuedRaised.current,
         shape = RoundedCornerShape(topStart = HuedRadius.large, topEnd = HuedRadius.large),
         dragHandle = null,
     ) {

@@ -1,5 +1,7 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.LocalHuedRaised
+import app.hued.ui.theme.OUTLINE_ALPHA
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -48,7 +50,7 @@ fun HuedTextField(
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focus)
-            .border(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.35f), RoundedCornerShape(HuedRadius.pill))
+            .border(0.75.dp, ink.copy(alpha = OUTLINE_ALPHA), RoundedCornerShape(HuedRadius.pill))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         decorationBox = { field ->
             Box(contentAlignment = Alignment.CenterStart) {
@@ -78,7 +80,8 @@ fun TextEntryDialog(
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = LocalHuedRaised.current,
+        modifier = Modifier.border(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.3f), MaterialTheme.shapes.extraLarge),
         title = {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         },

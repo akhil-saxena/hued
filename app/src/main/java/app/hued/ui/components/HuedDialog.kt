@@ -1,5 +1,9 @@
 package app.hued.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +26,9 @@ fun HuedDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = LocalHuedRaised.current,
+        // A hairline edge, so the dialog is set apart on the dark canvas too.
+        modifier = Modifier.border(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.3f), MaterialTheme.shapes.extraLarge),
         title = {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         },

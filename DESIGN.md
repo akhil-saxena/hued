@@ -78,6 +78,11 @@ Rules:
   at full opacity. That holds 4.5 : 1 on any colour.
 - Text over photos or an arbitrary strip (the widget) sits on a veil dark enough to hold
   4.5 : 1 even over white.
+- **Raised surfaces** — dialogs, menus, sheets — are the canvas colour in the light theme, where
+  dimming what is behind sets them apart, and one step lighter (`#1F1D1B`) with a hairline edge
+  in the dark theme, where dimming does almost nothing. The dark inks hold 6.5 : 1 or better on it.
+- A control's outline is ink at 55% (`OUTLINE_ALPHA`): at least 3 : 1 on the canvas in both themes.
+- Every Material colour role is set in `HuedTheme`; none is left to Material's purple defaults.
 - There is no accent colour. A primary action is a filled pill in primary ink.
 - Lines and outlines are ink at low opacity (hairlines 0.5–0.75dp); opacity is fine for
   decoration, never for anything that has to be read.

@@ -56,4 +56,30 @@ class ThemeContrastTest {
             assertTrue(ratio >= 4.5f, "ink on $background is $ratio")
         }
     }
+
+    @Test
+    fun `dark inks stay readable on dialogs, menus and sheets`() {
+        for (tier in listOf(HuedTextPrimaryDark, HuedTextMutedDark, HuedTextFaintDark)) {
+            val ratio = ContrastValidator.contrastRatio(tier, app.hued.ui.theme.HuedRaisedDark)
+            assertTrue(ratio >= 6f, "$tier on a raised surface is $ratio")
+        }
+    }
+
+    @Test
+    fun `a selected range holds primary ink at body contrast in both themes`() {
+        assertTrue(ContrastValidator.contrastRatio(HuedTextPrimary, app.hued.ui.theme.HuedSelectionLight) >= 7f)
+        assertTrue(ContrastValidator.contrastRatio(HuedTextPrimaryDark, app.hued.ui.theme.HuedSelectionDark) >= 7f)
+    }
+
+    @Test
+    fun `a control's outline is at least three to one on the canvas in both themes`() {
+        fun over(ink: Color, canvas: Color, alpha: Float) = Color(
+            red = ink.red * alpha + canvas.red * (1 - alpha),
+            green = ink.green * alpha + canvas.green * (1 - alpha),
+            blue = ink.blue * alpha + canvas.blue * (1 - alpha),
+        )
+        val alpha = app.hued.ui.theme.OUTLINE_ALPHA
+        assertTrue(ContrastValidator.contrastRatio(over(HuedTextPrimary, HuedCanvasResting, alpha), HuedCanvasResting) >= 3f)
+        assertTrue(ContrastValidator.contrastRatio(over(HuedTextPrimaryDark, HuedCanvasDark, alpha), HuedCanvasDark) >= 3f)
+    }
 }

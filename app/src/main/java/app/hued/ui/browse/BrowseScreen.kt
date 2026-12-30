@@ -1,5 +1,6 @@
 package app.hued.ui.browse
 
+import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.wrapContentSize
@@ -303,7 +304,7 @@ private fun ColorPicker(nameOf: (Color) -> String, onPick: (Color) -> Unit, onDi
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = LocalHuedRaised.current,
         shape = RoundedCornerShape(topStart = HuedRadius.large, topEnd = HuedRadius.large),
         dragHandle = null,
     ) {

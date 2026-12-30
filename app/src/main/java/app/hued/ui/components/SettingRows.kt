@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.widthIn
 import app.hued.ui.components.HuedSwitch
@@ -186,7 +187,7 @@ fun ChoiceRow(
                 expanded = open,
                 onDismissRequest = { open = false },
                 shape = RoundedCornerShape(HuedRadius.medium),
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = LocalHuedRaised.current,
                 border = BorderStroke(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.3f)),
                 shadowElevation = 2.dp,
             ) {
