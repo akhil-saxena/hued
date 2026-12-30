@@ -388,7 +388,7 @@ private fun HomeContent(
                                 body = stringResource(R.string.recap_card_body),
                                 acceptLabel = stringResource(R.string.recap_card_open),
                                 onAccept = { onOpenRecap(recapYear) },
-                                declineLabel = stringResource(R.string.later),
+                                declineLabel = stringResource(R.string.not_now),
                                 onDecline = { onEvent(MainEvent.DismissRecapCard) },
                             )
                             Spacer(modifier = Modifier.height(28.dp))
@@ -404,7 +404,7 @@ private fun HomeContent(
                                 body = stringResource(R.string.notify_card_body),
                                 acceptLabel = stringResource(R.string.notify_card_yes),
                                 onAccept = onAcceptNotifications,
-                                declineLabel = stringResource(R.string.no_thanks),
+                                declineLabel = stringResource(R.string.not_now),
                                 onDecline = { onEvent(MainEvent.NotificationNudgeAnswered(accepted = false)) },
                             )
                             Spacer(modifier = Modifier.height(28.dp))

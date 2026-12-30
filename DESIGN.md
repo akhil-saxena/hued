@@ -140,19 +140,51 @@ Motion explains a change; it never decorates.
 
 ## Voice
 
-- **Brief first.** A label says it in two or three words. A hint is added only when the label
-  cannot carry it, and then it is a few words. Anywhere the app speaks in a sentence — an empty
-  state, a dialog, a card, a toast — it is one short sentence. If a line restates its label, or
-  explains what a glance at the screen already shows, it goes.
-- **Labels are lowercase**: buttons, titles, row names, values, section labels, tabs
-  ("photo access", "go ahead", "this week"). Proper nouns keep their capital ("Monday").
-- **Sentences are sentences**: a capital and a full stop, wherever the app speaks in a full
-  sentence — empty states, explanations, dialogs. Toasts are a short sentence without the stop.
-- **Hints under a row** are lowercase fragments without a full stop, and rare: most rows have none.
-- Plain words, second person, contractions. Say what happens, not what the system calls it:
-  "reading your photos", not "processing gallery"; "leave it out", not "exclude".
-- No exclamation marks, no emoji, no praise, no guilt. Silence is better than a nudge.
-- American spelling in the interface ("color"), because that is what colour tools use.
+In five lines:
+
+1. **Brief first.** Two or three words for a label; one short sentence anywhere the app speaks.
+2. **Lowercase labels, real sentences.** Labels, buttons, titles and values are lowercase. A
+   sentence has a capital and a full stop, wherever it appears.
+3. **Calm, plain, warm, to you.** Second person, contractions, everyday words. No exclamation
+   marks, no emoji, no praise, no guilt.
+4. **Say what happened and what to do.** No system words, no blame, never silence after a failure.
+5. **One name per thing**, the same on every screen.
+
+In detail:
+
+- **Brief.** A hint is added only when the label cannot carry it, and then it is a few words;
+  most rows have none. If a line restates its label, or explains what the screen already shows,
+  it goes. A screen that can be empty says one line: "Nothing here yet." and the next step.
+- **Lowercase**: buttons, titles, row names, values, section labels, tabs, dialog titles
+  (which are short questions: "delete this collection?"), widget names and descriptions, and
+  what a screen reader is told. Proper nouns keep their capital ("Monday", "August").
+- **Sentences** end with a full stop: empty states, explanations, dialog bodies, toasts and
+  notes. A line that says something is under way ends with an ellipsis instead ("Reading your
+  photos…"). No trailing colons. No em dashes; an en dash only between two dates.
+- **Plain words.** Say what happens, not what the system calls it. Not used: permission,
+  process, reprocess, scan, sync, aggregate, exclude, invalid, failed, error. Instead: "hued
+  sees…", "reading your photos", "redo", "leave it out", "couldn't…".
+- **When something goes wrong**: what happened, then what to do, each a short sentence.
+  "That isn't a hued backup. Pick another file." "Couldn't save the image. Try again."
+- **Buttons.**
+  - A dialog's pair is the action's own verb and "cancel": open / cancel, delete / cancel,
+    save / cancel, redo / cancel. Where both answers act (restoring: replace / add), tapping
+    outside is the way out.
+  - An invitation on the home screen is a verb and "not now": show me / not now, yes / not now.
+  - Leaving a screen: "done" where things were being set, "close" where things were being
+    looked at, "back" from a screen one level down, "cancel" from a form.
+- **Names for things**, always these:
+  - *palette*: the colours of a period. *colors*: what a palette is made of (American spelling,
+    because that is what colour tools use).
+  - *week, month, year*: the periods. *line*: the short sentence that goes with a palette.
+  - *photo access*: what hued may read. *folder*: a place photos are kept. A folder is
+    "left out", never excluded.
+  - *collection*: a palette made for chosen dates or a folder. *name*: what the user calls a
+    period or a collection.
+  - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
+  - *backup* and *restore*: the file and bringing it back. *export*: colours as text.
+- **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,
+  year ("3 Aug 2026", "10–16 August 2026").
 
 ## Checklist for a new screen
 

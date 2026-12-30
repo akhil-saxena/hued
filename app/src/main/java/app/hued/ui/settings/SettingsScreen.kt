@@ -175,7 +175,7 @@ fun SettingsScreen(
                     onReprocess()
                 }
             },
-            dismissLabel = stringResource(R.string.discard),
+            dismissLabel = stringResource(R.string.cancel),
             onDismiss = {
                 showDoneDialog = false
                 depthDraft = null

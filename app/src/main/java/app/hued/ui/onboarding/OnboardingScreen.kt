@@ -284,7 +284,7 @@ fun OnboardingScreen(
             // Access is granted in Android's own screens, and what is granted there is exactly
             // what hued reads: a folder from the folder picker, or all photos from the dialog.
             PillButton(
-                text = stringResource(R.string.choose_photo_folders),
+                text = stringResource(R.string.choose_folders),
                 onClick = actions.chooseFolder,
                 color = MaterialTheme.colorScheme.onBackground,
                 filled = true,

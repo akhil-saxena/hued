@@ -4,13 +4,12 @@
     <string name="tagline">your life in color</string>
 
     <!-- Notifications -->
-    <string name="notification_weekly_title">Last week\u2019s colors are ready</string>
-    <string name="notification_month_ready">%s in color is ready</string>
-    <string name="notification_year_ready">Your %d in color is ready</string>
+    <string name="notification_weekly_title">Last week in color is ready.</string>
+    <string name="notification_month_ready">%s in color is ready.</string>
+    <string name="notification_year_ready">%d in color is ready.</string>
 
     <!-- Permission -->
     <string name="dcim_hint">Pick where your camera saves, usually DCIM.</string>
-    <string name="choose_photo_folders">choose photo folders</string>
     <string name="use_all_photos_link">or use all photos</string>
 
     <!-- Photo access -->
@@ -26,7 +25,7 @@
     <string name="photo_access_selected_summary">hued sees only the photos you selected.</string>
     <string name="photo_access_folders_summary">hued sees these folders.</string>
     <string name="photo_access_none_summary">hued can\u2019t see any photos yet.</string>
-    <string name="photo_access_selected_hint">To allow all, change it in app settings.</string>
+    <string name="photo_access_selected_hint">To allow all photos, open app settings.</string>
     <string name="photo_access_privacy">Only colors are kept. Nothing leaves your phone.</string>
     <string name="choose_folders">choose folders</string>
     <string name="choose_folders_instead">choose folders instead</string>
@@ -41,11 +40,11 @@
     <string name="onboarding_point_rhythm">A new palette every week.</string>
     <string name="open_app_settings">open app settings</string>
     <string name="permission_denied_message">hued can\u2019t see your photos yet.</string>
-    <string name="partial_access_note">from the photos you picked</string>
+    <string name="partial_access_note">from the photos you selected</string>
 
     <!-- Empty states -->
     <string name="no_photos_message">Nothing here yet. Take a few photos.</string>
-    <string name="no_photos_partial">Nothing here yet. Add more photos or a folder.</string>
+    <string name="no_photos_partial">Nothing here yet. Select more photos or choose a folder.</string>
     <string name="refreshing_palette">Reading your new photos\u2026</string>
 
     <!-- Processing -->
@@ -63,18 +62,18 @@
     <!-- Naming a period -->
     <string name="name">name</string>
     <string name="rename">rename</string>
-    <string name="name_period_title">a name for this %s</string>
+    <string name="name_period_title">name this %s</string>
     <string name="name_placeholder">lisbon</string>
 
     <!-- Collections -->
     <string name="collections">collections</string>
-    <string name="collections_empty">A palette for any dates or folder \u2014 a trip, say.</string>
+    <string name="collections_empty">A palette for any dates or folder, like a trip.</string>
     <string name="collection_new">new collection</string>
     <string name="collection_dates">dates</string>
     <string name="collection_any_dates">all dates</string>
     <string name="collection_folder">folder</string>
     <string name="collection_any_folder">all folders</string>
-    <string name="collection_no_photos">No photos there.</string>
+    <string name="collection_no_photos">No photos there. Try other dates or folders.</string>
     <string name="collection_delete_question">delete this collection?</string>
     <string name="delete">delete</string>
     <string name="back">back</string>
@@ -91,29 +90,28 @@
     <string name="compare_cooler">This %s is cooler than last year\u2019s.</string>
     <string name="compare_brighter">This %s is brighter than last year\u2019s.</string>
     <string name="compare_softer">This %s is softer than last year\u2019s.</string>
-    <string name="compare_similar">Much the same mood as last year.</string>
+    <string name="compare_similar">Much the same as last year.</string>
 
     <!-- One colour up close -->
-    <string name="cd_open_color">see this color and its photos</string>
+    <string name="cd_open_color">this color and its photos</string>
     <string name="cd_copy_palette">copy this palette</string>
     <string name="open_in_gallery">open in your gallery</string>
     <string name="open_in_gallery_question">open in your gallery?</string>
     <string name="open">open</string>
     <string name="cancel">cancel</string>
-    <string name="open_in_gallery_failed">No app here can open photos</string>
+    <string name="open_in_gallery_failed">No app on this phone can open it.</string>
     <string name="copy_hex">copy</string>
-    <string name="copied_hex">Copied %s</string>
+    <string name="copied_hex">Copied %s.</string>
     <string name="copy_colors">copy colors</string>
-    <string name="copied_palette">Palette copied</string>
+    <string name="copied_palette">Colors copied.</string>
     <string name="color_sheet_where">where it showed up \u00B7 %s</string>
-    <string name="color_sheet_empty">Can\u2019t find these photos anymore.</string>
+    <string name="color_sheet_empty">These photos have moved or gone.</string>
 
     <!-- Home cards -->
-    <string name="notify_card_title">a nudge on Mondays?</string>
+    <string name="notify_card_title">a note on Mondays?</string>
     <string name="notify_card_body">One note when last week\u2019s colors are ready.</string>
-    <string name="notify_card_yes">yes please</string>
-    <string name="no_thanks">no thanks</string>
-    <string name="later">later</string>
+    <string name="notify_card_yes">yes</string>
+    <string name="not_now">not now</string>
     <string name="recap_card_title">your %d in color</string>
     <string name="recap_card_body">A stripe for every week.</string>
     <string name="recap_card_open">show me</string>
@@ -163,13 +161,13 @@
     <string name="weeks_leaned_cool">%d%% of your weeks leaned cool.</string>
     <string name="missing_hue">No %1$s for %2$d weeks.</string>
     <string name="year_so_far">the year so far</string>
-    <string name="insights_empty">Nothing yet. It fills up as hued reads photos.</string>
+    <string name="insights_empty">Nothing here yet. It fills in as hued reads your photos.</string>
 
     <!-- Browse / search -->
     <string name="browse">browse</string>
     <string name="search_hint">a color, a month or a name</string>
-    <string name="no_results">No weeks like that.</string>
-    <string name="cd_filter_by_hue">show weeks with %s</string>
+    <string name="no_results">No weeks like that. Try another color.</string>
+    <string name="cd_filter_by_hue">weeks with %s</string>
     <string name="pick_color">pick a color</string>
     <string name="pick_another_color">another</string>
     <string name="clear">clear</string>
@@ -190,11 +188,11 @@
 
     <!-- Wallpaper -->
     <string name="set_wallpaper">use as wallpaper</string>
-    <string name="wallpaper_set_home">Set on your home screen</string>
-    <string name="wallpaper_set_lock">Set on your lock screen</string>
-    <string name="wallpaper_set_both">Set on both screens</string>
-    <string name="wallpaper_set_both_instead">This phone sets both screens together</string>
-    <string name="wallpaper_failed">Couldn\u2019t set the wallpaper</string>
+    <string name="wallpaper_set_home">Wallpaper is on your home screen.</string>
+    <string name="wallpaper_set_lock">Wallpaper is on your lock screen.</string>
+    <string name="wallpaper_set_both">Wallpaper is on both screens.</string>
+    <string name="wallpaper_set_both_instead">This phone sets both screens together, so it is on both.</string>
+    <string name="wallpaper_failed">Couldn\u2019t set the wallpaper. Try again.</string>
 
     <!-- Share -->
     <string name="share">share</string>
@@ -213,32 +211,32 @@
     <string name="format_square">square</string>
     <string name="format_wallpaper">wallpaper</string>
     <string name="close">close</string>
-    <string name="saved_to_gallery">Saved to Pictures/hued</string>
-    <string name="save_failed">Couldn\u2019t save the image</string>
+    <string name="saved_to_gallery">Saved to Pictures/hued.</string>
+    <string name="save_failed">Couldn\u2019t save the image. Try again.</string>
 
     <!-- Settings -->
     <string name="settings">settings</string>
     <string name="done">done</string>
     <string name="settings_palettes">palettes</string>
     <string name="settings_wallpaper">wallpaper</string>
-    <string name="settings_notifications">notifications</string>
+    <string name="settings_notifications">notes</string>
     <string name="settings_backup">backup</string>
     <string name="backup_what">The file holds only colors, not photos.</string>
     <string name="backup_save">save a backup</string>
     <string name="backup_restore">restore</string>
     <string name="backup_restore_question">restore this backup?</string>
     <plurals name="backup_restore_body">
-        <item quantity="one">It holds the colors of %d photo. Replace what\u2019s here, or add to it?</item>
-        <item quantity="other">It holds the colors of %d photos. Replace what\u2019s here, or add to it?</item>
+        <item quantity="one">The colors of %d photo. Replace what\u2019s here, or add to it?</item>
+        <item quantity="other">The colors of %d photos. Replace what\u2019s here, or add to it?</item>
     </plurals>
     <string name="backup_replace">replace</string>
     <string name="backup_add">add</string>
-    <string name="backup_saved">Backup saved</string>
-    <string name="backup_save_failed">Couldn\u2019t save the backup</string>
-    <string name="backup_restored">Restored</string>
-    <string name="backup_not_a_backup">That isn\u2019t a hued backup</string>
-    <string name="backup_newer_version">That backup needs a newer hued</string>
-    <string name="backup_damaged">That backup is damaged</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_save_failed">Couldn\u2019t save the backup. Try another place.</string>
+    <string name="backup_restored">Backup restored.</string>
+    <string name="backup_not_a_backup">That isn\u2019t a hued backup. Pick another file.</string>
+    <string name="backup_newer_version">That backup is from a newer hued. Update hued first.</string>
+    <string name="backup_damaged">That backup is damaged. Try another file.</string>
     <string name="note_weekly">weekly</string>
     <string name="note_monthly">monthly</string>
     <string name="note_yearly">yearly</string>
@@ -264,16 +262,15 @@
     <string name="photo_sources_hint">tap to leave one out</string>
     <string name="apply_changes">redo your palettes?</string>
     <string name="reprocess_message">This reads your photos again.</string>
-    <string name="reprocess_all">go ahead</string>
-    <string name="discard">undo</string>
+    <string name="reprocess_all">redo</string>
     <string name="version">hued v%s</string>
     <string name="version_short">v%s</string>
 
     <!-- Notification channels (shown in system settings) -->
     <string name="channel_processing_name">Reading photos</string>
-    <string name="channel_processing_description">Shown while hued reads your photos</string>
+    <string name="channel_processing_description">Shown while hued reads your photos.</string>
     <string name="channel_weekly_name">Notes</string>
-    <string name="channel_weekly_description">When a week, a month or a year is ready</string>
+    <string name="channel_weekly_description">When a week, a month or a year is ready.</string>
 
     <!-- Widget -->
     <string name="widget_this_week">this week in color</string>
@@ -285,8 +282,8 @@
     <string name="widget_latest_year">latest year in color</string>
     <string name="widget_year_name">hued \u00B7 year so far</string>
     <string name="widget_color_name">hued \u00B7 one color</string>
-    <string name="widget_year_description">This year, a stripe a week</string>
-    <string name="widget_color_description">The color that led your week</string>
+    <string name="widget_year_description">this year, a stripe a week</string>
+    <string name="widget_color_description">the color that led your week</string>
     <string name="widget_setup">widget</string>
     <string name="widget_shows">shows</string>
     <string name="widget_period_default">as placed</string>
@@ -298,16 +295,16 @@
     <string name="widget_week_name">hued \u00B7 week</string>
     <string name="widget_square_name">hued \u00B7 week, square</string>
     <string name="widget_month_name">hued \u00B7 month</string>
-    <string name="widget_week_description">This week\u2019s colors, in a strip</string>
-    <string name="widget_square_description">This week\u2019s colors, as a square</string>
-    <string name="widget_month_description">This month\u2019s colors, in a wide strip</string>
+    <string name="widget_week_description">this week\u2019s colors in a strip</string>
+    <string name="widget_square_description">this week\u2019s colors as a square</string>
+    <string name="widget_month_description">this month\u2019s colors in a wide strip</string>
 
     <!-- Accessibility -->
-    <string name="cd_folder_included">included</string>
-    <string name="cd_folder_excluded">excluded</string>
+    <string name="cd_folder_included">in</string>
+    <string name="cd_folder_excluded">left out</string>
     <string name="cd_share_card">share card</string>
     <string name="cd_wallpaper_preview">wallpaper preview</string>
-    <string name="cd_time_period_selected">time period: %s selected</string>
+    <string name="cd_time_period_selected">%s selected</string>
     <plurals name="images_count">
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
