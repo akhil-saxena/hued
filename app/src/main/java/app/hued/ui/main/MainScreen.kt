@@ -554,7 +554,7 @@ private fun EmptyHero(state: MainUiState, onOpenPhotoAccess: () -> Unit) {
     }
     Text(
         text = when (state.photoAccess) {
-            PhotoAccess.NONE -> stringResource(R.string.permission_needed)
+            PhotoAccess.NONE -> stringResource(R.string.permission_denied_message)
             PhotoAccess.SELECTED -> stringResource(R.string.no_photos_partial)
             else -> stringResource(R.string.no_photos_message)
         },

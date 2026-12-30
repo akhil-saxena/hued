@@ -28,7 +28,7 @@ fun ProcessingStatus(state: ProcessingState, modifier: Modifier = Modifier) {
         is ProcessingState.UpdatingHistory ->
             Triple(stringResource(R.string.processing_earlier), state.totalProcessed, state.totalFound)
         is ProcessingState.InitialProcessing ->
-            Triple(stringResource(R.string.scanning_gallery), state.totalProcessed, state.totalFound)
+            Triple(stringResource(R.string.processing_notification), state.totalProcessed, state.totalFound)
     }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(

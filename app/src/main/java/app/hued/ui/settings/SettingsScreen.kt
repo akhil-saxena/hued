@@ -153,7 +153,6 @@ fun SettingsScreen(
             val depthDescription = pluralStringResource(R.plurals.palette_depth_value, depth, depth)
             SettingRow(
                 title = stringResource(R.string.palette_depth),
-                hint = stringResource(R.string.palette_depth_hint),
             ) {
                 HuedStepper(
                     value = depth,
@@ -166,7 +165,6 @@ fun SettingsScreen(
             }
             SettingRow(
                 title = stringResource(R.string.weighted_bands),
-                hint = stringResource(R.string.weighted_bands_hint),
                 modifier = Modifier.toggleable(
                     value = settings.weightedBands,
                     role = Role.Switch,
@@ -184,7 +182,6 @@ fun SettingsScreen(
         Group(stringResource(R.string.settings_wallpaper)) {
             SettingRow(
                 title = stringResource(R.string.auto_wallpaper),
-                hint = stringResource(R.string.auto_wallpaper_hint),
                 modifier = Modifier.toggleable(
                     value = settings.wallpaperFollowsWeek,
                     role = Role.Switch,
@@ -203,10 +200,12 @@ fun SettingsScreen(
             val targets = WallpaperTarget.entries
             ChoiceRow(
                 title = stringResource(R.string.wallpaper_target),
-                hint = stringResource(
-                    if (settings.singleScreenWallpaperUnsupported) R.string.wallpaper_target_unsupported
-                    else R.string.wallpaper_target_hint,
-                ),
+                // Said only when it matters: this phone could not set one screen on its own.
+                hint = if (settings.singleScreenWallpaperUnsupported) {
+                    stringResource(R.string.wallpaper_target_unsupported)
+                } else {
+                    null
+                },
                 options = targets.map { stringResource(it.labelRes()) },
                 selectedIndex = targets.indexOf(settings.wallpaperTarget),
                 onSelect = { index ->
@@ -292,7 +291,6 @@ private fun MondayNoteRow(permission: NotificationPermissionHelper) {
     }
     ValueRow(
         title = stringResource(R.string.monday_note),
-        hint = stringResource(R.string.monday_note_hint),
         value = stringResource(if (allowed) R.string.on else R.string.off),
         onClick = {
             if (!allowed && Build.VERSION.SDK_INT >= 33) {

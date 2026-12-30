@@ -100,7 +100,7 @@ Tokens live in `ui/theme/Spacing.kt`.
 - **Screen header** (`ScreenHeader`): title on the left, one pill on the right ("done").
 - **Section label** (`SectionLabel` / `SectionHeading`): lowercase, tracked, faint.
 - **Rows** (`ui/components/SettingRows.kt`) — every row that sets something is one of these:
-  - `SettingRow`: name and an optional one-line hint on the left, a control on the right
+  - `SettingRow`: name (and, rarely, a hint of a few words) on the left, a control on the right
     (`HuedSwitch`, `HuedStepper`).
   - `ValueRow`: the current value on the right with a chevron; opens a screen.
   - `ChoiceRow`: the current value on the right; opens a short menu in place. A choice between
@@ -123,11 +123,15 @@ Motion explains a change; it never decorates.
 
 ## Voice
 
+- **Brief first.** A label says it in two or three words. A hint is added only when the label
+  cannot carry it, and then it is a few words. Anywhere the app speaks in a sentence — an empty
+  state, a dialog, a card, a toast — it is one short sentence. If a line restates its label, or
+  explains what a glance at the screen already shows, it goes.
 - **Labels are lowercase**: buttons, titles, row names, values, section labels, tabs
   ("photo access", "go ahead", "this week"). Proper nouns keep their capital ("Monday").
 - **Sentences are sentences**: a capital and a full stop, wherever the app speaks in a full
   sentence — empty states, explanations, dialogs. Toasts are a short sentence without the stop.
-- **Hints under a row** are lowercase fragments without a full stop.
+- **Hints under a row** are lowercase fragments without a full stop, and rare: most rows have none.
 - Plain words, second person, contractions. Say what happens, not what the system calls it:
   "reading your photos", not "processing gallery"; "leave it out", not "exclude".
 - No exclamation marks, no emoji, no praise, no guilt. Silence is better than a nudge.
