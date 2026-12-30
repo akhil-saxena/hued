@@ -1,11 +1,18 @@
 package app.hued.di
 
 import android.content.Context
+import android.net.Uri
 import app.hued.data.DevToolsSettingsProvider
 import app.hued.processing.ColorAggregator
 import app.hued.processing.ColorNamer
+import app.hued.processing.ColorReader
 import app.hued.processing.GalleryScanner
 import app.hued.processing.PaletteExtractor
+import app.hued.processing.PaletteSurfaces
+import app.hued.processing.PhotoAccessManager
+import app.hued.processing.PhotoSource
+import app.hued.processing.ProcessingNotes
+import app.hued.processing.SurfaceUpdater
 import app.hued.processing.PoeticDescriptionMatcher
 import dagger.Module
 import dagger.Provides
@@ -25,8 +32,23 @@ object ProcessingModule {
 
     @Provides
     @Singleton
-    fun provideGalleryScanner(@ApplicationContext context: Context): GalleryScanner =
-        GalleryScanner(context)
+    fun provideGalleryScanner(
+        @ApplicationContext context: Context,
+        accessManager: PhotoAccessManager,
+    ): GalleryScanner = GalleryScanner(context, accessManager)
+
+    @Provides
+    fun providePhotoSource(scanner: GalleryScanner): PhotoSource = scanner
+
+    @Provides
+    fun provideColorReader(extractor: PaletteExtractor): ColorReader =
+        ColorReader { uri, maxColors -> extractor.extract(Uri.parse(uri), maxColors)?.hexColors }
+
+    @Provides
+    fun provideProcessingNotes(settings: DevToolsSettingsProvider): ProcessingNotes = settings
+
+    @Provides
+    fun providePaletteSurfaces(updater: SurfaceUpdater): PaletteSurfaces = updater
 
     @Provides
     @Singleton

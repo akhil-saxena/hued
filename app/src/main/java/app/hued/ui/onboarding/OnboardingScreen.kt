@@ -18,12 +18,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import app.hued.ui.access.PhotoAccessActions
 import app.hued.ui.components.PillButton
 import app.hued.ui.theme.inkOn
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -103,13 +100,16 @@ private val resultNames = listOf("Terracotta", "Harbour Blue", "Fern", "Dusk Vio
 
 /**
  * One screen: a short animation shows what hued does (several colours in, one palette out), then
- * the promise, the three things worth knowing, and the button that asks for photo access. Tapping
- * anywhere skips the animation.
+ * the promise, the three things worth knowing, and the two ways to give it photos: pick folders in
+ * the system folder picker, or allow all photos in the system permission dialog. Tapping anywhere
+ * skips the animation.
+ *
+ * @param permissionRefused the photos permission was asked for and not granted.
  */
 @Composable
 fun OnboardingScreen(
-    onPermissionResult: (granted: Boolean) -> Unit,
-    onComplete: () -> Unit,
+    actions: PhotoAccessActions,
+    permissionRefused: Boolean,
 ) {
     val context = LocalContext.current
     var skipped by remember { mutableStateOf(false) }
@@ -128,19 +128,6 @@ fun OnboardingScreen(
     // Copy + button entrance
     val ctaAlpha = remember { Animatable(0f) }
     val ctaOffsetY = remember { Animatable(24f) }
-
-    // Denying used to leave the user on an unchanged screen with no explanation of why nothing
-    // happened.
-    var permissionDenied by remember { mutableStateOf(false) }
-
-    val galleryPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { permissions ->
-        val granted = permissions.values.any { it }
-        permissionDenied = !granted
-        onPermissionResult(granted)
-        onComplete()
-    }
 
     // Restarting on `skipped` cancels the running sequence, so a tap jumps straight to the end.
     LaunchedEffect(skipped) {
@@ -298,32 +285,29 @@ fun OnboardingScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
+            // Access is granted in Android's own screens, and what is granted there is exactly
+            // what hued reads: a folder from the folder picker, or all photos from the dialog.
             PillButton(
-                text = stringResource(R.string.show_me_my_colors),
-                onClick = {
-                    val permissions = when {
-                        Build.VERSION.SDK_INT >= 34 -> arrayOf(
-                            Manifest.permission.READ_MEDIA_IMAGES,
-                            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-                        )
-                        Build.VERSION.SDK_INT >= 33 -> arrayOf(
-                            Manifest.permission.READ_MEDIA_IMAGES,
-                        )
-                        else -> arrayOf(
-                            Manifest.permission.READ_EXTERNAL_STORAGE,
-                        )
-                    }
-                    galleryPermissionLauncher.launch(permissions)
-                },
+                text = stringResource(R.string.choose_photo_folders),
+                onClick = actions.chooseFolder,
                 color = MaterialTheme.colorScheme.onBackground,
                 filled = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PillButton(
+                text = stringResource(R.string.use_all_photos_link),
+                onClick = actions.allowPhotos,
+                color = LocalHuedTextMuted.current,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (permissionDenied) {
+            if (permissionRefused) {
                 // After a refusal Android may not show its dialog again, so offer the way to the
                 // app's permission page as well.
                 Text(

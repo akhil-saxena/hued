@@ -2,11 +2,8 @@ package app.hued.notification
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import app.hued.processing.ProcessingWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.DayOfWeek
 import java.time.Duration
@@ -23,7 +20,7 @@ class NotificationScheduler @Inject constructor(
 
     companion object {
         const val WEEKLY_WORK_NAME = "hued_weekly_palette"
-        const val WEEKLY_PROCESS_WORK_NAME = "hued_weekly_process"
+        private const val LEGACY_PROCESS_WORK_NAME = "hued_weekly_process"
         const val MONDAY_HOUR = 9
     }
 
@@ -41,11 +38,6 @@ class NotificationScheduler @Inject constructor(
             initialDelay.toMinutes()
         }
 
-        // Chain: ProcessingWorker (scan new photos) → MondayNotificationWorker (notify + update widget)
-        val processWork = OneTimeWorkRequestBuilder<ProcessingWorker>()
-            .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
-            .build()
-
         val notifyWork = PeriodicWorkRequestBuilder<MondayNotificationWorker>(7, TimeUnit.DAYS)
             .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
             .build()
@@ -58,12 +50,8 @@ class NotificationScheduler @Inject constructor(
             notifyWork,
         )
 
-        // Also enqueue a one-time processing worker aligned to the same schedule. Unique + REPLACE so
-        // we don't stack a new delayed worker every time processing starts.
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            WEEKLY_PROCESS_WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
-            processWork,
-        )
+        // Earlier versions queued a separate one-off job to read new photos; the Monday worker
+        // does that itself now. Drop any copy still waiting from before the update.
+        WorkManager.getInstance(context).cancelUniqueWork(LEGACY_PROCESS_WORK_NAME)
     }
 }

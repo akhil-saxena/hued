@@ -1,0 +1,313 @@
+package app.hued.processing
+
+import app.hued.data.local.entity.PaletteResultEntity
+import app.hued.data.local.entity.ProcessingCheckpointEntity
+import app.hued.data.model.DEFAULT_EXCLUDED_FOLDERS
+import app.hued.data.repository.PaletteRepository
+import app.hued.di.DefaultDispatcher
+import app.hued.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Reads the colours out of one photo. An interface so the processor can be tested off-device. */
+fun interface ColorReader {
+    fun colors(uri: String, maxColors: Int): List<String>?
+}
+
+/** Small facts the processor has to remember between runs. */
+interface ProcessingNotes {
+    suspend fun paletteDepth(): Int
+    suspend fun unreadablePhotos(): Set<String>
+    suspend fun addUnreadablePhotos(uris: Set<String>)
+    suspend fun clearUnreadablePhotos()
+    suspend fun palettesStale(): Boolean
+    suspend fun setPalettesStale(stale: Boolean)
+    suspend fun defaultExclusionsAdded(): Boolean
+    suspend fun setDefaultExclusionsAdded()
+}
+
+/** Whatever shows palettes outside the app (widgets, the wallpaper) and must follow them. */
+fun interface PaletteSurfaces {
+    suspend fun refresh()
+}
+
+/** What a run in flight is doing, for the screens that show progress. */
+data class ProcessingProgress(val phase: Phase, val done: Int, val total: Int) {
+    enum class Phase {
+        /** Building palettes from nothing: this year's photos first. */
+        FIRST_READ,
+
+        /** The first read has reached photos from earlier years; this year's palettes exist. */
+        OLDER_PHOTOS,
+
+        /** Palettes exist and are being brought up to date with new or changed photos. */
+        CATCHING_UP,
+    }
+}
+
+/**
+ * The one place photos are turned into palettes. Every trigger — first run, opening the app, a
+ * change of photo access, a new photo noticed in the background, the Monday worker — calls [run].
+ *
+ * A run compares what may be read now with what has been read already and works on the difference,
+ * so it is always safe to call and cheap when nothing changed.
+ */
+@Singleton
+class GalleryProcessor @Inject constructor(
+    private val source: PhotoSource,
+    private val reader: ColorReader,
+    private val aggregator: ColorAggregator,
+    private val repository: PaletteRepository,
+    private val notes: ProcessingNotes,
+    private val surfaces: PaletteSurfaces,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val mutex = Mutex()
+
+    private val _progress = MutableStateFlow<ProcessingProgress?>(null)
+
+    /** Null when nothing is running. */
+    val progress: StateFlow<ProcessingProgress?> = _progress.asStateFlow()
+
+    /** Photos within the current access that have not been read yet. Cheap enough to ask on resume. */
+    suspend fun unreadPhotos(): List<ImageReference> = withContext(ioDispatcher) {
+        if (!source.access().canRead) return@withContext emptyList()
+        val excluded = repository.getExcludedFolders()
+        val read = repository.getReadImageUris().toHashSet()
+        val unreadable = notes.unreadablePhotos()
+        source.scan().filter { it.isWanted(excluded) && it.uri !in read && it.uri !in unreadable }
+    }
+
+    /** @return true when palettes changed. */
+    suspend fun run(
+        mode: ProcessingMode = ProcessingMode.INCREMENTAL,
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean = mutex.withLock {
+        try {
+            process(mode, today, zone)
+        } finally {
+            _progress.value = null
+        }
+    }
+
+    private suspend fun process(mode: ProcessingMode, today: LocalDate, zone: ZoneId): Boolean {
+        if (!source.access().canRead) return false
+        val depth = notes.paletteDepth()
+        addDefaultExclusionsOnce()
+
+        if (mode == ProcessingMode.FRESH) {
+            _progress.value = ProcessingProgress(ProcessingProgress.Phase.FIRST_READ, 0, 0)
+            withContext(ioDispatcher) {
+                repository.clearCheckpoint()
+                repository.deleteAllPalettes()
+                repository.deleteAllResults()
+            }
+            notes.clearUnreadablePhotos()
+            notes.setPalettesStale(false)
+        }
+
+        val checkpoint = withContext(ioDispatcher) { repository.getCheckpoint() }
+        // Palettes already exist and this run only brings them up to date.
+        val catchingUp = checkpoint?.isComplete == true
+        if (!catchingUp) {
+            _progress.value = ProcessingProgress(
+                ProcessingProgress.Phase.FIRST_READ,
+                checkpoint?.totalProcessed ?: 0,
+                checkpoint?.totalFound ?: 0,
+            )
+        }
+        // An earlier run was cut off after reading photos but before rebuilding their palettes.
+        val staleFromBefore = notes.palettesStale()
+
+        val excluded = withContext(ioDispatcher) { repository.getExcludedFolders() }
+        val wanted = withContext(ioDispatcher) { source.scan() }.filter { it.isWanted(excluded) }
+        val read = withContext(ioDispatcher) { repository.getReadImageUris() }.toHashSet()
+        val unreadable = notes.unreadablePhotos()
+
+        // Photos that were read but are no longer wanted: a folder was removed or left out, the
+        // selection changed, or the access level was switched. Only dropped when the caller says
+        // the scope changed — an empty scan on an ordinary run more likely means the storage is
+        // missing than that every photo is gone.
+        val removed = if (mode == ProcessingMode.SYNC) read - wanted.mapTo(HashSet()) { it.uri } else emptySet()
+        val unread = wanted.filter { it.uri !in read && it.uri !in unreadable }
+        if (removed.isNotEmpty() || unread.isNotEmpty()) notes.setPalettesStale(true)
+        if (removed.isNotEmpty()) withContext(ioDispatcher) { repository.deleteResults(removed) }
+
+        val alreadyRead = read.size - removed.size
+        val total = alreadyRead + unread.size
+        var done = alreadyRead
+        var currentYearDone = checkpoint?.currentYearDone == true
+        val failed = mutableSetOf<String>()
+        val newTimestamps = mutableListOf<Long>()
+        // A first read counts every photo; a catch-up counts only the ones it is adding.
+        val shownFrom = if (catchingUp) alreadyRead else 0
+
+        suspend fun read(images: List<ImageReference>, phase: ProcessingProgress.Phase) {
+            for (image in images) {
+                _progress.value = ProcessingProgress(phase, done - shownFrom, total - shownFrom)
+                val takenAt = readPhoto(image, depth)
+                if (takenAt == null) failed += image.uri else newTimestamps += takenAt
+                done++
+                if (!catchingUp && done % CHECKPOINT_EVERY == 0) {
+                    saveCheckpoint(checkpoint, done, total, isComplete = false, currentYearDone = currentYearDone)
+                }
+                // Let the older years fill in on screen as they are read.
+                if (phase == ProcessingProgress.Phase.OLDER_PHOTOS && done % AGGREGATE_EVERY == 0) {
+                    aggregate(PeriodPlanner.everything(today), depth, zone)
+                }
+            }
+            _progress.value = ProcessingProgress(phase, done - shownFrom, total - shownFrom)
+        }
+
+        if (catchingUp) {
+            read(unread, ProcessingProgress.Phase.CATCHING_UP)
+        } else {
+            // First read: this year first, so there is something to show within moments.
+            val yearStart = LocalDate.of(today.year, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val thisYear = unread.filter { it.timestamp >= yearStart }
+            val older = unread.filter { it.timestamp < yearStart }
+            read(thisYear, ProcessingProgress.Phase.FIRST_READ)
+            if (thisYear.isNotEmpty()) {
+                aggregate(PeriodPlanner.currentYear(today), depth, zone)
+                surfaces.refresh()
+            }
+            currentYearDone = true
+            if (older.isNotEmpty()) {
+                saveCheckpoint(checkpoint, done, total, isComplete = false, currentYearDone = true)
+                read(older, ProcessingProgress.Phase.OLDER_PHOTOS)
+            }
+        }
+
+        val changed = unread.isNotEmpty() || removed.isNotEmpty() || staleFromBefore
+        // Finishing is not interruptible: photos read without their palettes rebuilt would leave
+        // the app showing colours that no longer match.
+        withContext(NonCancellable) {
+            notes.addUnreadablePhotos(failed)
+            if (changed) {
+                // A catch-up that only added photos touches a handful of palettes. Anything else
+                // (photos removed, a first read, an earlier run cut off) rebuilds them all.
+                val onlyAdded = catchingUp && removed.isEmpty() && !staleFromBefore
+                val spans = if (onlyAdded) {
+                    PeriodPlanner.touchedBy(newTimestamps, today, zone)
+                } else {
+                    PeriodPlanner.everything(today)
+                }
+                aggregate(spans, depth, zone)
+                notes.setPalettesStale(false)
+            }
+            if (changed || !catchingUp) {
+                val readNow = done - failed.size
+                saveCheckpoint(
+                    checkpoint,
+                    done = readNow,
+                    total = readNow,
+                    isComplete = true,
+                    currentYearDone = true,
+                    lastDateAdded = maxOf(checkpoint?.lastDateAdded ?: 0L, wanted.maxOfOrNull { it.dateAdded } ?: 0L),
+                )
+            }
+            if (changed || mode != ProcessingMode.INCREMENTAL) surfaces.refresh()
+        }
+        return changed
+    }
+
+    /** @return the photo's capture time when it was read and stored, null when it could not be. */
+    private suspend fun readPhoto(image: ImageReference, depth: Int): Long? {
+        val colors = withContext(defaultDispatcher) { reader.colors(image.uri, depth) } ?: return null
+        val takenAt = if (image.timestampIsFileDate) {
+            withContext(ioDispatcher) { source.takenTime(image.uri) } ?: image.timestamp
+        } else {
+            image.timestamp
+        }
+        withContext(ioDispatcher) {
+            repository.savePaletteResult(
+                PaletteResultEntity(
+                    imageUri = image.uri,
+                    timestamp = takenAt,
+                    colors = json.encodeToString(colors),
+                    folderPath = image.folderPath,
+                ),
+            )
+        }
+        return takenAt
+    }
+
+    private suspend fun aggregate(spans: Set<PeriodSpan>, depth: Int, zone: ZoneId) {
+        for (span in spans) {
+            val start = span.start.atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = span.end.atStartOfDay(zone).toInstant().toEpochMilli()
+            val results = withContext(ioDispatcher) { repository.getResultsForPeriod(start, end) }
+            if (results.isEmpty()) {
+                // Its photos are gone (a folder was removed): so is the palette.
+                withContext(ioDispatcher) { repository.deletePaletteForPeriod(span.type, span.start.toEpochDay()) }
+                continue
+            }
+            val palette = withContext(defaultDispatcher) {
+                aggregator.aggregate(results, span.type, span.start, span.end, depth)
+            }
+            withContext(ioDispatcher) {
+                repository.deletePaletteForPeriod(span.type, span.start.toEpochDay())
+                repository.savePalette(palette)
+            }
+        }
+    }
+
+    private suspend fun saveCheckpoint(
+        previous: ProcessingCheckpointEntity?,
+        done: Int,
+        total: Int,
+        isComplete: Boolean,
+        currentYearDone: Boolean,
+        lastDateAdded: Long = previous?.lastDateAdded ?: 0L,
+    ) = withContext(ioDispatcher) {
+        repository.saveCheckpoint(
+            ProcessingCheckpointEntity(
+                lastMediaStoreId = 0,
+                lastTimestamp = previous?.lastTimestamp ?: 0L,
+                totalProcessed = done,
+                totalFound = total,
+                isComplete = isComplete,
+                currentYearDone = currentYearDone,
+                lastDateAdded = lastDateAdded,
+            ),
+        )
+    }
+
+    /**
+     * Screenshots, chat-app images and the like are left out to begin with. Added once: checking
+     * for an empty list instead put them back whenever the user had included every folder.
+     */
+    private suspend fun addDefaultExclusionsOnce() {
+        if (notes.defaultExclusionsAdded()) return
+        withContext(ioDispatcher) {
+            if (repository.getExcludedFolders().isEmpty()) {
+                DEFAULT_EXCLUDED_FOLDERS.forEach { repository.addExcludedFolder(it) }
+            }
+        }
+        notes.setDefaultExclusionsAdded()
+    }
+
+    private companion object {
+        const val CHECKPOINT_EVERY = 5
+        const val AGGREGATE_EVERY = 100
+    }
+}
+
+/** A photo counts unless its folder has been left out. */
+fun ImageReference.isWanted(excludedFolders: List<String>): Boolean =
+    excludedFolders.none { folderPath.contains(it, ignoreCase = true) }

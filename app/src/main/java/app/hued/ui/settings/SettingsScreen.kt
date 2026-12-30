@@ -56,7 +56,11 @@ import app.hued.ui.components.HuedStepper
 import app.hued.ui.components.HuedSwitch
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.ScreenHeader
-import app.hued.ui.folders.FolderUiState
+import app.hued.data.model.PhotoAccess
+import app.hued.ui.components.SectionDivider
+import app.hued.ui.components.SectionLabel
+import app.hued.ui.components.SettingRow
+import app.hued.ui.components.ValueRow
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.wallpaper.WallpaperUpdater
 import app.hued.ui.theme.LocalHuedTextMuted
@@ -81,8 +85,9 @@ private val PALETTE_DEPTH_RANGE = 3..15
  */
 @Composable
 fun SettingsScreen(
-    folders: List<FolderUiState>,
-    onToggleFolder: (path: String, include: Boolean) -> Unit,
+    photoAccess: PhotoAccess,
+    grantedFolderCount: Int,
+    onOpenPhotoAccess: () -> Unit,
     onReprocess: () -> Unit,
     onClose: () -> Unit,
     onOpenDevTools: (() -> Unit)? = null,
@@ -96,26 +101,16 @@ fun SettingsScreen(
     val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
     var showDoneDialog by remember { mutableStateOf(false) }
 
-    // Changes that only take effect once the gallery is read again: the palette depth and which
-    // folders are read. They are remembered as they were when the screen opened, so declining the
-    // re-read can put them back — otherwise the settings and the palettes would disagree.
+    // The palette depth only takes effect once the photos are read again. It is remembered as it
+    // was when the screen opened, so declining the re-read can put it back — otherwise the setting
+    // and the palettes would disagree.
     var originalDepth by remember { mutableStateOf<Int?>(null) }
-    val originalFolders = remember { mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(Unit) { originalDepth = settingsProvider.getCurrent().paletteDepth }
-
-    val depthChanged = originalDepth != null && settings.paletteDepth != originalDepth
-    val foldersChanged = folders.any { folder ->
-        originalFolders[folder.path]?.let { it != folder.isIncluded } == true
-    }
-    val needsReprocess = depthChanged || foldersChanged
+    val needsReprocess = originalDepth != null && settings.paletteDepth != originalDepth
 
     val finish = { if (needsReprocess) showDoneDialog = true else onClose() }
     val undoChanges = {
         originalDepth?.let { depth -> scope.launch { settingsProvider.setPaletteDepth(depth) } }
-        folders.forEach { folder ->
-            val original = originalFolders[folder.path]
-            if (original != null && original != folder.isIncluded) onToggleFolder(folder.path, original)
-        }
     }
 
     // System back behaves like "done" instead of leaving the app.
@@ -240,25 +235,20 @@ fun SettingsScreen(
         SectionDivider()
         Spacer(modifier = Modifier.height(20.dp))
 
-        // ── PHOTO SOURCES ──
-        SectionLabel(stringResource(R.string.photo_sources))
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = stringResource(R.string.photo_sources_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
+        // ── PHOTOS ──
+        SectionLabel(stringResource(R.string.photos))
+        ValueRow(
+            title = stringResource(R.string.photo_access),
+            value = when (photoAccess) {
+                PhotoAccess.ALL -> stringResource(R.string.photo_access_value_all)
+                PhotoAccess.SELECTED -> stringResource(R.string.photo_access_value_selected)
+                PhotoAccess.FOLDERS -> pluralStringResource(
+                    R.plurals.photo_access_value_folders, grantedFolderCount, grantedFolderCount,
+                )
+                PhotoAccess.NONE -> stringResource(R.string.photo_access_value_none)
+            },
+            onClick = onOpenPhotoAccess,
         )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        folders.forEach { folder ->
-            FolderRow(
-                folder = folder,
-                onToggle = {
-                    originalFolders.putIfAbsent(folder.path, folder.isIncluded)
-                    onToggleFolder(folder.path, it)
-                },
-            )
-        }
 
         if (onOpenDevTools != null) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -287,88 +277,5 @@ fun SettingsScreen(
             color = LocalHuedTextFaint.current,
         )
         Spacer(modifier = Modifier.height(32.dp))
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextFaint.current)
-}
-
-@Composable
-private fun SectionDivider() {
-    HorizontalDivider(thickness = 0.5.dp, color = LocalHuedTextMuted.current.copy(alpha = 0.18f))
-}
-
-/** A setting: its name and a one-line explanation on the left, its control on the right. */
-@Composable
-private fun SettingRow(
-    title: String,
-    hint: String,
-    modifier: Modifier = Modifier,
-    control: @Composable () -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(hint, style = MaterialTheme.typography.labelSmall, color = LocalHuedTextFaint.current)
-        }
-        control()
-    }
-}
-
-@Composable
-private fun FolderRow(folder: FolderUiState, onToggle: (Boolean) -> Unit) {
-    val included = stringResource(R.string.cd_folder_included)
-    val excluded = stringResource(R.string.cd_folder_excluded)
-    val ink = MaterialTheme.colorScheme.onBackground
-    val faint = LocalHuedTextFaint.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = folder.isIncluded,
-                role = Role.Checkbox,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onToggle(it) }
-            .semantics { stateDescription = if (folder.isIncluded) included else excluded }
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // A ring that fills in when the folder is read. An excluded folder stays readable —
-        // struck through, not faded out.
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .border(1.dp, if (folder.isIncluded) ink else faint, CircleShape)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (folder.isIncluded) {
-                Text("\u2713", style = MaterialTheme.typography.labelSmall, color = ink)
-            }
-        }
-        Text(
-            text = folder.displayName,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (folder.isIncluded) ink else faint,
-            textDecoration = if (folder.isIncluded) null else TextDecoration.LineThrough,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp),
-        )
-        Text(
-            text = pluralStringResource(R.plurals.images_count, folder.photoCount, folder.photoCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = faint,
-        )
     }
 }

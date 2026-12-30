@@ -14,8 +14,8 @@ import app.hued.MainActivity
 import app.hued.R
 import app.hued.data.repository.PaletteRepository
 import app.hued.util.DateUtils
-import app.hued.widget.HuedWidgets
-import app.hued.wallpaper.WallpaperUpdater
+import app.hued.processing.GalleryProcessor
+import app.hued.processing.PaletteSurfaces
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -29,13 +29,20 @@ class MondayNotificationWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val paletteRepository: PaletteRepository,
     private val notificationPermissionHelper: NotificationPermissionHelper,
-    private val wallpaperUpdater: WallpaperUpdater,
+    private val processor: GalleryProcessor,
+    private val surfaces: PaletteSurfaces,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        // Read whatever was taken since the app was last open, so the week this announces is
+        // complete. This used to be a separate one-off job that was only ever scheduled once.
+        try {
+            processor.run()
+        } catch (e: Exception) {
+            android.util.Log.w("MondayNotificationWorker", "Could not read new photos", e)
+        }
         // The widgets and the wallpaper follow the week whether or not notifications are allowed.
-        HuedWidgets.updateAll(applicationContext)
-        wallpaperUpdater.refresh()
+        surfaces.refresh()
 
         if (!notificationPermissionHelper.hasNotificationPermission()) return Result.success()
 

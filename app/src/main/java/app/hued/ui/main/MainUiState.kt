@@ -1,9 +1,10 @@
 package app.hued.ui.main
 
 import app.hued.data.local.entity.ProcessingCheckpointEntity
-import app.hued.data.model.PermissionState
+import app.hued.data.model.PhotoAccess
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
+import app.hued.processing.ProcessingProgress
 import app.hued.ui.folders.FolderUiState
 import androidx.compose.ui.graphics.Color
 
@@ -42,15 +43,18 @@ data class MainUiState(
     val useWeightedBands: Boolean = false,
     val expandedPeriodId: Long? = null,
     val processingState: ProcessingState = ProcessingState.Ready,
-    val permissionState: PermissionState = PermissionState.NotRequested,
+    val photoAccess: PhotoAccess = PhotoAccess.NONE,
     val isInitialized: Boolean = false,
     val hasCompletedOnboarding: Boolean = false,
     val favoriteColorName: String? = null,
     val shareTarget: PeriodPaletteUi? = null,
     val shareTargetPeriod: TimePeriod? = null,
+    // Photo access screen: the folders granted through the system folder picker…
+    val grantedFolders: List<GrantedFolderUi> = emptyList(),
+    // …every folder found within the current access, each included or left out…
     val folders: List<FolderUiState> = emptyList(),
-    val newFolders: List<FolderUiState> = emptyList(),
-    val showNewFoldersDialog: Boolean = false,
+    // …and whether the system refused the photos permission without showing its dialog.
+    val photosPermissionRefused: Boolean = false,
     // Streak: consecutive weeks (ending now) that captured color. 0 = no streak to show.
     val streakWeeks: Int = 0,
     // A gentle "delight moment" for the current hero palette (monochrome week, new year, …). Null = none.
@@ -74,20 +78,31 @@ data class ColorSheetUi(
     val photoUris: List<String>? = null,
 )
 
+/** A folder granted through the system folder picker, as the photo access screen lists it. */
+data class GrantedFolderUi(
+    val treeUri: String,
+    val name: String,
+    val photoCount: Int,
+)
+
 sealed interface MainEvent {
     data class SelectPeriod(val period: TimePeriod) : MainEvent
     data class ToggleExpand(val paletteId: Long) : MainEvent
     data class SharePalette(val paletteId: Long) : MainEvent
-    data object PermissionGranted : MainEvent
-    data object PermissionDenied : MainEvent
-    data object OnboardingComplete : MainEvent
-    data object RetryPermission : MainEvent
-    data object ShowSettings : MainEvent
+
+    /** The app came to the front: re-check access and look for new photos. */
+    data object AppResumed : MainEvent
+
+    /** The system folder picker returned a folder. */
+    data class FolderPicked(val treeUri: String) : MainEvent
+
+    /** The system photos permission dialog was answered. */
+    data class PhotosPermissionAnswered(val granted: Boolean) : MainEvent
+    data class RemoveFolder(val treeUri: String) : MainEvent
+    data object OpenPhotoAccess : MainEvent
+    data object ClosePhotoAccess : MainEvent
     data class ToggleFolder(val path: String, val include: Boolean) : MainEvent
     data object ReprocessGallery : MainEvent
-    data class ToggleNewFolder(val path: String, val include: Boolean) : MainEvent
-    data object ConfirmNewFolders : MainEvent
-    data object DismissNewFolders : MainEvent
     data class OpenColor(val paletteId: Long, val colorIndex: Int) : MainEvent
     data object CloseColor : MainEvent
     data class NotificationNudgeAnswered(val accepted: Boolean) : MainEvent
@@ -95,14 +110,21 @@ sealed interface MainEvent {
 }
 
 /**
- * What the app should say about processing. The checkpoint is the record of what the service has
- * done; before the service has written one (first run, or just after everything was cleared for a
- * re-read) there is only what was [requested].
+ * What the app should say about processing. A run in flight reports its own [progress]. Otherwise
+ * the checkpoint is the record of what has been done (an unfinished one means a first read was
+ * interrupted), and before any has been written there is only what was [requested].
  */
 fun resolveProcessingState(
+    progress: ProcessingProgress?,
     checkpoint: ProcessingCheckpointEntity?,
     requested: ProcessingState,
 ): ProcessingState = when {
+    // A run in flight says exactly what it is doing.
+    progress != null -> when (progress.phase) {
+        ProcessingProgress.Phase.FIRST_READ -> ProcessingState.InitialProcessing(progress.total, progress.done)
+        ProcessingProgress.Phase.OLDER_PHOTOS -> ProcessingState.UpdatingHistory(progress.total, progress.done)
+        ProcessingProgress.Phase.CATCHING_UP -> ProcessingState.Updating(progress.total, progress.done)
+    }
     checkpoint == null -> requested
     checkpoint.isComplete -> ProcessingState.Ready
     checkpoint.currentYearDone -> ProcessingState.UpdatingHistory(checkpoint.totalFound, checkpoint.totalProcessed)

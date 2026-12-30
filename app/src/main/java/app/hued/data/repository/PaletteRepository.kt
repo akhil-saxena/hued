@@ -50,6 +50,11 @@ interface PaletteRepository {
 
     suspend fun deleteAllResults()
 
+    /** The URI of every photo that has been read. */
+    suspend fun getReadImageUris(): List<String>
+
+    suspend fun deleteResults(uris: Collection<String>)
+
     suspend fun getFolderCounts(): List<FolderCount>
 
     fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>>

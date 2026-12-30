@@ -8,7 +8,11 @@ sealed interface ProcessingState {
 
     data object Ready : ProcessingState
 
-    data object Updating : ProcessingState
+    /** Palettes exist; new or changed photos are being read into them. */
+    data class Updating(
+        val totalFound: Int,
+        val totalProcessed: Int,
+    ) : ProcessingState
 
     data class UpdatingHistory(
         val totalFound: Int,

@@ -58,4 +58,14 @@ class ProcessingQueueTest {
         assertEquals(Decision.START, queue.request(ProcessingMode.FRESH, startId = 2))
         assertEquals(Next.Run(ProcessingMode.FRESH), queue.next())
     }
+
+    @Test
+    fun `a change of what may be read also cuts the current run short`() {
+        val queue = ProcessingQueue()
+        queue.request(ProcessingMode.INCREMENTAL, startId = 1)
+        queue.next()
+
+        assertEquals(Decision.RESTART, queue.request(ProcessingMode.SYNC, startId = 2))
+        assertEquals(Next.Run(ProcessingMode.SYNC), queue.next())
+    }
 }

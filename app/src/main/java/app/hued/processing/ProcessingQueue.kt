@@ -5,6 +5,12 @@ enum class ProcessingMode {
     /** Read only the photos that are new since the last run. */
     INCREMENTAL,
 
+    /**
+     * What may be read has changed (a folder added, removed or left out, another access level):
+     * also drop the photos that are no longer in it. Still only reads what has not been read.
+     */
+    SYNC,
+
     /** Throw away everything that was read and start over, so changed settings take effect. */
     FRESH,
 }

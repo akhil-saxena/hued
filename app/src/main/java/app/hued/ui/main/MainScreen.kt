@@ -71,14 +71,17 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hued.BuildConfig
 import app.hued.R
-import app.hued.data.model.PermissionState
+import app.hued.data.model.PhotoAccess
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
+import app.hued.ui.access.PhotoAccessActions
+import app.hued.ui.access.PhotoAccessScreen
 import app.hued.ui.browse.BrowseScreen
 import app.hued.ui.components.CenteredContent
 import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.PillButton
+import app.hued.ui.components.ProcessingStatus
 import app.hued.ui.components.TimePeriodSelector
 import app.hued.ui.devtools.DevToolsScreen
 import app.hued.ui.insights.InsightsScreen
@@ -88,10 +91,11 @@ import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 /** The screens reachable from home. Order matters: a later screen slides in from the right. */
-private enum class Screen { HOME, BROWSE, INSIGHTS, RECAP, SETTINGS, DEV_TOOLS }
+private enum class Screen { HOME, BROWSE, INSIGHTS, RECAP, SETTINGS, PHOTO_ACCESS, DEV_TOOLS }
 
 @Composable
 fun MainScreen(
+    accessActions: PhotoAccessActions,
     viewModel: MainViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,6 +103,13 @@ fun MainScreen(
     // The year the recap is showing, and the screen to go back to when it closes.
     var recapYear by rememberSaveable { mutableStateOf<Int?>(null) }
     var recapFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
+    // Photo access opens from settings and from the empty home screen; it closes back to either.
+    var accessFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
+    val openPhotoAccess = {
+        viewModel.onEvent(MainEvent.OpenPhotoAccess)
+        accessFrom = screen
+        screen = Screen.PHOTO_ACCESS
+    }
     val openRecap = { year: Int ->
         recapYear = year
         recapFrom = screen
@@ -141,10 +152,8 @@ fun MainScreen(
                 onEvent = viewModel::onEvent,
                 onOpenBrowse = { screen = Screen.BROWSE },
                 onOpenInsights = { screen = Screen.INSIGHTS },
-                onOpenSettings = {
-                    viewModel.onEvent(MainEvent.ShowSettings)
-                    screen = Screen.SETTINGS
-                },
+                onOpenSettings = { screen = Screen.SETTINGS },
+                onOpenPhotoAccess = openPhotoAccess,
                 onOpenRecap = openRecap,
                 onAcceptNotifications = {
                     viewModel.onEvent(MainEvent.NotificationNudgeAnswered(accepted = true))
@@ -156,11 +165,26 @@ fun MainScreen(
             Screen.BROWSE -> BrowseScreen(onClose = { screen = Screen.HOME })
             Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
-            Screen.SETTINGS -> SettingsScreen(
+            Screen.PHOTO_ACCESS -> PhotoAccessScreen(
+                access = state.photoAccess,
+                grantedFolders = state.grantedFolders,
                 folders = state.folders,
+                processingState = state.processingState,
+                permissionRefused = state.photosPermissionRefused,
+                actions = accessActions,
+                onRemoveFolder = { viewModel.onEvent(MainEvent.RemoveFolder(it)) },
                 onToggleFolder = { path, include ->
                     viewModel.onEvent(MainEvent.ToggleFolder(path, include))
                 },
+                onClose = {
+                    viewModel.onEvent(MainEvent.ClosePhotoAccess)
+                    screen = accessFrom
+                },
+            )
+            Screen.SETTINGS -> SettingsScreen(
+                photoAccess = state.photoAccess,
+                grantedFolderCount = state.grantedFolders.size,
+                onOpenPhotoAccess = openPhotoAccess,
                 onReprocess = {
                     // Which screen is showing is decided here, not in the view model. Confirming
                     // the re-read used to raise the event and nothing else, so settings stayed
@@ -196,6 +220,7 @@ private fun HomeContent(
     onOpenBrowse: () -> Unit,
     onOpenInsights: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPhotoAccess: () -> Unit,
     onOpenRecap: (year: Int) -> Unit,
     onAcceptNotifications: () -> Unit,
 ) {
@@ -272,6 +297,14 @@ private fun HomeContent(
 
                 val current = state.currentPalette
 
+                // New photos being read into palettes that already exist: one quiet line.
+                if (current != null && state.processingState is ProcessingState.Updating) {
+                    item(key = "status") {
+                        ProcessingStatus(state.processingState)
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                }
+
                 if (current != null) {
                     item(key = "hero") {
                         Hero(
@@ -314,7 +347,7 @@ private fun HomeContent(
                         }
                     }
                 } else {
-                    item(key = "empty") { EmptyHero(state) }
+                    item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
                 }
 
                 // Then and now: the same week, or the same month, one year back.
@@ -484,7 +517,7 @@ private fun Hero(
             val note = when {
                 state.delightMessage != null -> state.delightMessage
                 palette.photoCount in 1..4 -> stringResource(R.string.few_photos_note)
-                state.permissionState is PermissionState.Partial -> stringResource(R.string.partial_access_note)
+                state.photoAccess == PhotoAccess.SELECTED -> stringResource(R.string.partial_access_note)
                 else -> null
             }
             if (note != null) {
@@ -507,30 +540,29 @@ private fun Hero(
 }
 
 @Composable
-private fun EmptyHero(state: MainUiState) {
+private fun EmptyHero(state: MainUiState, onOpenPhotoAccess: () -> Unit) {
     Spacer(modifier = Modifier.height(80.dp))
+    if (state.processingState is ProcessingState.Updating) {
+        ProcessingStatus(state.processingState)
+        Spacer(modifier = Modifier.height(32.dp))
+        return
+    }
     Text(
-        text = when {
-            state.processingState is ProcessingState.Updating ->
-                stringResource(R.string.refreshing_palette)
-            state.permissionState is PermissionState.Denied ||
-                state.permissionState is PermissionState.Revoked ->
-                stringResource(R.string.permission_needed)
-            state.permissionState is PermissionState.Partial ->
-                stringResource(R.string.no_photos_partial)
+        text = when (state.photoAccess) {
+            PhotoAccess.NONE -> stringResource(R.string.permission_needed)
+            PhotoAccess.SELECTED -> stringResource(R.string.no_photos_partial)
             else -> stringResource(R.string.no_photos_message)
         },
         style = MaterialTheme.typography.bodyLarge,
         color = LocalHuedTextMuted.current,
     )
-    if (state.processingState is ProcessingState.Updating) {
+    // With nothing to read, or only a hand-picked few, the way forward is the access screen.
+    if (state.photoAccess == PhotoAccess.NONE || state.photoAccess == PhotoAccess.SELECTED) {
         Spacer(modifier = Modifier.height(16.dp))
-        LinearProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp),
-            trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+        PillButton(
+            text = stringResource(R.string.photo_access),
+            onClick = onOpenPhotoAccess,
+            color = MaterialTheme.colorScheme.onBackground,
         )
     }
     Spacer(modifier = Modifier.height(32.dp))

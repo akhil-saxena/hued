@@ -31,6 +31,12 @@ interface PaletteResultDao {
     @Query("SELECT folderPath, COUNT(*) as photoCount FROM PaletteResult GROUP BY folderPath ORDER BY photoCount DESC")
     suspend fun getFolderCounts(): List<FolderCount>
 
+    @Query("SELECT imageUri FROM PaletteResult")
+    suspend fun getAllImageUris(): List<String>
+
+    @Query("DELETE FROM PaletteResult WHERE imageUri IN (:uris)")
+    suspend fun deleteByUris(uris: List<String>)
+
     @Query("DELETE FROM PaletteResult")
     suspend fun deleteAll()
 }

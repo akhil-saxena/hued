@@ -12,13 +12,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hued.R
 import app.hued.data.DevToolsSettingsProvider
-import app.hued.data.model.PermissionState
+import app.hued.data.model.PhotoAccess
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
 import app.hued.processing.GalleryScanner
-import app.hued.processing.PermissionStateManager
+import app.hued.processing.GalleryProcessor
+import app.hued.processing.PhotoAccessManager
 import app.hued.processing.ProcessingMode
 import app.hued.processing.ProcessingService
 import app.hued.util.DateUtils
@@ -57,8 +58,9 @@ private const val COLOR_SHEET_LIMIT = 60
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val paletteRepository: PaletteRepository,
-    private val permissionStateManager: PermissionStateManager,
+    private val accessManager: PhotoAccessManager,
     private val galleryScanner: GalleryScanner,
+    private val processor: GalleryProcessor,
     private val colorNamer: ColorNamer,
     private val devToolsSettingsProvider: DevToolsSettingsProvider,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
@@ -73,16 +75,19 @@ class MainViewModel @Inject constructor(
         .map { it.activePeriod }
         .flatMapLatest { period -> paletteRepository.getAllPalettes(period) }
 
-    private val checkpointFlow = paletteRepository.observeCheckpoint()
+    // What has been done (the checkpoint) and what is being done right now (the progress).
+    private val processingFlow = combine(paletteRepository.observeCheckpoint(), processor.progress) { checkpoint, progress ->
+        checkpoint to progress
+    }
     private val devToolsFlow = devToolsSettingsProvider.settingsFlow
 
     val uiState: StateFlow<MainUiState> = combine(
         _localState,
-        permissionStateManager.state,
+        accessManager.state,
         palettesFlow,
-        checkpointFlow,
+        processingFlow,
         devToolsFlow,
-    ) { local, permState, palettes, checkpoint, devSettings ->
+    ) { local, photoAccess, palettes, (checkpoint, progress), devSettings ->
         val paletteUiList = palettes.map { entity ->
             val hexColors = json.decodeFromString<List<String>>(entity.colors)
             val composeColors = hexColors.map { it.toComposeColor() }
@@ -117,7 +122,7 @@ class MainViewModel @Inject constructor(
             )
         }
 
-        val processingState = resolveProcessingState(checkpoint, requested = local.processingState)
+        val processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState)
 
         val current = paletteUiList.firstOrNull()
         val currentEntity = palettes.firstOrNull()
@@ -128,7 +133,7 @@ class MainViewModel @Inject constructor(
         }
 
         local.copy(
-            permissionState = permState,
+            photoAccess = photoAccess,
             processingState = processingState,
             useWeightedBands = devSettings.weightedBands,
             currentPalette = current,
@@ -153,10 +158,10 @@ class MainViewModel @Inject constructor(
                 )
             }
 
-            // After init, check for new folders & images if already onboarded with permissions
-            if (onboarded && permissionStateManager.state.value != PermissionState.NotRequested) {
+            // After init, look for new photos if there is anything to read them from.
+            if (accessManager.state.value.canRead) {
                 backfillSeasons()
-                checkForUpdates()
+                checkForNewPhotos()
             }
         }
         // Load favorite color + detect patterns
@@ -174,6 +179,13 @@ class MainViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collect { recomputeExtras() }
         }
+        // A catch-up leaves the checkpoint finished throughout, so also recompute when a run ends.
+        viewModelScope.launch {
+            processor.progress
+                .map { it == null }
+                .distinctUntilChanged()
+                .collect { idle -> if (idle) recomputeExtras() }
+        }
     }
 
     fun onEvent(event: MainEvent) {
@@ -190,26 +202,39 @@ class MainViewModel @Inject constructor(
             is MainEvent.SharePalette -> {
                 sharePalette(event.paletteId)
             }
-            is MainEvent.PermissionGranted -> {
-                permissionStateManager.refresh()
-                startProcessing()
+            is MainEvent.AppResumed -> {
+                // Access can change while the app is away (system settings), so ask again.
+                accessManager.refresh()
             }
-            is MainEvent.PermissionDenied -> {
-                permissionStateManager.updateState(PermissionState.Denied)
+            is MainEvent.FolderPicked -> {
+                if (accessManager.addFolder(android.net.Uri.parse(event.treeUri))) photoAccessChanged()
             }
-            is MainEvent.OnboardingComplete -> {
-                viewModelScope.launch {
-                    context.dataStore.edit { it[ONBOARDING_COMPLETE] = true }
-                    _localState.update { it.copy(hasCompletedOnboarding = true) }
+            is MainEvent.PhotosPermissionAnswered -> {
+                _localState.update { it.copy(photosPermissionRefused = !event.granted) }
+                if (event.granted) {
+                    // Choosing the photos permission replaces any folders picked before: the two
+                    // are alternatives, and granted folders would otherwise still take precedence.
+                    accessManager.removeAllFolders()
+                    photoAccessChanged()
                 }
             }
-            is MainEvent.RetryPermission -> {
-                // Handled by composable re-launching permission request
+            is MainEvent.RemoveFolder -> {
+                accessManager.removeFolder(event.treeUri)
+                photoAccessChanged()
             }
-            is MainEvent.ShowSettings -> {
-                viewModelScope.launch { loadFolders() }
+            is MainEvent.OpenPhotoAccess -> {
+                leftOutChanged = false
+                viewModelScope.launch { loadPhotoAccess() }
+            }
+            is MainEvent.ClosePhotoAccess -> {
+                // Folders left out or put back take effect on the way out, in one pass.
+                if (leftOutChanged) {
+                    leftOutChanged = false
+                    ProcessingService.start(context, ProcessingMode.SYNC)
+                }
             }
             is MainEvent.ToggleFolder -> {
+                leftOutChanged = true
                 viewModelScope.launch {
                     if (event.include) {
                         // Remove both the full path AND any default exclusion that matches
@@ -220,7 +245,7 @@ class MainViewModel @Inject constructor(
                     } else {
                         paletteRepository.addExcludedFolder(event.path)
                     }
-                    loadFolders()
+                    loadPhotoAccess()
                 }
             }
             is MainEvent.ReprocessGallery -> {
@@ -229,27 +254,6 @@ class MainViewModel @Inject constructor(
                 // "start" let a run that was already going carry on and overwrite the cleared data.
                 _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
                 ProcessingService.start(context, ProcessingMode.FRESH)
-            }
-            is MainEvent.ToggleNewFolder -> {
-                _localState.update { state ->
-                    val updated = state.newFolders.map { folder ->
-                        if (folder.path == event.path) folder.copy(isIncluded = event.include)
-                        else folder
-                    }
-                    state.copy(newFolders = updated)
-                }
-            }
-            is MainEvent.ConfirmNewFolders -> {
-                viewModelScope.launch {
-                    val state = _localState.value
-                    // Exclude folders the user unchecked
-                    state.newFolders.filter { !it.isIncluded }.forEach { folder ->
-                        paletteRepository.addExcludedFolder(folder.path)
-                    }
-                    _localState.update { it.copy(showNewFoldersDialog = false, newFolders = emptyList()) }
-                    // Kick off incremental processing for newly included images
-                    startIncrementalProcessing()
-                }
             }
             is MainEvent.OpenColor -> openColor(event.paletteId, event.colorIndex)
             is MainEvent.CloseColor -> _localState.update { it.copy(colorSheet = null) }
@@ -263,46 +267,58 @@ class MainViewModel @Inject constructor(
                 _localState.update { it.copy(recapYear = null) }
                 viewModelScope.launch { context.dataStore.edit { it[RECAP_DISMISSED_YEAR] = year } }
             }
-            is MainEvent.DismissNewFolders -> {
-                viewModelScope.launch {
-                    // Exclude all new folders if user dismisses
-                    val state = _localState.value
-                    state.newFolders.forEach { folder ->
-                        paletteRepository.addExcludedFolder(folder.path)
-                    }
-                    _localState.update { it.copy(showNewFoldersDialog = false, newFolders = emptyList()) }
+        }
+    }
+
+    // Whether a folder was left out or put back since the photo access screen opened.
+    private var leftOutChanged = false
+
+    /**
+     * What may be read has just changed, through one of Android's own pickers. Bring the palettes
+     * in line with it: read what is new in scope, drop what no longer is.
+     */
+    private fun photoAccessChanged() {
+        val access = accessManager.refresh()
+        if (access.canRead) {
+            viewModelScope.launch {
+                context.dataStore.edit { it[ONBOARDING_COMPLETE] = true }
+                _localState.update {
+                    it.copy(
+                        hasCompletedOnboarding = true,
+                        // Until the first run reports in, say that one has been asked for.
+                        processingState = ProcessingState.InitialProcessing(0, 0),
+                    )
                 }
+                ProcessingService.start(context, ProcessingMode.SYNC)
+                notificationScheduler.scheduleWeeklyRefresh()
+                loadPhotoAccess()
             }
+        } else {
+            viewModelScope.launch { loadPhotoAccess() }
         }
     }
 
-    private suspend fun loadFolders() {
+    /** Everything the photo access screen lists: granted folders, and the folders inside the access. */
+    private suspend fun loadPhotoAccess() {
         val excludedPaths = paletteRepository.getExcludedFolders()
-        val deviceFolders = withContext(Dispatchers.IO) {
-            galleryScanner.discoverAllFolders()
-        }
-
-        // Only show folders that currently exist on the device
-        val deviceMap = deviceFolders.associate { it.path to it.imageCount }
-
-        val folderStates = deviceMap.keys.map { path ->
-            val displayName = path.substringAfterLast("/").ifEmpty { path }
-            app.hued.ui.folders.FolderUiState(
-                path = path,
-                displayName = displayName,
-                photoCount = deviceMap[path] ?: 0,
-                isIncluded = excludedPaths.none { path.contains(it, ignoreCase = true) },
+        val images = withContext(Dispatchers.IO) { galleryScanner.scan() }
+        val granted = accessManager.folders().map { folder ->
+            GrantedFolderUi(
+                treeUri = folder.treeUri,
+                name = folder.name,
+                // Photos found under a granted folder carry its tree in their own address.
+                photoCount = images.count { it.uri.startsWith(folder.treeUri) },
             )
-        }.sortedByDescending { it.photoCount }
-
-        _localState.update { it.copy(folders = folderStates) }
-    }
-
-    private fun startProcessing() {
-        _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
-        ProcessingService.start(context)
-        // Schedule weekly Monday notifications
-        notificationScheduler.scheduleWeeklyRefresh()
+        }
+        val folderStates = galleryScanner.folders(images).map { folder ->
+            app.hued.ui.folders.FolderUiState(
+                path = folder.path,
+                displayName = folder.path.substringAfterLast("/").ifEmpty { folder.path },
+                photoCount = folder.imageCount,
+                isIncluded = excludedPaths.none { folder.path.contains(it, ignoreCase = true) },
+            )
+        }
+        _localState.update { it.copy(grantedFolders = granted, folders = folderStates) }
     }
 
     private fun sharePalette(paletteId: Long) {
@@ -322,55 +338,13 @@ class MainViewModel @Inject constructor(
         _localState.update { it.copy(shareTarget = null, shareTargetPeriod = null) }
     }
 
-    private suspend fun checkForUpdates() {
-        val allDeviceFolders = withContext(Dispatchers.IO) {
-            galleryScanner.discoverAllFolders()
+    /** Start a run only when there is something to read, so opening the app stays quiet. */
+    private suspend fun checkForNewPhotos() {
+        val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
+        // An unfinished checkpoint is a first read that was interrupted: carry on with it.
+        if (checkpoint?.isComplete != true || processor.unreadPhotos().isNotEmpty()) {
+            ProcessingService.start(context)
         }
-        val excludedPaths = withContext(Dispatchers.IO) {
-            paletteRepository.getExcludedFolders()
-        }
-        val knownFolders = withContext(Dispatchers.IO) {
-            paletteRepository.getFolderCounts().map { it.folderPath }.toSet()
-        }
-
-        // Folders on device that we haven't seen and aren't already excluded
-        val newFolders = allDeviceFolders.filter { folder ->
-            folder.path !in knownFolders &&
-                excludedPaths.none { folder.path.contains(it, ignoreCase = true) }
-        }
-
-        if (newFolders.isNotEmpty()) {
-            val folderStates = newFolders.map { folder ->
-                app.hued.ui.folders.FolderUiState(
-                    path = folder.path,
-                    displayName = folder.path.substringAfterLast("/").ifEmpty { folder.path },
-                    photoCount = folder.imageCount,
-                    isIncluded = true,
-                )
-            }
-            _localState.update {
-                it.copy(newFolders = folderStates, showNewFoldersDialog = true)
-            }
-        } else {
-            // No new folders — check if there are actually new images before starting service
-            val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
-            // scanGallery() filters on DATE_ADDED, so it needs the DATE_ADDED watermark. Passing
-            // lastTimestamp (a DATE_TAKEN value) compared two different clocks: photos whose
-            // DATE_TAKEN is older than their DATE_ADDED (imports, restored backups) looked "new"
-            // forever, so every launch kicked off a pointless processing run.
-            val sinceDateAdded = checkpoint?.lastDateAdded ?: 0L
-            val excludedFolders = withContext(Dispatchers.IO) { paletteRepository.getExcludedFolders() }
-            val newImages = withContext(Dispatchers.IO) {
-                galleryScanner.scanGallery(excludedFolders, sinceDateAdded)
-            }
-            if (newImages.isNotEmpty()) {
-                startIncrementalProcessing()
-            }
-        }
-    }
-
-    private fun startIncrementalProcessing() {
-        ProcessingService.start(context)
     }
 
     /**

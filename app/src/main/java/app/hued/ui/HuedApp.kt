@@ -27,13 +27,13 @@ import androidx.compose.ui.unit.dp
 import app.hued.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.hued.data.model.PermissionState
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.hued.ui.access.rememberPhotoAccessActions
 import app.hued.ui.components.CenteredContent
 import app.hued.ui.main.MainEvent
 import app.hued.ui.main.MainScreen
 import app.hued.ui.main.MainViewModel
 import app.hued.ui.onboarding.OnboardingScreen
-import app.hued.ui.folders.NewFoldersDialog
 import app.hued.ui.share.ShareOverlay
 import app.hued.ui.theme.HuedTheme
 import app.hued.ui.theme.LocalHuedTextFaint
@@ -54,8 +54,20 @@ fun HuedApp(openWeekly: Boolean = false) {
 
     // Skip onboarding if we already have data (e.g. reinstall with existing gallery)
     val needsOnboarding = !state.hasCompletedOnboarding &&
+        !state.photoAccess.canRead &&
         state.currentPalette == null &&
         state.processingState is app.hued.data.model.ProcessingState.Ready
+
+    // Android's own screens for giving access; their answers go straight to the view model.
+    val accessActions = rememberPhotoAccessActions(
+        onFolderPicked = { viewModel.onEvent(MainEvent.FolderPicked(it)) },
+        onPhotosPermission = { viewModel.onEvent(MainEvent.PhotosPermissionAnswered(it)) },
+    )
+    // Coming back to the app is the moment to notice what changed while it was away.
+    LifecycleResumeEffect(Unit) {
+        viewModel.onEvent(MainEvent.AppResumed)
+        onPauseOrDispose { }
+    }
 
     HuedTheme(dominantColor = state.currentPalette?.heaviestColor) {
         if (!state.isInitialized) {
@@ -65,30 +77,12 @@ fun HuedApp(openWeekly: Boolean = false) {
         if (needsOnboarding) {
             CenteredContent(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
                 OnboardingScreen(
-                    onPermissionResult = { granted ->
-                        if (granted) {
-                            viewModel.onEvent(MainEvent.PermissionGranted)
-                            viewModel.onEvent(MainEvent.OnboardingComplete)
-                        }
-                        // If denied, stay on onboarding so user can retry
-                    },
-                    onComplete = {},
+                    actions = accessActions,
+                    permissionRefused = state.photosPermissionRefused,
                 )
             }
         } else {
-            MainScreen(viewModel = viewModel)
-        }
-
-        // New folders dialog
-        if (state.showNewFoldersDialog && state.newFolders.isNotEmpty()) {
-            NewFoldersDialog(
-                folders = state.newFolders,
-                onToggle = { path, include ->
-                    viewModel.onEvent(MainEvent.ToggleNewFolder(path, include))
-                },
-                onConfirm = { viewModel.onEvent(MainEvent.ConfirmNewFolders) },
-                onDismiss = { viewModel.onEvent(MainEvent.DismissNewFolders) },
-            )
+            MainScreen(viewModel = viewModel, accessActions = accessActions)
         }
 
         // Share overlay — shown when shareTarget is set

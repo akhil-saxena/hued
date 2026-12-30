@@ -7,7 +7,33 @@
     <string name="notification_weekly_title">Here\u2019s what your week looked like</string>
 
     <!-- Permission -->
-    <string name="dcim_hint">Letting hued see all your photos gives the truest colors. You can leave folders out later.</string>
+    <string name="dcim_hint">Android will ask which folder. Pick the one your camera saves to — usually DCIM. You can add more later.</string>
+    <string name="choose_photo_folders">choose your photo folders</string>
+    <string name="use_all_photos_link">or let hued see all your photos</string>
+
+    <!-- Photo access -->
+    <string name="photo_access">photo access</string>
+    <string name="photo_access_value_all">all photos</string>
+    <string name="photo_access_value_selected">selected photos</string>
+    <string name="photo_access_value_none">none</string>
+    <plurals name="photo_access_value_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <string name="photo_access_all_summary">hued can see all your photos.</string>
+    <string name="photo_access_selected_summary">hued can see only the photos you selected. New photos are not added on their own.</string>
+    <string name="photo_access_folders_summary">hued can see the photos in these folders, and new ones as they arrive.</string>
+    <string name="photo_access_none_summary">hued can’t see any photos yet.</string>
+    <string name="photo_access_selected_hint">To allow all photos instead, change the photos permission in app settings.</string>
+    <string name="photo_access_privacy">Changes are made in Android’s own screens and take effect right away. hued keeps only the colors, and nothing leaves your phone.</string>
+    <string name="choose_folders">choose folders</string>
+    <string name="choose_folders_instead">choose folders instead</string>
+    <string name="add_folder">add a folder</string>
+    <string name="use_all_photos">use all photos</string>
+    <string name="use_all_photos_instead">use all photos instead</string>
+    <string name="change_selected_photos">change selected photos</string>
+    <string name="remove">remove</string>
+    <string name="status_with_count">%1$s  %2$s</string>
     <string name="onboarding_point_reads">It looks at your photos and keeps only the colors</string>
     <string name="onboarding_point_private">Your photos never leave your phone \u2014 hued can\u2019t even go online</string>
     <string name="onboarding_point_rhythm">Every week you get a new palette. Months, seasons and years too.</string>
@@ -17,13 +43,13 @@
 
     <!-- Empty states -->
     <string name="no_photos_message">Nothing here yet. Take a few photos and come back.</string>
-    <string name="no_photos_partial">Nothing here yet. Let hued see more of your photos to fill this in.</string>
+    <string name="no_photos_partial">Nothing here yet. Select more photos, or choose a folder, to fill this in.</string>
     <string name="permission_needed">hued needs to see your photos before it can show you anything.</string>
     <string name="refreshing_palette">Catching up on your new photos\u2026</string>
 
     <!-- Processing -->
     <string name="processing_notification">Reading your photos\u2026</string>
-    <string name="processing_stays_on_device">Just this once, and it all happens on your phone. Feel free to wander off \u2014 it\u2019ll keep going.</string>
+    <string name="processing_stays_on_device">It all happens on your phone. Feel free to wander off \u2014 it\u2019ll keep going.</string>
     <string name="scanning_gallery">Looking through your photos\u2026</string>
 
     <!-- Periods -->
@@ -150,6 +176,7 @@
     <string name="settings">settings</string>
     <string name="done">done</string>
     <string name="options">options</string>
+    <string name="photos">photos</string>
     <string name="palette_depth">colors per palette</string>
     <string name="palette_depth_hint">how many colors hued picks for each week, month and year</string>
     <string name="weighted_bands">wider bands for bigger colors</string>
@@ -162,22 +189,13 @@
     <string name="auto_wallpaper_off">off</string>
     <string name="auto_wallpaper_lock">lock screen</string>
     <string name="auto_wallpaper_both">both</string>
-    <string name="photo_sources">photo folders</string>
+    <string name="photo_sources">folders inside</string>
     <string name="photo_sources_hint">tap a folder to leave it out</string>
     <string name="apply_changes">redo your palettes?</string>
     <string name="reprocess_message">hued will go back through your photos with the new settings. It can take a minute.</string>
     <string name="reprocess_all">go ahead</string>
     <string name="discard">undo changes</string>
     <string name="version">hued v%s</string>
-
-    <!-- Onboarding -->
-    <string name="show_me_my_colors">show me my colors</string>
-
-    <!-- New folders dialog -->
-    <string name="new_folders_found">found some new folders</string>
-    <string name="new_folders_question">want these in your colors too?</string>
-    <string name="process">add them</string>
-    <string name="skip">not now</string>
 
     <!-- Notification channels (shown in system settings) -->
     <string name="channel_processing_name">Processing</string>

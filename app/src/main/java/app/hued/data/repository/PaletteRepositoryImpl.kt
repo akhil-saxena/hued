@@ -83,6 +83,13 @@ class PaletteRepositoryImpl @Inject constructor(
     override suspend fun deleteAllResults() =
         paletteResultDao.deleteAll()
 
+    override suspend fun getReadImageUris(): List<String> =
+        paletteResultDao.getAllImageUris()
+
+    // In batches: SQLite limits how many values one statement may bind.
+    override suspend fun deleteResults(uris: Collection<String>) =
+        uris.chunked(500).forEach { paletteResultDao.deleteByUris(it) }
+
     override suspend fun getFolderCounts(): List<FolderCount> =
         paletteResultDao.getFolderCounts()
 
