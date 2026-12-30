@@ -200,6 +200,7 @@
     <!-- Share -->
     <string name="share">share</string>
     <string name="save">save</string>
+    <string name="edit">edit</string>
     <string name="share_option_date">date</string>
     <string name="share_option_line">line</string>
     <string name="share_option_names">names</string>

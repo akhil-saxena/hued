@@ -1,5 +1,11 @@
 package app.hued.ui.share
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import app.hued.ui.theme.HuedSpacing
 import app.hued.data.AppSettings
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,7 +30,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import app.hued.ui.main.PaletteMath
 import app.hued.ui.main.copyToClipboard
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -42,7 +47,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -150,6 +154,8 @@ fun ShareOverlay(
     // Null until the remembered choices are read, so the card is not drawn twice.
     val savedOptions by store.shareOptionsFlow.collectAsState(initial = null)
     val options = if (withOptions) savedOptions else ShareOptions()
+    // The switches for what the card carries stay out of the way until "edit" is tapped.
+    var editing by rememberSaveable { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf(false) }
     val setOptions = { changed: ShareOptions -> scope.launch { store.setShareOptions(changed) }; Unit }
 
@@ -202,14 +208,20 @@ fun ShareOverlay(
                 .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.Center,
         ) {
-            // The preview must leave room for the controls under it, so it is sized by whichever
-            // runs out first: the width of a phone, or the height of a wide, short display.
-            val controlsHeight = 190.dp + (if (withOptions) 48.dp else 0.dp) + (if (editingNote) 56.dp else 0.dp)
+            // The preview leaves room for the controls under it, so it is sized by whichever
+            // runs out first: the width of a phone, or the height of a wide, short display. On a
+            // very short screen, or at a very large font size, it stops shrinking and the whole
+            // column scrolls instead, so nothing is ever cut off or laid over anything else.
+            val controlsHeight = 200.dp * LocalDensity.current.fontScale.coerceAtLeast(1f) +
+                (if (editing) 60.dp else 0.dp) + (if (editing && editingNote) 56.dp else 0.dp)
             val previewWidth = minOf(maxWidth * 0.72f, 320.dp, (maxHeight - controlsHeight) * 9f / 16f)
+                .coerceAtLeast(120.dp)
             Column(
                 modifier = Modifier
                     .scale(cardScale)
-                    .alpha(cardAlpha),
+                    .alpha(cardAlpha)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = HuedSpacing.screen, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // The preview takes the shape of the image itself, inside a box that fits every
@@ -244,30 +256,36 @@ fun ShareOverlay(
                     }
                 }
 
-                if (formats.size > 1) {
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        formats.forEach { option ->
-                            val selected = option == format
-                            Text(
-                                text = stringResource(option.labelRes),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) HuedTextPrimaryDark else HuedTextMutedDark,
-                                textDecoration = if (selected) TextDecoration.Underline else null,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(HuedRadius.pill))
-                                    .selectable(selected = selected, role = Role.Tab) { format = option }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
+                // The scrim is near-black in either theme, so the controls use the dark theme's inks.
+                val onScrim = HuedTextPrimaryDark
+                // A wallpaper is only the palette, so it has nothing to edit.
+                val canEdit = withOptions && options != null && format != ShareFormat.WALLPAPER
+
+                // The shapes on offer, and "edit" for what the card carries.
+                if (formats.size > 1 || canEdit) {
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (formats.size > 1) {
+                            formats.forEach { option ->
+                                OverlayTab(stringResource(option.labelRes), selected = option == format, role = Role.Tab) {
+                                    format = option
+                                }
+                            }
+                        }
+                        if (canEdit) {
+                            OverlayTab(stringResource(R.string.edit), selected = editing, role = Role.Switch) {
+                                editing = !editing
+                            }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
                 } else {
                     Spacer(Modifier.height(10.dp))
                 }
-
-                // What the card carries. A wallpaper is only the palette, so it has nothing to switch.
-                if (withOptions && options != null && format != ShareFormat.WALLPAPER) {
+                if (canEdit && editing && options != null) {
+                    Spacer(Modifier.height(6.dp))
                     ShareOptionChips(
                         options = options,
                         editingNote = editingNote,
@@ -276,42 +294,27 @@ fun ShareOverlay(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
-                // PNG-encoding a 1080×1920 bitmap and writing it to disk takes well over a frame
-                // budget. Doing that in onClick froze the UI on every save/share/wallpaper tap.
-                // One primary action, two secondary ones, and a quiet way out underneath.
-                // The scrim is near-black in either theme, so the card's controls use the dark theme's inks.
-                val onScrim = HuedTextPrimaryDark
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PillButton(
-                        text = stringResource(R.string.save),
-                        onClick = {
-                            bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
-                        },
-                        color = onScrim,
-                    )
-                    PillButton(
-                        text = stringResource(R.string.set_wallpaper),
-                        onClick = {
-                            bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
-                        },
-                        color = onScrim,
-                    )
-                    PillButton(
-                        text = stringResource(R.string.share),
-                        onClick = {
-                            bitmap?.let { bmp -> scope.launch { shareBitmap(context, bmp) } }
-                        },
-                        color = onScrim,
-                        filled = true,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // One thing to do, and it is the widest thing here. Encoding the image and writing
+                // it out takes well over a frame, so all of these run off the main thread.
+                PillButton(
+                    text = stringResource(R.string.share),
+                    onClick = { bitmap?.let { bmp -> scope.launch { shareBitmap(context, bmp) } } },
+                    color = onScrim,
+                    filled = true,
+                    modifier = Modifier.widthIn(min = 200.dp).heightIn(min = 48.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+
+                // Everything else is quiet, and wraps onto a second line when it has to.
+                FlowRow(horizontalArrangement = Arrangement.Center) {
+                    QuietLink(stringResource(R.string.save)) {
+                        bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
+                    }
+                    QuietLink(stringResource(R.string.set_wallpaper)) {
+                        bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
+                    }
                     if (copyText != null) {
                         val copied = stringResource(R.string.copied_palette)
                         QuietLink(stringResource(R.string.copy_colors)) {
@@ -323,6 +326,22 @@ fun ShareOverlay(
             }
         }
     }
+}
+
+/** A word in the row under the preview: a format to choose, or "edit" to switch on. */
+@Composable
+private fun OverlayTab(label: String, selected: Boolean, role: Role, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (selected) HuedTextPrimaryDark else HuedTextMutedDark,
+        textDecoration = if (selected) TextDecoration.Underline else null,
+        modifier = Modifier
+            .clip(RoundedCornerShape(HuedRadius.pill))
+            .selectable(selected = selected, role = role, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+    )
 }
 
 /** A compact row of switches under the format tabs, and a one-line field for the user's own text. */
@@ -420,8 +439,9 @@ private fun QuietLink(text: String, onClick: () -> Unit) {
         color = HuedTextMutedDark,
         modifier = Modifier
             .clip(RoundedCornerShape(HuedRadius.pill))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
     )
 }
 
