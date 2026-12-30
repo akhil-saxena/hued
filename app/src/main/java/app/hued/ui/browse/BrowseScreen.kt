@@ -127,6 +127,8 @@ fun BrowseScreen(
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     // The one colour being looked for, as hex; null when not searching by colour.
     var pickedHex by rememberSaveable { mutableStateOf(initialColorHex) }
+    // Browse may already be open, with its own state, when a colour is handed to it.
+    LaunchedEffect(initialColorHex) { if (initialColorHex != null) pickedHex = initialColorHex }
     var picking by remember { mutableStateOf(false) }
     val picked = pickedHex?.toComposeColor()
     var items by remember { mutableStateOf<List<BrowseItem>?>(null) }

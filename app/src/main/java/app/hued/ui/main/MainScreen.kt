@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.hued.ui.collections.CollectionQuery
 import app.hued.ui.collections.CollectionsViewModel
 import app.hued.ui.share.ShareOverlay
@@ -40,9 +42,6 @@ import app.hued.ui.insights.InsightsScreen
 import app.hued.ui.recap.RecapScreen
 import app.hued.ui.settings.SettingsScreen
 
-/** The screens reachable from home. Order matters: a later screen slides in from the right. */
-internal enum class Screen { HOME, BROWSE, COLLECTIONS, INSIGHTS, RECAP, SETTINGS, PHOTO_ACCESS, DEV_TOOLS }
-
 @Composable
 fun MainScreen(
     accessActions: PhotoAccessActions,
@@ -51,16 +50,26 @@ fun MainScreen(
     openRecapYear: Int? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    // The year the recap is showing, and the screen to go back to when it closes.
+    // Where the user is, as the path that led there. Saved, so turning the phone — or Android
+    // closing the app in the background — comes back to the same screen. See NavStack.
+    var stack by rememberSaveable(
+        stateSaver = listSaver(save = { path -> path.map { it.name } }, restore = { NavStack.restoreNames(it) }),
+    ) { mutableStateOf(NavStack.start) }
+    val screen = NavStack.current(stack)
+    val open = { target: Screen -> stack = NavStack.open(stack, target) }
+    // One step up. Every "close", "done" and "back" in the app, and the system back button, is this.
+    val up = { NavStack.back(stack)?.let { stack = it }; Unit }
+    // Each screen keeps its own state (a search, a section) for as long as it is on the path.
+    val screenStates = rememberSaveableStateHolder()
+    LaunchedEffect(stack) {
+        Screen.entries.filter { it !in stack }.forEach(screenStates::removeState)
+    }
+
+    // The year the recap is showing.
     var recapYear by rememberSaveable { mutableStateOf<Int?>(null) }
-    var recapFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
-    // Photo access opens from settings and from the empty home screen; it closes back to either.
-    var accessFrom by rememberSaveable { mutableStateOf(Screen.SETTINGS) }
     val openPhotoAccess = {
         viewModel.onEvent(MainEvent.OpenPhotoAccess)
-        accessFrom = screen
-        screen = Screen.PHOTO_ACCESS
+        open(Screen.PHOTO_ACCESS)
     }
     // Collections: shown on home as a fourth tab, and made from several places.
     val collectionsViewModel: CollectionsViewModel = hiltViewModel()
@@ -86,11 +95,9 @@ fun MainScreen(
     // The form for a new collection, opened straight from home or browse: what it starts with,
     // and the screen to go back to.
     var newCollection by remember { mutableStateOf<Pair<CollectionQuery, String>?>(null) }
-    var collectionsFrom by rememberSaveable { mutableStateOf(Screen.BROWSE) }
     val startCollection = { query: CollectionQuery, name: String ->
         newCollection = query to name
-        collectionsFrom = screen
-        screen = Screen.COLLECTIONS
+        open(Screen.COLLECTIONS)
     }
     var sharingCollection by remember { mutableStateOf<PeriodPaletteUi?>(null) }
 
@@ -98,12 +105,11 @@ fun MainScreen(
     var browseColor by rememberSaveable { mutableStateOf<String?>(null) }
     val findColor = { hex: String ->
         browseColor = hex
-        screen = Screen.BROWSE
+        open(Screen.BROWSE)
     }
     val openRecap = { year: Int ->
         recapYear = year
-        recapFrom = screen
-        screen = Screen.RECAP
+        open(Screen.RECAP)
     }
 
     // The Monday notification is offered by a card on the home screen; only a "yes" there
@@ -121,6 +127,10 @@ fun MainScreen(
         }
     }
 
+    // System back is one step up, from anywhere but home. Screens with steps of their own (a
+    // settings section, the collection form) are drawn later and so are asked first.
+    BackHandler(enabled = screen != Screen.HOME, onBack = up)
+
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
@@ -137,21 +147,22 @@ fun MainScreen(
             .background(MaterialTheme.colorScheme.background),
         label = "screen",
     ) { current ->
+        screenStates.SaveableStateProvider(current) {
         // The recap paints whole pages in colour, so it lays itself out edge to edge. Every other
         // screen is a column, held to a readable width on tablets and unfolded phones.
         if (current == Screen.RECAP) {
             RecapScreen(
                 year = recapYear ?: java.time.LocalDate.now().year,
-                onClose = { screen = recapFrom },
+                onClose = up,
             )
         } else CenteredContent {
         when (current) {
             Screen.HOME -> HomeContent(
                 state = state,
                 onEvent = viewModel::onEvent,
-                onOpenBrowse = { screen = Screen.BROWSE },
-                onOpenInsights = { screen = Screen.INSIGHTS },
-                onOpenSettings = { screen = Screen.SETTINGS },
+                onOpenBrowse = { open(Screen.BROWSE) },
+                onOpenInsights = { open(Screen.INSIGHTS) },
+                onOpenSettings = { open(Screen.SETTINGS) },
                 onOpenPhotoAccess = openPhotoAccess,
                 collections = collections,
                 onCollectionsTab = tabChosen,
@@ -171,19 +182,18 @@ fun MainScreen(
             Screen.BROWSE -> BrowseScreen(
                 onClose = {
                     browseColor = null
-                    screen = Screen.HOME
+                    up()
                 },
                 onOpenCollections = {
                     newCollection = null
-                    collectionsFrom = Screen.BROWSE
-                    screen = Screen.COLLECTIONS
+                    open(Screen.COLLECTIONS)
                 },
                 hasCollections = collections.collections.isNotEmpty(),
                 onNewCollection = { startCollection(CollectionQuery(), "") },
                 initialColorHex = browseColor,
             )
             Screen.COLLECTIONS -> CollectionsScreen(
-                onClose = { screen = collectionsFrom },
+                onClose = up,
                 onFindColor = findColor,
                 startWith = newCollection?.first,
                 startName = newCollection?.second.orEmpty(),
@@ -191,12 +201,12 @@ fun MainScreen(
                 onSaved = {
                     if (newCollection != null) {
                         setTabChoice(tabChoice.saved())
-                        collectionsFrom = Screen.HOME
+                        stack = NavStack.home()
                     }
                 },
                 viewModel = collectionsViewModel,
             )
-            Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
+            Screen.INSIGHTS -> InsightsScreen(onClose = up, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
             Screen.PHOTO_ACCESS -> PhotoAccessScreen(
                 access = state.photoAccess,
@@ -211,7 +221,7 @@ fun MainScreen(
                 },
                 onClose = {
                     viewModel.onEvent(MainEvent.ClosePhotoAccess)
-                    screen = accessFrom
+                    up()
                 },
             )
             Screen.SETTINGS -> SettingsScreen(
@@ -224,19 +234,17 @@ fun MainScreen(
                     // up, still holding the same unsaved changes, and asked again on every "done".
                     // Home is where the progress is shown.
                     viewModel.onEvent(MainEvent.ReprocessGallery)
-                    screen = Screen.HOME
+                    stack = NavStack.home()
                 },
-                onClose = { screen = Screen.HOME },
+                onClose = up,
                 onOpenDevTools = if (BuildConfig.SHOW_DEV_TOOLS) {
-                    { screen = Screen.DEV_TOOLS }
+                    { open(Screen.DEV_TOOLS) }
                 } else {
                     null
                 },
             )
-            Screen.DEV_TOOLS -> {
-                BackHandler { screen = Screen.SETTINGS }
-                DevToolsScreen(onClose = { screen = Screen.SETTINGS })
-            }
+            Screen.DEV_TOOLS -> DevToolsScreen(onClose = up)
+        }
         }
         }
     }
