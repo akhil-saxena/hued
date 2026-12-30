@@ -50,6 +50,9 @@ class PaletteRepositoryImpl @Inject constructor(
     override suspend fun savePaletteResult(result: PaletteResultEntity) =
         paletteResultDao.insert(result)
 
+    override suspend fun savePaletteResults(results: List<PaletteResultEntity>) =
+        paletteResultDao.insertAll(results)
+
     override suspend fun getResultsForPeriod(
         startTimestamp: Long,
         endTimestamp: Long,

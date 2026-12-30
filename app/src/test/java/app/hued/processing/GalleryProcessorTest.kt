@@ -79,6 +79,11 @@ class GalleryProcessorTest {
             palettes[palette.periodType to palette.startDate] = palette
         }
         override suspend fun savePaletteResult(result: PaletteResultEntity) { results[result.imageUri] = result }
+        override suspend fun savePaletteResults(results: List<PaletteResultEntity>) {
+            writes++
+            results.forEach { this.results[it.imageUri] = it }
+        }
+        var writes = 0
         override suspend fun getResultsForPeriod(startTimestamp: Long, endTimestamp: Long) =
             results.values.filter { it.timestamp in startTimestamp until endTimestamp }
         override suspend fun getExcludedFolders() = excluded.toList()
@@ -401,5 +406,15 @@ class GalleryProcessorTest {
         assertTrue(run(ProcessingMode.SYNC))
 
         assertEquals(10, repository.results.size)
+    }
+
+    @Test
+    fun `photos are written in batches, not one at a time`() = runTest {
+        source.photos = library(50)
+        run()
+
+        assertEquals(50, repository.results.size)
+        // Fifty photos, eight to a batch (this year's and older ones batched apart).
+        assertTrue(repository.writes in 7..9, "wrote ${repository.writes} times")
     }
 }

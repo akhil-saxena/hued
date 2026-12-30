@@ -334,6 +334,7 @@ class MainViewModel @Inject constructor(
     }
 
     private var lookingForPhotos: kotlinx.coroutines.Job? = null
+    private var lastFullLookAt = 0L
 
     /**
      * Called every time the app comes to the front. Usually costs one number: Android keeps a
@@ -347,6 +348,16 @@ class MainViewModel @Inject constructor(
         lookingForPhotos = viewModelScope.launch {
             if (!accessManager.state.value.canRead || processor.progress.value != null) return@launch
             val generation = photoWatch.libraryGeneration()
+            // Where Android cannot say whether the library changed (before Android 11, or a
+            // folder on storage it does not index), the only way to know is to look through it
+            // all. That is not worth doing every time the app comes forward, so it is done at
+            // most once every few minutes; the background watch covers the time between.
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (generation == null && lastFullLookAt != 0L && now - lastFullLookAt < FULL_LOOK_EVERY_MILLIS) {
+                surfaces.refresh()
+                return@launch
+            }
+            if (generation == null) lastFullLookAt = now
             val checkpoint = withContext(Dispatchers.IO) { paletteRepository.getCheckpoint() }
             when {
                 // An unfinished checkpoint is a first read that was interrupted: carry on with it.
@@ -435,5 +446,6 @@ class MainViewModel @Inject constructor(
 
     private companion object {
         const val KEY_PERIOD = "period"
+        const val FULL_LOOK_EVERY_MILLIS = 5 * 60 * 1000L
     }
 }

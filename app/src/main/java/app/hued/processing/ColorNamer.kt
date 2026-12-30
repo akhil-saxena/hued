@@ -109,6 +109,8 @@ class ColorNamer @Inject constructor(
     }
 
     private companion object {
-        const val MAX_CACHE_ENTRIES = 512
+        // Browse and a year of weeks name well over a thousand colours between them; a miss costs
+        // a scan of the whole name list, so the cache is sized to hold a session's worth.
+        const val MAX_CACHE_ENTRIES = 4096
     }
 }

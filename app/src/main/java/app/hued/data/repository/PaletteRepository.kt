@@ -30,6 +30,8 @@ interface PaletteRepository {
 
     suspend fun savePaletteResult(result: PaletteResultEntity)
 
+    suspend fun savePaletteResults(results: List<PaletteResultEntity>)
+
     suspend fun getResultsForPeriod(startTimestamp: Long, endTimestamp: Long): List<PaletteResultEntity>
 
     suspend fun getExcludedFolders(): List<String>

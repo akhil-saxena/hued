@@ -37,6 +37,10 @@ interface PaletteResultDao {
     )
     suspend fun getResultsIn(startTimestamp: Long, endTimestamp: Long, folderPath: String?): List<PaletteResultEntity>
 
+    /** A batch in one transaction: far fewer disk syncs than one insert per photo. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(results: List<PaletteResultEntity>)
+
     @Query("SELECT imageUri FROM PaletteResult")
     suspend fun getAllImageUris(): List<String>
 

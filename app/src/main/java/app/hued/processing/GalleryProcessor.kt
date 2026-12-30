@@ -8,10 +8,15 @@ import app.hued.di.DefaultDispatcher
 import app.hued.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -81,6 +86,9 @@ class GalleryProcessor @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
+
+    // Half the cores, at most four, pull colours out of photos at once.
+    private val extractSlots = Semaphore((Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4))
 
     private val _progress = MutableStateFlow<ProcessingProgress?>(null)
 
@@ -182,18 +190,52 @@ class GalleryProcessor @Inject constructor(
         // A first read counts every photo; a catch-up counts only the ones it is adding.
         val shownFrom = if (catchingUp) alreadyRead else 0
 
+        // Timestamps read since palettes were last rebuilt during a long first read.
+        val sinceRebuild = mutableListOf<Long>()
+
         suspend fun read(images: List<ImageReference>, phase: ProcessingProgress.Phase) {
-            for (image in images) {
+            for (batch in images.chunked(BATCH_SIZE)) {
                 _progress.value = ProcessingProgress(phase, done - shownFrom, total - shownFrom)
-                val takenAt = readPhoto(image, depth)
-                if (takenAt == null) failed += image.uri else newTimestamps += takenAt
-                done++
-                if (!catchingUp && done % CHECKPOINT_EVERY == 0) {
+                // Pulling the colours out of a photo is the slow part and each photo is
+                // independent, so a batch is worked on side by side — on a few threads, not all,
+                // so the phone stays responsive and cool.
+                val colours = coroutineScope {
+                    batch.map { image ->
+                        async(defaultDispatcher) { extractSlots.withPermit { reader.colors(image.uri, depth) } }
+                    }.awaitAll()
+                }
+                val entities = mutableListOf<PaletteResultEntity>()
+                batch.forEachIndexed { index, image ->
+                    val found = colours[index]
+                    if (found == null) {
+                        failed += image.uri
+                        return@forEachIndexed
+                    }
+                    val takenAt = if (image.timestampIsFileDate) {
+                        withContext(ioDispatcher) { source.takenTime(image.uri) } ?: image.timestamp
+                    } else {
+                        image.timestamp
+                    }
+                    newTimestamps += takenAt
+                    sinceRebuild += takenAt
+                    entities += PaletteResultEntity(
+                        imageUri = image.uri,
+                        timestamp = takenAt,
+                        colors = json.encodeToString(found),
+                        folderPath = image.folderPath,
+                    )
+                }
+                // One write for the batch rather than one per photo.
+                if (entities.isNotEmpty()) withContext(ioDispatcher) { repository.savePaletteResults(entities) }
+                done += batch.size
+                if (!catchingUp) {
                     saveCheckpoint(checkpoint, done, total, isComplete = false, currentYearDone = currentYearDone)
                 }
-                // Let the older years fill in on screen as they are read.
-                if (phase == ProcessingProgress.Phase.OLDER_PHOTOS && done % AGGREGATE_EVERY == 0) {
-                    aggregate(PeriodPlanner.everything(today), depth, zone)
+                // Let the older years fill in on screen as they are read — rebuilding only the
+                // palettes the photos just read belong to, not every palette each time.
+                if (phase == ProcessingProgress.Phase.OLDER_PHOTOS && sinceRebuild.size >= AGGREGATE_EVERY) {
+                    aggregate(PeriodPlanner.touchedBy(sinceRebuild, today, zone), depth, zone)
+                    sinceRebuild.clear()
                 }
             }
             _progress.value = ProcessingProgress(phase, done - shownFrom, total - shownFrom)
@@ -265,27 +307,6 @@ class GalleryProcessor @Inject constructor(
         surfaces.refresh()
     }
 
-    /** @return the photo's capture time when it was read and stored, null when it could not be. */
-    private suspend fun readPhoto(image: ImageReference, depth: Int): Long? {
-        val colors = withContext(defaultDispatcher) { reader.colors(image.uri, depth) } ?: return null
-        val takenAt = if (image.timestampIsFileDate) {
-            withContext(ioDispatcher) { source.takenTime(image.uri) } ?: image.timestamp
-        } else {
-            image.timestamp
-        }
-        withContext(ioDispatcher) {
-            repository.savePaletteResult(
-                PaletteResultEntity(
-                    imageUri = image.uri,
-                    timestamp = takenAt,
-                    colors = json.encodeToString(colors),
-                    folderPath = image.folderPath,
-                ),
-            )
-        }
-        return takenAt
-    }
-
     private suspend fun aggregate(spans: Set<PeriodSpan>, depth: Int, zone: ZoneId) {
         for (span in spans) {
             val start = span.start.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -342,7 +363,8 @@ class GalleryProcessor @Inject constructor(
     }
 
     private companion object {
-        const val CHECKPOINT_EVERY = 5
+        // Photos worked on side by side and written together. Progress moves a batch at a time.
+        const val BATCH_SIZE = 8
         const val AGGREGATE_EVERY = 100
     }
 }
