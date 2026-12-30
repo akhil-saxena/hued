@@ -59,7 +59,6 @@ internal fun Hero(
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
     onName: () -> Unit,
-    onCollect: (() -> Unit)?,
     onRecap: RecapLink?,
 ) {
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
@@ -148,7 +147,6 @@ internal fun Hero(
                 color = MaterialTheme.colorScheme.onBackground,
                 onShare = onShare,
                 onName = onName,
-                onCollect = onCollect,
                 onRecap = onRecap,
             )
         },
@@ -160,8 +158,7 @@ internal fun Hero(
 internal class RecapLink(val year: Int, val open: () -> Unit)
 
 /**
- * What can be done with a period: share it, and the rest behind the dots. [onCollect] keeps its
- * dates under a name of their own, so a trip week becomes a collection.
+ * What can be done with a period: share it, and the rest behind the dots.
  */
 @Composable
 private fun PeriodActions(
@@ -169,14 +166,12 @@ private fun PeriodActions(
     color: Color,
     onShare: () -> Unit,
     onName: (() -> Unit)?,
-    onCollect: (() -> Unit)?,
     onRecap: RecapLink?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PillButton(text = stringResource(R.string.share), onClick = onShare, color = color)
         val more = listOfNotNull(
             onName?.let { MenuAction(stringResource(if (named) R.string.rename else R.string.name), it) },
-            onCollect?.let { MenuAction(stringResource(R.string.save_as_collection), it) },
             onRecap?.let { MenuAction(stringResource(R.string.recap_open, it.year), it.open) },
         )
         if (more.isNotEmpty()) MoreMenu(more)
@@ -280,7 +275,6 @@ internal fun HistoryRow(
     onShare: () -> Unit,
     // What sits behind the dots. Without any of it there are no dots.
     onName: (() -> Unit)? = null,
-    onCollect: (() -> Unit)? = null,
     onRecap: RecapLink? = null,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
@@ -342,7 +336,7 @@ internal fun HistoryRow(
         ) {
             LineWithActions(
                 modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                endInMenu = onName != null || onCollect != null || onRecap != null,
+                endInMenu = onName != null || onRecap != null,
                 words = {
                     Text(
                         text = palette.poeticDescription,
@@ -356,7 +350,6 @@ internal fun HistoryRow(
                         color = LocalHuedTextMuted.current,
                         onShare = onShare,
                         onName = onName,
-                        onCollect = onCollect,
                         onRecap = onRecap,
                     )
                 },

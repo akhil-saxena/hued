@@ -1,6 +1,5 @@
 package app.hued.processing
 
-import app.hued.data.local.dao.FolderCount
 import app.hued.data.local.entity.ExcludedFolderEntity
 import app.hued.data.local.entity.PaletteResultEntity
 import app.hued.data.local.entity.PeriodPaletteEntity
@@ -88,7 +87,6 @@ class GalleryProcessorTest {
             results.values.filter { it.timestamp in startTimestamp until endTimestamp }
         override suspend fun getExcludedFolders() = excluded.toList()
         override suspend fun getFavoriteColor(): String? = null
-        override fun getTotalResultCount(): Flow<Int> = error("unused")
         override suspend fun getCheckpoint() = checkpoint.value
         override fun observeCheckpoint(): Flow<ProcessingCheckpointEntity?> = checkpoint
         override suspend fun saveCheckpoint(checkpoint: ProcessingCheckpointEntity) { this.checkpoint.value = checkpoint }
@@ -96,7 +94,6 @@ class GalleryProcessorTest {
         override suspend fun deleteAllResults() = results.clear()
         override suspend fun getReadImageUris() = results.keys.toList()
         override suspend fun deleteResults(uris: Collection<String>) { uris.forEach { results.remove(it) } }
-        override suspend fun getFolderCounts(): List<FolderCount> = emptyList()
         override fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>> =
             checkpoint.map { excluded.map { path -> ExcludedFolderEntity(path) } }
         override suspend fun addExcludedFolder(path: String) { excluded += path }

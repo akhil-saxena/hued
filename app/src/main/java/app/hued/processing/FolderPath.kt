@@ -3,7 +3,7 @@ package app.hued.processing
 /**
  * The same folder is spelled two ways: "/storage/emulated/0/Pictures/Trips" when all photos are
  * allowed, and "Pictures/Trips" when it was picked in the folder picker. Anything remembered by
- * folder — a collection, a folder left out — has to go on meaning it when access changes.
+ * folder — such as one left out — has to go on meaning it when access changes.
  */
 object FolderPath {
     private val volume = Regex("^/storage/(?:emulated/\\d+|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})/(?=.)")

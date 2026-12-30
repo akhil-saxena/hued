@@ -44,8 +44,13 @@ class MigrationSqlTest {
     }
 
     @Test
+    fun `taking collections out again leaves everything else as it was`() {
+        assertEquals(schema(6) - "Collection", schema(7))
+    }
+
+    @Test
     fun `every version has a migration to the next`() {
         val steps = HuedDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..5).map { it to it + 1 }, steps)
+        assertEquals((1..6).map { it to it + 1 }, steps)
     }
 }

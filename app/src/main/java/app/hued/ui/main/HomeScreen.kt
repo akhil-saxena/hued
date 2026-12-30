@@ -17,9 +17,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
-import app.hued.ui.collections.CollectionQuery
-import app.hued.ui.collections.CollectionUi
-import app.hued.ui.collections.CollectionsUiState
 import app.hued.ui.components.TextEntryDialog
 import app.hued.ui.theme.Wordmark
 import androidx.compose.foundation.layout.heightIn
@@ -107,13 +104,6 @@ internal fun HomeContent(
     onOpenInsights: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPhotoAccess: () -> Unit,
-    collections: CollectionsUiState,
-    onCollectionsTab: Boolean,
-    onShowCollectionsTab: (Boolean) -> Unit,
-    onNewCollection: (CollectionQuery, String) -> Unit,
-    onOpenCollectionColor: (CollectionUi, Int) -> Unit,
-    onShareCollection: (PeriodPaletteUi) -> Unit,
-    onDeleteCollection: (Long) -> Unit,
     onOpenRecap: (year: Int) -> Unit,
 ) {
     // The palette being named, while the dialog for it is up.
@@ -143,37 +133,26 @@ internal fun HomeContent(
     // Whether the "a year ago" palette is opened up into a labelled strip.
     var yearAgoOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Week, month, year — and collections, after year, once there is one.
-    val collectionCount = collections.collections.size
-    val tabs = HomeTabs.shown(collectionCount)
-    val tab = HomeTabs.current(onCollectionsTab, state.activePeriod, collectionCount)
-    val selectTab = { chosen: HomeTab ->
-        onShowCollectionsTab(chosen == HomeTab.COLLECTIONS)
-        chosen.period?.let { onEvent(MainEvent.SelectPeriod(it)) }
-        Unit
-    }
-    // Which collection leads the tab: the one last tapped, otherwise the newest.
-    var leadingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val tabs = HomeTab.entries
+    val tab = HomeTab.of(state.activePeriod)
 
-    // The pages, one per tab. Where home is is kept outside, by period and by the collections
-    // choice: the pager starts from that, reports where it comes to rest, and follows when it is
-    // changed from elsewhere (a tapped note, a collection just saved).
-    val shownTabs by rememberUpdatedState(tabs)
-    val pager = remember { PagerState(currentPage = tabs.indexOf(tab)) { shownTabs.size } }
-    val listStates = HomeTab.entries.associateWith { rememberLazyListState() }
+    // The pages, one per tab. Where home is is kept outside, by period: the pager starts from that,
+    // reports where it comes to rest, and follows when it is changed from elsewhere (a tapped note).
+    val pager = remember { PagerState(currentPage = tabs.indexOf(tab)) { tabs.size } }
+    val listStates = tabs.associateWith { rememberLazyListState() }
     val scope = rememberCoroutineScope()
     var pillShown by remember { mutableStateOf(true) }
-    val select by rememberUpdatedState(selectTab)
+    val select by rememberUpdatedState { chosen: HomeTab -> onEvent(MainEvent.SelectPeriod(chosen.period)) }
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.drop(1).collect { settled ->
-            val at = shownTabs.getOrNull(settled) ?: return@collect
+            val at = tabs[settled]
             select(at)
             pillShown = true
             // The pages left behind go back to their top, ready to be swiped to again.
             listStates.forEach { (other, list) -> if (other != at) list.scrollToItem(0) }
         }
     }
-    LaunchedEffect(tab, tabs.size) {
+    LaunchedEffect(tab) {
         val index = tabs.indexOf(tab)
         if (!pager.isScrollInProgress && pager.settledPage != index) {
             pager.animateScrollToPage(index, animationSpec = tween(PAGE_MILLIS))
@@ -208,14 +187,6 @@ internal fun HomeContent(
     val onList = listStates.getValue(tab)
     val atAnEnd by remember(onList) { derivedStateOf { !onList.canScrollBackward || !onList.canScrollForward } }
     val keepPill = rememberTouchExploration()
-
-    // Turning a period into a collection: its dates, and its name if it has one.
-    val collect = { palette: PeriodPaletteUi ->
-        onNewCollection(
-            CollectionQuery(startDay = palette.startEpochDay, endDay = palette.endEpochDay - 1),
-            palette.name.orEmpty(),
-        )
-    }
 
     val isProcessing = state.processingState is ProcessingState.InitialProcessing
     val reading = state.processingState !is ProcessingState.Ready
@@ -280,15 +251,11 @@ internal fun HomeContent(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
                 beyondViewportPageCount = 1,
-                key = { shownTabs.getOrNull(it)?.name ?: it },
+                key = { tabs[it].name },
             ) { index ->
-                val pageTab = shownTabs.getOrNull(index) ?: return@HorizontalPager
+                val pageTab = tabs[index]
                 val period = pageTab.period
-                // The collection at the top of its tab. None: the last one has just been deleted, and
-                // this page is about to go too.
-                val leading = collections.collections.firstOrNull { it.id == leadingId }
-                    ?: collections.collections.firstOrNull()
-                val page = period?.let { state.pages[it] }
+                val page = state.pages[period]
                 val current = page?.current
                 // A year with enough in it can be looked back on, from its own menu.
                 val recapOf = { palette: PeriodPaletteUi ->
@@ -344,95 +311,59 @@ internal fun HomeContent(
                             }
                         }
                     }
-                    if (period == null) {
-                        if (leading != null) {
-                            item(key = "collection") {
-                                CollectionHero(
-                                    collection = leading,
-                                    height = heroHeight,
-                                    onOpenColor = { index -> onOpenCollectionColor(leading, index) },
-                                    onShare = { leading.palette?.let(onShareCollection) },
-                                    onDelete = { onDeleteCollection(leading.id) },
-                                )
-                            }
+                    if (current != null) {
+                        item(key = "hero") {
+                            Hero(
+                                palette = current,
+                                period = period,
+                                height = heroHeight,
+                                state = state,
+                                onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
+                                onShare = { onEvent(MainEvent.SharePalette(current.id)) },
+                                onName = { naming = period to current },
+                                onRecap = recapOf(current),
+                            )
                         }
-                    } else {
-                        if (current != null) {
-                            item(key = "hero") {
-                                Hero(
-                                    palette = current,
-                                    period = period,
-                                    height = heroHeight,
-                                    state = state,
-                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
-                                    onShare = { onEvent(MainEvent.SharePalette(current.id)) },
-                                    onName = { naming = period to current },
-                                    // A year is too wide a net to be worth saving as a collection.
-                                    onCollect = if (period == TimePeriod.YEAR) null else ({ collect(current) }),
-                                    onRecap = recapOf(current),
-                                )
-                            }
-                        } else if (page != null) {
-                            item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
-                        }
+                    } else if (page != null) {
+                        item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
                     }
                 }
                 // Everything after it.
                 val rest: LazyListScope.() -> Unit = {
-                    if (period == null) {
-                        val others = collections.collections.filter { it.id != leading?.id }
-                        if (others.isNotEmpty()) {
-                            item(key = "others") { SectionHeading(stringResource(R.string.collections_others)) }
-                            itemsAbreast(others, abreast, key = { "collection-${it.id}" }) { collection ->
-                                CollectionRow(collection) { leadingId = collection.id }
-                            }
-                        }
-                        // Making another comes after the ones there are.
-                        item(key = "newCollection") {
-                            Gap(12.dp)
-                            PillButton(
-                                text = stringResource(R.string.collection_new),
-                                onClick = { onNewCollection(CollectionQuery(), "") },
-                                color = LocalHuedTextMuted.current,
+                    // The year so far, a stripe a week, on the year's own page. It leads on to the insights.
+                    if (period == TimePeriod.YEAR && state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
+                        item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
+                    }
+
+                    // Then and now: the same week, or the same month, one year back.
+                    val yearAgo = state.yearAgo[period]
+                    if (yearAgo != null) {
+                        item(key = "yearAgo") {
+                            YearAgo(
+                                then = yearAgo,
+                                now = current,
+                                period = period,
+                                isOpen = yearAgoOpen,
+                                onToggle = { yearAgoOpen = !yearAgoOpen },
+                                onOpenColor = { index -> onEvent(MainEvent.OpenColor(yearAgo.id, index)) },
                             )
                         }
-                    } else {
-                        // The year so far, a stripe a week, on the year's own page. It leads on to the insights.
-                        if (period == TimePeriod.YEAR && state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
-                            item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
-                        }
+                    }
 
-                        // Then and now: the same week, or the same month, one year back.
-                        val yearAgo = state.yearAgo[period]
-                        if (yearAgo != null) {
-                            item(key = "yearAgo") {
-                                YearAgo(
-                                    then = yearAgo,
-                                    now = current,
-                                    period = period,
-                                    isOpen = yearAgoOpen,
-                                    onToggle = { yearAgoOpen = !yearAgoOpen },
-                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(yearAgo.id, index)) },
-                                )
-                            }
-                        }
+                    if (page != null && page.history.isNotEmpty()) {
+                        item(key = "earlier") { SectionHeading(stringResource(R.string.earlier)) }
 
-                        if (page != null && page.history.isNotEmpty()) {
-                            item(key = "earlier") { SectionHeading(stringResource(R.string.earlier)) }
-
-                            itemsAbreast(page.history, abreast, key = { it.id }) { palette ->
-                                HistoryRow(
-                                    palette = palette,
-                                    isExpanded = state.expandedPeriodId == palette.id,
-                                    useWeightedBands = state.useWeightedBands,
-                                    onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
-                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
-                                    onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
-                                    onName = { naming = period to palette },
-                                    onCollect = if (period == TimePeriod.YEAR) null else ({ collect(palette) }),
-                                    onRecap = recapOf(palette),
-                                )
-                            }
+                        itemsAbreast(page.history, abreast, key = { it.id }) { palette ->
+                            HistoryRow(
+                                palette = palette,
+                                isExpanded = state.expandedPeriodId == palette.id,
+                                useWeightedBands = state.useWeightedBands,
+                                onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
+                                onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
+                                onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
+                                onName = { naming = period to palette },
+                                onRecap = recapOf(palette),
+                            )
                         }
                     }
                 }
@@ -502,14 +433,14 @@ internal fun HomeContent(
             ) {
                 PeriodPill(
                     tabs = tabs,
-                    selected = shownTabs.getOrElse(pager.targetPage) { tab },
+                    selected = tabs[pager.targetPage],
                     position = { pager.currentPage + pager.currentPageOffsetFraction },
                     onSelect = { chosen ->
                         scope.launch {
-                            if (chosen == shownTabs.getOrNull(pager.currentPage)) {
+                            if (chosen == tabs[pager.currentPage]) {
                                 listStates.getValue(chosen).animateScrollToItem(0)
                             } else {
-                                pager.animateScrollToPage(shownTabs.indexOf(chosen), animationSpec = tween(PAGE_MILLIS))
+                                pager.animateScrollToPage(tabs.indexOf(chosen), animationSpec = tween(PAGE_MILLIS))
                             }
                         }
                     },

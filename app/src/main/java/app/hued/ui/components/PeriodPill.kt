@@ -81,7 +81,7 @@ fun PeriodPill(
         scroll.animateScrollTo(middle.roundToInt().coerceIn(0, scroll.maxValue), tween(260))
     }
 
-    // The words stop growing where all four still fit side by side on most phones. They are large
+    // The words stop growing where all of them still fit side by side on most phones. They are large
     // by then, and a tab that can be seen is easier to use than a bigger one off the side.
     val density = LocalDensity.current
     val capped = if (density.fontScale > MAX_PILL_TEXT) Density(density.density, MAX_PILL_TEXT) else density

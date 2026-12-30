@@ -1,7 +1,6 @@
 package app.hued.data.repository
 
 import app.hued.data.local.dao.ExcludedFolderDao
-import app.hued.data.local.dao.FolderCount
 import app.hued.data.local.dao.PaletteResultDao
 import app.hued.data.local.dao.PeriodPaletteDao
 import app.hued.data.local.dao.ProcessingCheckpointDao
@@ -65,9 +64,6 @@ class PaletteRepositoryImpl @Inject constructor(
     override suspend fun getFavoriteColor(): String? =
         periodPaletteDao.getFavoriteColor()
 
-    override fun getTotalResultCount(): Flow<Int> =
-        paletteResultDao.getTotalCount()
-
     override suspend fun getCheckpoint(): ProcessingCheckpointEntity? =
         processingCheckpointDao.getCheckpoint()
 
@@ -89,9 +85,6 @@ class PaletteRepositoryImpl @Inject constructor(
     // In batches: SQLite limits how many values one statement may bind.
     override suspend fun deleteResults(uris: Collection<String>) =
         uris.chunked(500).forEach { paletteResultDao.deleteByUris(it) }
-
-    override suspend fun getFolderCounts(): List<FolderCount> =
-        paletteResultDao.getFolderCounts()
 
     override fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>> =
         excludedFolderDao.getAll()

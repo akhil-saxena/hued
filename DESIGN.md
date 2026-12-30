@@ -115,8 +115,7 @@ Tokens live in `ui/theme/Spacing.kt`.
   the band in `inkOn`, when every band has room for its own (`BandLabels`). When one does not —
   many colours, a thin weighted band, a large font — all the names move to a legend under the
   strip: a small swatch and the name, in muted ink.
-- **The pill** (`PeriodPill`): week, month, year, and — only once one exists — collections, after
-  year. It floats at the foot of home, on the canvas colour with a hairline edge; the chosen tab
+- **The pill** (`PeriodPill`): week, month, year. It floats at the foot of home, on the canvas colour with a hairline edge; the chosen tab
   is filled with ink. It slips away while the list is read downwards and is back at the first
   move up, at either end of the list, and always with a screen reader. Tapping the chosen tab
   goes back to the top. It scrolls sideways before it cuts a word off. What is used now and then
@@ -144,7 +143,7 @@ Tokens live in `ui/theme/Spacing.kt`.
 - **Settings** is a short list of subjects, each row showing where it stands, with a small screen
   behind each. The list never scrolls; a subject with more than one control gets its own screen,
   headed by its name and "back".
-- **Pickers** are Android's own wherever one exists — folders, photos, dates — so access
+- **Pickers** are Android's own wherever one exists — folders and photos — so access
   and choices are made in screens people already trust. The app's own picker is the colour
   picker: a sheet of flat swatches, a row per tone and a column per hue. No sliders, no wheels,
   no blends.
@@ -168,7 +167,7 @@ Motion explains a change; it never decorates.
 - **Standard, 260–320ms**: screens arriving (a short slide and fade), rows opening.
 - **Slow, 400–600ms**: the canvas changing tint, progress filling in.
 - Going deeper slides in from the right; coming back reverses it.
-- **Side by side**: week, month, year and collections move with the finger, and the filled part of
+- **Side by side**: week, month and year move with the finger, and the filled part of
   the pill moves with them. A tap takes the same path, in 320ms. Nothing is loaded on arrival.
 
 ## Wide windows
@@ -221,7 +220,7 @@ In detail:
   most rows have none. If a line restates its label, or explains what the screen already shows,
   it goes. A screen that can be empty says one line: "Nothing here yet." and the next step.
 - **Lowercase**: buttons, titles, row names, values, section labels, tabs, dialog titles
-  (which are short questions: "delete this collection?"), widget names and descriptions, and
+  (which are short questions: "open in your gallery?"), widget names and descriptions, and
   what a screen reader is told. Proper nouns keep their capital ("Monday", "August").
 - **Sentences** end with a full stop: empty states, explanations, dialog bodies, toasts and
   notes. A line that says something is under way ends with an ellipsis instead ("Reading your
@@ -230,7 +229,7 @@ In detail:
   process, reprocess, scan, sync, aggregate, exclude, invalid, failed, error. Instead: "hued
   sees…", "reading your photos", "redo", "leave it out", "couldn't…".
 - **When something goes wrong**: what happened, then what to do, each a short sentence.
-  "Couldn't save the image. Try again." "No weeks like that. Try another color."
+  "Couldn't save the image. Try again." "No weeks like that. Try something else."
 - **Buttons.**
   - A dialog's pair is the action's own verb and "cancel": open / cancel, delete / cancel,
     save / cancel, redo / cancel.
@@ -242,9 +241,7 @@ In detail:
   - *week, month, year*: the periods. *line*: the short sentence that goes with a palette.
   - *photo access*: what hued may read. *folder*: a place photos are kept. A folder is
     "left out", never excluded.
-  - *collection*: a palette made for chosen dates or a folder. Made from a week or month
-    ("save as collection") or from its tab. *name*: what the user calls a
-    period or a collection.
+  - *name*: what the user calls a period.
   - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
 - **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,
   year ("3 Aug 2026", "10–16 August 2026"). On screen, a period in this year leaves the year out

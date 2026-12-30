@@ -1,6 +1,5 @@
 package app.hued.ui.devtools
 
-import app.hued.data.local.entity.CollectionEntity
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PeriodKey
 import kotlinx.coroutines.flow.first
@@ -127,7 +126,7 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
                 }
             },
         ) {
-            Text("Seed 2 years of test data, names and collections")
+            Text("Seed 2 years of test data and names")
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -198,29 +197,13 @@ private suspend fun seedTestData(context: Context) = withContext(Dispatchers.IO)
 
     entryPoint.galleryProcessor().rebuildPalettes()
 
-    // A few named weeks and two collections, so the screens for those have something in them.
+    // A few named weeks and a month.
     val library = entryPoint.libraryRepository()
     val thisWeek = DateUtils.startOfWeek(LocalDate.now())
     listOf(3L to "lisbon", 11L to "first snow", 27L to "the long weekend").forEach { (weeksAgo, name) ->
         library.namePeriod(PeriodKey(TimePeriod.WEEK, thisWeek.minusWeeks(weeksAgo).toEpochDay()), name)
     }
     library.namePeriod(PeriodKey(TimePeriod.MONTH, DateUtils.startOfMonth(LocalDate.now().minusMonths(2)).toEpochDay()), "moving house")
-
-    val seeded = setOf("last summer", "trips")
-    library.collections.first().filter { it.name in seeded }.forEach { library.deleteCollection(it.id) }
-    val lastYear = LocalDate.now().year - 1
-    library.saveCollection(
-        CollectionEntity(
-            name = "last summer",
-            startDate = LocalDate.of(lastYear, 6, 1).toEpochDay(),
-            endDate = LocalDate.of(lastYear, 8, 31).toEpochDay(),
-            folderPath = null,
-            createdAt = System.currentTimeMillis() - 1,
-        ),
-    )
-    library.saveCollection(
-        CollectionEntity(name = "trips", startDate = null, endDate = null, folderPath = SEED_TRIP_FOLDER, createdAt = System.currentTimeMillis()),
-    )
 }
 
 private const val SEED_TRIP_FOLDER = "Pictures/Trips"

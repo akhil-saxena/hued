@@ -1,7 +1,7 @@
 package app.hued.ui.main
 
 /** The screens of the app. Home is the bottom of every stack. */
-enum class Screen { HOME, BROWSE, NEW_COLLECTION, INSIGHTS, RECAP, SETTINGS, PHOTO_ACCESS, DEV_TOOLS }
+enum class Screen { HOME, BROWSE, INSIGHTS, RECAP, SETTINGS, PHOTO_ACCESS, DEV_TOOLS }
 
 /**
  * Where the user is, as the path that led there: home first, the screen on show last. "Back"
@@ -33,9 +33,6 @@ object NavStack {
         val clean = restore(stack)
         return if (clean.size <= 1) null else clean.dropLast(1)
     }
-
-    /** Straight back to home, dropping everything above it. */
-    fun home(): List<Screen> = start
 
     /**
      * Makes a saved path safe to use: it starts at home, holds each screen once, and is never

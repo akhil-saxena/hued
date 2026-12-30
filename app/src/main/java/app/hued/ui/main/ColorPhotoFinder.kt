@@ -15,17 +15,16 @@ class ColorPhotoFinder @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * The addresses of photos taken in [startMillis, endMillis) — and in [folderPath], when given —
+     * The addresses of photos taken in [startMillis, endMillis)
      * that hold a colour close to [color]. At most [limit], newest first.
      */
     suspend fun photosWith(
         color: Color,
         startMillis: Long,
         endMillis: Long,
-        folderPath: String? = null,
         limit: Int = COLOR_SHEET_LIMIT,
     ): List<String> = withContext(Dispatchers.Default) {
-        library.results(startMillis, endMillis, folderPath)
+        library.results(startMillis, endMillis)
             .asSequence()
             .filter { result ->
                 val photoColors = try {

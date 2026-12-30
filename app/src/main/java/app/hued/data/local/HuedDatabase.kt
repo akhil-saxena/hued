@@ -1,8 +1,6 @@
 package app.hued.data.local
 
-import app.hued.data.local.dao.CollectionDao
 import app.hued.data.local.dao.PeriodNameDao
-import app.hued.data.local.entity.CollectionEntity
 import app.hued.data.local.entity.PeriodNameEntity
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -25,9 +23,8 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
         ProcessingCheckpointEntity::class,
         ExcludedFolderEntity::class,
         PeriodNameEntity::class,
-        CollectionEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -93,7 +90,16 @@ abstract class HuedDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Collections were taken out again before they were ever released.
+                db.execSQL("DROP TABLE IF EXISTS Collection")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+        )
     }
 
     abstract fun paletteResultDao(): PaletteResultDao
@@ -101,5 +107,4 @@ abstract class HuedDatabase : RoomDatabase() {
     abstract fun processingCheckpointDao(): ProcessingCheckpointDao
     abstract fun excludedFolderDao(): ExcludedFolderDao
     abstract fun periodNameDao(): PeriodNameDao
-    abstract fun collectionDao(): CollectionDao
 }

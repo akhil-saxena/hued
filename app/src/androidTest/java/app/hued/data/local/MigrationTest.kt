@@ -132,4 +132,17 @@ class MigrationTest {
         db.execSQL("INSERT INTO PeriodName (periodType, startDate, name) VALUES ('WEEK', 20000, 'lisbon')")
         db.execSQL("INSERT INTO Collection (name, startDate, endDate, folderPath, createdAt) VALUES ('trip', 20000, 20010, NULL, 1)")
     }
+
+    @Test
+    fun migrate6To7_dropsCollectionsAndKeepsNames() {
+        helper.createDatabase(TEST_DB, 6).use { db ->
+            db.execSQL("INSERT INTO PeriodName (periodType, startDate, name) VALUES ('WEEK', 20000, 'lisbon')")
+            db.execSQL("INSERT INTO Collection (name, startDate, endDate, folderPath, createdAt) VALUES ('trip', 20000, 20010, NULL, 1)")
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 7, true, HuedDatabase.MIGRATION_6_7)
+        db.query("SELECT name FROM PeriodName").use {
+            it.moveToFirst()
+            assertEquals("lisbon", it.getString(0))
+        }
+    }
 }

@@ -39,7 +39,7 @@ class NavStackTest {
         assertEquals(path(Screen.HOME, Screen.SETTINGS), NavStack.open(access, Screen.SETTINGS))
         // The recap opened from insights returns to insights.
         assertEquals(Screen.INSIGHTS, NavStack.current(NavStack.back(opened(Screen.INSIGHTS, Screen.RECAP))!!))
-        assertEquals(Screen.HOME, NavStack.current(NavStack.back(opened(Screen.NEW_COLLECTION))!!))
+        assertEquals(Screen.HOME, NavStack.current(NavStack.back(opened(Screen.INSIGHTS))!!))
     }
 
     @Test

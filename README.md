@@ -12,7 +12,7 @@ All processing happens on-device. Your photos never leave your phone.
 
 - **Instant palette on launch** — this week's palette, zero taps; switch to month or year
 - **Color naming** — 31,000+ evocative color names, and one short line for every palette
-- **Names and collections** — name a week; make a palette for any dates or one folder, such as a trip
+- **Names** — call a week, a month or a year what it was
 - **Browse by color** — find weeks by hue, by text, or by picking any color
 - **Insights and a year recap** — month by month, warm and cool, brightest and quietest weeks
 - **Share** — story or square cards you can pare down; copy the color names as text

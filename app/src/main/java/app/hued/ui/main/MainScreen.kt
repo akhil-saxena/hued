@@ -4,11 +4,8 @@ import app.hued.ui.components.WideContentMaxWidth
 import app.hued.ui.components.ContentMaxWidth
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import app.hued.ui.collections.CollectionQuery
-import app.hued.ui.collections.CollectionsViewModel
 import app.hued.ui.share.ShareOverlay
 import androidx.compose.runtime.LaunchedEffect
-import app.hued.ui.collections.NewCollectionScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -44,20 +41,6 @@ import app.hued.ui.settings.SettingsScreen
 // lists of settings and forms, and stay in one readable column.
 private val WideScreens = setOf(Screen.HOME, Screen.BROWSE, Screen.INSIGHTS)
 
-// A half-made collection survives the phone being turned: its dates, folder and name.
-private val NewCollectionSaver = listSaver<Pair<CollectionQuery, String>?, Any?>(
-    save = { draft ->
-        if (draft == null) emptyList() else listOf(draft.first.startDay, draft.first.endDay, draft.first.folderPath, draft.second)
-    },
-    restore = { saved ->
-        if (saved.size < 4) {
-            null
-        } else {
-            CollectionQuery(saved[0] as Long?, saved[1] as Long?, saved[2] as String?) to (saved[3] as? String).orEmpty()
-        }
-    },
-)
-
 @Composable
 fun MainScreen(
     accessActions: PhotoAccessActions,
@@ -84,38 +67,6 @@ fun MainScreen(
     // The year the recap is showing.
     var recapYear by rememberSaveable { mutableStateOf<Int?>(null) }
     val openPhotoAccess = { open(Screen.PHOTO_ACCESS) }
-    // Collections: shown on home as a fourth tab, and made from several places.
-    val collectionsViewModel: CollectionsViewModel = hiltViewModel()
-    val collections by collectionsViewModel.state.collectAsStateWithLifecycle()
-    // Whether home is on the collections tab. Saved as two flags; the rules are in
-    // CollectionsTabChoice.
-    var tabChosen by rememberSaveable { mutableStateOf(false) }
-    var tabAwaitingSaved by rememberSaveable { mutableStateOf(false) }
-    val tabChoice = CollectionsTabChoice(tabChosen, tabAwaitingSaved)
-    val setTabChoice = { choice: CollectionsTabChoice ->
-        tabChosen = choice.chosen
-        tabAwaitingSaved = choice.awaitingSaved
-    }
-    // Collections come and go: go to the tab once a saved one appears, and fall back to the
-    // year when the last one is deleted while its tab is showing.
-    LaunchedEffect(tabChoice, collections.loaded, collections.collections.size) {
-        val next = tabChoice.given(collections.loaded, collections.collections.size)
-        if (next != tabChoice) {
-            if (tabChoice.fellBack(next)) viewModel.onEvent(MainEvent.SelectPeriod(TimePeriod.YEAR))
-            setTabChoice(next)
-        }
-    }
-    // The form for a new collection, opened from home: what it starts with,
-    // and the screen to go back to.
-    var newCollection by rememberSaveable(stateSaver = NewCollectionSaver) {
-        mutableStateOf<Pair<CollectionQuery, String>?>(null)
-    }
-    val startCollection = { query: CollectionQuery, name: String ->
-        newCollection = query to name
-        open(Screen.NEW_COLLECTION)
-    }
-    var sharingCollection by remember { mutableStateOf<PeriodPaletteUi?>(null) }
-
     // A colour handed to browse by "find weeks" on a colour sheet.
     var browseColor by rememberSaveable { mutableStateOf<String?>(null) }
     val findColor = { hex: String ->
@@ -137,7 +88,7 @@ fun MainScreen(
     }
 
     // System back is one step up, from anywhere but home. Screens with steps of their own (a
-    // settings section, the collection form) are drawn later and so are asked first.
+    // settings section) are drawn later and so are asked first.
     BackHandler(enabled = screen != Screen.HOME, onBack = up)
 
     AnimatedContent(
@@ -173,13 +124,6 @@ fun MainScreen(
                 onOpenInsights = { open(Screen.INSIGHTS) },
                 onOpenSettings = { open(Screen.SETTINGS) },
                 onOpenPhotoAccess = openPhotoAccess,
-                collections = collections,
-                onCollectionsTab = tabChosen,
-                onShowCollectionsTab = { setTabChoice(tabChoice.select(it)) },
-                onNewCollection = startCollection,
-                onOpenCollectionColor = collectionsViewModel::openColor,
-                onShareCollection = { sharingCollection = it },
-                onDeleteCollection = collectionsViewModel::delete,
                 onOpenRecap = openRecap,
             )
             Screen.BROWSE -> BrowseScreen(
@@ -197,17 +141,6 @@ fun MainScreen(
                 onClose = up,
                 initialColorHex = browseColor,
                 onColorTaken = { browseColor = null },
-            )
-            Screen.NEW_COLLECTION -> NewCollectionScreen(
-                startWith = newCollection?.first ?: CollectionQuery(),
-                startName = newCollection?.second.orEmpty(),
-                onClose = up,
-                // A collection just made is the thing to look at next: home, on its tab.
-                onSaved = {
-                    setTabChoice(tabChoice.saved())
-                    stack = NavStack.home()
-                },
-                viewModel = collectionsViewModel,
             )
             Screen.INSIGHTS -> InsightsScreen(onClose = up, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
@@ -246,23 +179,6 @@ fun MainScreen(
         }
         }
         }
-    }
-
-    // The colour sheet and the share overlay for a collection shown on the home tab.
-    if (screen == Screen.HOME) {
-        collections.colorSheet?.let { sheet ->
-            ColorSheet(
-                sheet = sheet,
-                onDismiss = collectionsViewModel::closeColor,
-                onFind = {
-                    collectionsViewModel.closeColor()
-                    findColor(sheet.hex)
-                },
-            )
-        }
-    }
-    sharingCollection?.let { palette ->
-        ShareOverlay(palette = palette, period = TimePeriod.MONTH, isCurrent = false, onDismiss = { sharingCollection = null })
     }
 
     state.colorSheet?.let { sheet ->
