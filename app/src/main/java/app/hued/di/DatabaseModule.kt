@@ -1,5 +1,7 @@
 package app.hued.di
 
+import app.hued.data.local.dao.CollectionDao
+import app.hued.data.local.dao.PeriodNameDao
 import android.content.Context
 import androidx.room.Room
 import app.hued.data.local.HuedDatabase
@@ -42,4 +44,10 @@ object DatabaseModule {
 
     @Provides
     fun provideExcludedFolderDao(db: HuedDatabase): ExcludedFolderDao = db.excludedFolderDao()
+
+    @Provides
+    fun providePeriodNameDao(db: HuedDatabase): PeriodNameDao = db.periodNameDao()
+
+    @Provides
+    fun provideCollectionDao(db: HuedDatabase): CollectionDao = db.collectionDao()
 }

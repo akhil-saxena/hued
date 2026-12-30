@@ -31,6 +31,18 @@ interface PaletteResultDao {
     @Query("SELECT folderPath, COUNT(*) as photoCount FROM PaletteResult GROUP BY folderPath ORDER BY photoCount DESC")
     suspend fun getFolderCounts(): List<FolderCount>
 
+    @Query(
+        "SELECT * FROM PaletteResult WHERE timestamp >= :startTimestamp AND timestamp < :endTimestamp " +
+            "AND (:folderPath IS NULL OR folderPath = :folderPath) ORDER BY timestamp DESC",
+    )
+    suspend fun getResultsIn(startTimestamp: Long, endTimestamp: Long, folderPath: String?): List<PaletteResultEntity>
+
+    @Query("SELECT * FROM PaletteResult")
+    suspend fun getAll(): List<PaletteResultEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(results: List<PaletteResultEntity>)
+
     @Query("SELECT imageUri FROM PaletteResult")
     suspend fun getAllImageUris(): List<String>
 

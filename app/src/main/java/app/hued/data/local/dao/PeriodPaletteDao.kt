@@ -43,6 +43,9 @@ interface PeriodPaletteDao {
     @Query("DELETE FROM PeriodPalette WHERE periodType = :type AND startDate = :startDate")
     suspend fun deleteForPeriod(type: String, startDate: Long)
 
+    @Query("SELECT * FROM PeriodPalette")
+    suspend fun getAll(): List<PeriodPaletteEntity>
+
     @Query("DELETE FROM PeriodPalette")
     suspend fun deleteAll()
 }

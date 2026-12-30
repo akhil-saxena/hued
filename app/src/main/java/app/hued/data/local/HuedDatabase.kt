@@ -1,5 +1,9 @@
 package app.hued.data.local
 
+import app.hued.data.local.dao.CollectionDao
+import app.hued.data.local.dao.PeriodNameDao
+import app.hued.data.local.entity.CollectionEntity
+import app.hued.data.local.entity.PeriodNameEntity
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -20,8 +24,10 @@ import app.hued.data.local.entity.ProcessingCheckpointEntity
         PeriodPaletteEntity::class,
         ProcessingCheckpointEntity::class,
         ExcludedFolderEntity::class,
+        PeriodNameEntity::class,
+        CollectionEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -69,11 +75,31 @@ abstract class HuedDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        // Kept as constants so a unit test can hold them against the exported schema.
+        const val CREATE_PERIOD_NAME =
+            "CREATE TABLE IF NOT EXISTS `PeriodName` (`periodType` TEXT NOT NULL, `startDate` INTEGER NOT NULL, " +
+                "`name` TEXT NOT NULL, PRIMARY KEY(`periodType`, `startDate`))"
+        const val CREATE_COLLECTION =
+            "CREATE TABLE IF NOT EXISTS `Collection` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `startDate` INTEGER, `endDate` INTEGER, `folderPath` TEXT, " +
+                "`createdAt` INTEGER NOT NULL)"
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Two new tables — names for periods, and saved collections. Nothing existing is
+                // touched, so every palette and every photo's colours carry over as they are.
+                db.execSQL(CREATE_PERIOD_NAME)
+                db.execSQL(CREATE_COLLECTION)
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 
     abstract fun paletteResultDao(): PaletteResultDao
     abstract fun periodPaletteDao(): PeriodPaletteDao
     abstract fun processingCheckpointDao(): ProcessingCheckpointDao
     abstract fun excludedFolderDao(): ExcludedFolderDao
+    abstract fun periodNameDao(): PeriodNameDao
+    abstract fun collectionDao(): CollectionDao
 }

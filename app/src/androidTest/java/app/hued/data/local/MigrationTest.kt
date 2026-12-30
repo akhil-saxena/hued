@@ -103,4 +103,33 @@ class MigrationTest {
             assertEquals("duplicate rows should be collapsed to one", 1, c.getInt(0))
         }
     }
+
+    @Test
+    fun migrate5To6_addsNamesAndCollectionsAndKeepsEverything() {
+        helper.createDatabase(TEST_DB, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO PeriodPalette " +
+                    "(periodType, startDate, endDate, colors, photoCount, dominantColor, poeticDescription, colorWeights) " +
+                    "VALUES ('WEEK', 20000, 20007, '[\"#CB6D51\"]', 12, '#CB6D51', 'dust and gold', '[1.0]')",
+            )
+            db.execSQL(
+                "INSERT INTO PaletteResult (imageUri, timestamp, colors, folderPath) " +
+                    "VALUES ('content://media/1', 1700000000000, '[\"#CB6D51\"]', '/DCIM/Camera')",
+            )
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 6, true, HuedDatabase.MIGRATION_5_6)
+
+        db.query("SELECT COUNT(*) FROM PeriodPalette").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1, c.getInt(0))
+        }
+        db.query("SELECT COUNT(*) FROM PaletteResult").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1, c.getInt(0))
+        }
+        // The new tables exist and take rows.
+        db.execSQL("INSERT INTO PeriodName (periodType, startDate, name) VALUES ('WEEK', 20000, 'lisbon')")
+        db.execSQL("INSERT INTO Collection (name, startDate, endDate, folderPath, createdAt) VALUES ('trip', 20000, 20010, NULL, 1)")
+    }
 }
