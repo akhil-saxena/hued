@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import app.hued.processing.FolderPath
 
 /** A period, as the key a name is kept under. */
 data class PeriodKey(val type: TimePeriod, val startEpochDay: Long)
@@ -48,7 +49,7 @@ class LibraryRepository @Inject constructor(
 
     /** The photos already read that fall inside a stretch of time and, optionally, one folder. */
     suspend fun results(startMillis: Long, endMillis: Long, folderPath: String?): List<PaletteResultEntity> =
-        paletteResultDao.getResultsIn(startMillis, endMillis, folderPath)
+        paletteResultDao.getResultsIn(startMillis, endMillis, folderPath?.let(FolderPath::relative))
 
     companion object {
         const val MAX_NAME_LENGTH = 40

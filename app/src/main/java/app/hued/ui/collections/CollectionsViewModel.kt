@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -54,10 +55,13 @@ data class CollectionsUiState(
     val colorSheet: ColorSheetUi? = null,
 )
 
+private const val PHOTOS_SETTLE_MILLIS = 1000L
+
 /**
  * Collections are built from the colours already read out of each photo — no photo is opened
  * again — so making or opening one is quick, and it stays right as photos arrive or go.
  */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @HiltViewModel
 class CollectionsViewModel @Inject constructor(
     private val library: LibraryRepository,
@@ -79,9 +83,13 @@ class CollectionsViewModel @Inject constructor(
             _state.update { it.copy(folders = folders) }
         }
         viewModelScope.launch {
-            // Worked out again when the number of colours changes.
+            // Worked out again when the number of colours changes, and when photos have been read or
+            // dropped: once it settles, not after every handful of a long read.
             val depth = settings.settingsFlow.map { it.paletteDepth }.distinctUntilChanged()
-            combine(library.collections, depth) { saved, _ -> saved }.collectLatest { saved ->
+            var first = true
+            val photos = paletteRepository.getTotalResultCount().distinctUntilChanged()
+                .debounce { if (first) 0L.also { first = false } else PHOTOS_SETTLE_MILLIS }
+            combine(library.collections, depth, photos) { saved, _, _ -> saved }.collectLatest { saved ->
                 // They are all there at once, by name, so their tab does not turn up late; each
                 // one's colours follow as they are worked out.
                 val before = _state.value.collections.associateBy { it.id }

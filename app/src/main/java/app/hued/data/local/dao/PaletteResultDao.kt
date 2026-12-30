@@ -31,9 +31,14 @@ interface PaletteResultDao {
     @Query("SELECT folderPath, COUNT(*) as photoCount FROM PaletteResult GROUP BY folderPath ORDER BY photoCount DESC")
     suspend fun getFolderCounts(): List<FolderCount>
 
+    /** [folderPath] within its storage; it is found under either spelling (see FolderPath). */
     @Query(
         "SELECT * FROM PaletteResult WHERE timestamp >= :startTimestamp AND timestamp < :endTimestamp " +
-            "AND (:folderPath IS NULL OR folderPath = :folderPath) ORDER BY timestamp DESC",
+            "AND (:folderPath IS NULL OR folderPath = :folderPath " +
+            "OR folderPath = '/storage/emulated/0/' || :folderPath " +
+            // A card: "/storage/1234-ABCD/", nineteen characters, then the path.
+            "OR (folderPath LIKE '/storage/____-____/%' AND substr(folderPath, 20) = :folderPath)) " +
+            "ORDER BY timestamp DESC",
     )
     suspend fun getResultsIn(startTimestamp: Long, endTimestamp: Long, folderPath: String?): List<PaletteResultEntity>
 

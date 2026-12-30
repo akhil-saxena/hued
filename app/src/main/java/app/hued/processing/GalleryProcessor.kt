@@ -415,4 +415,4 @@ object PhotoPruning {
 
 /** A photo counts unless its folder has been left out. */
 fun ImageReference.isWanted(excludedFolders: List<String>): Boolean =
-    excludedFolders.none { folderPath.contains(it, ignoreCase = true) }
+    excludedFolders.none { FolderPath.covers(it, folderPath) }

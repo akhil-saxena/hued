@@ -3,6 +3,7 @@ package app.hued.ui.main
 import androidx.core.net.toUri
 import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PeriodKey
+import app.hued.processing.FolderPath
 import app.hued.ui.insights.InsightsMath
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -244,7 +245,7 @@ class MainViewModel @Inject constructor(
                         // Remove both the full path AND any default exclusion that matches
                         paletteRepository.removeExcludedFolder(event.path)
                         val excludedPaths = paletteRepository.getExcludedFolders()
-                        excludedPaths.filter { event.path.contains(it, ignoreCase = true) }
+                        excludedPaths.filter { FolderPath.covers(it, event.path) }
                             .forEach { paletteRepository.removeExcludedFolder(it) }
                     } else {
                         paletteRepository.addExcludedFolder(event.path)
@@ -329,7 +330,7 @@ class MainViewModel @Inject constructor(
                 path = folder.path,
                 displayName = folder.path.substringAfterLast("/").ifEmpty { folder.path },
                 photoCount = folder.imageCount,
-                isIncluded = excludedPaths.none { folder.path.contains(it, ignoreCase = true) },
+                isIncluded = excludedPaths.none { FolderPath.covers(it, folder.path) },
             )
         }
         _localState.update { it.copy(grantedFolders = granted, folders = folderStates) }
