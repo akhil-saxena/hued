@@ -1,5 +1,6 @@
 package app.hued.ui.onboarding
 
+import app.hued.ui.theme.Wordmark
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.verticalScroll
@@ -188,12 +189,7 @@ fun OnboardingScreen(
             ) { skipped = true }
             .padding(horizontal = HuedSpacing.screen),
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 20.dp),
-        )
+        Wordmark(modifier = Modifier.padding(top = 20.dp))
 
         // Centred when there is room; scrolls when there isn't (short or split screens).
         BoxWithConstraints(modifier = Modifier.weight(1f)) {

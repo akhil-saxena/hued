@@ -1,5 +1,9 @@
 package app.hued.widget
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import app.hued.ui.theme.WordmarkSpec
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -157,10 +161,16 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
                 style = TextStyle(color = ColorProvider(footerText), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 modifier = GlanceModifier.defaultWeight(),
             )
-            Text(
-                text = LocalContext.current.getString(R.string.app_name),
-                maxLines = 1,
-                style = TextStyle(color = ColorProvider(footerText), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            // Widgets cannot use the app's typeface, so the mark is drawn as a picture of itself.
+            val context = LocalContext.current
+            val mark = WordmarkSpec.bitmap(
+                context,
+                sizePx = 15f * context.resources.displayMetrics.scaledDensity,
+                color = footerText.toArgb(),
+            )
+            Image(
+                provider = ImageProvider(mark),
+                contentDescription = WordmarkSpec.TEXT,
             )
         }
     }

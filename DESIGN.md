@@ -30,7 +30,7 @@ One family, Outfit, in two working weights. Tokens live in `ui/theme/Type.kt`.
 |---|---|---|---|
 | Display | `displaySmall` | 30sp Light | period titles ("10–16 August"), big statements |
 | Display | `headlineMedium` | 24sp Light | colour names on colour |
-| Title | `titleLarge` | 20sp Light | the wordmark, screen titles |
+| Title | `titleLarge` | 20sp Regular | screen titles |
 | Title | `titleMedium` | 17sp Regular | card and dialog titles |
 | Body | `bodyLarge` | 16sp Regular | running copy, empty states |
 | Body | `bodyMedium` | 15sp Regular | row titles, button labels, values |
@@ -41,10 +41,20 @@ One family, Outfit, in two working weights. Tokens live in `ui/theme/Type.kt`.
 Rules:
 
 - **Nothing a person reads is smaller than 13sp.**
-- **Light is a display weight**: 20sp and up, primary ink only. Anything smaller is Regular.
+- **Light is a display weight**: 24sp and up, primary ink only. Anything smaller is Regular.
 - Sizes are always `sp`. A container that holds text has a minimum height, never a fixed one, so
   text can grow with the system font size.
 - Italic is reserved for the poetic line under a palette.
+
+## The wordmark
+
+The mark is the word **hued**, lowercase, in Outfit Regular with the typeface's own spacing — no
+tracking, never capitals, never bold or light. That is what the app icon carries.
+
+- It is drawn from one place, `ui/theme/Wordmark.kt`: `Wordmark()` in layouts, `WordmarkSpec` on
+  a canvas (share cards, the year poster) and as a picture for widgets.
+- In primary ink on the canvas; in `inkOn` white over a veil on a widget.
+- Screen titles are the same weight and spacing, so a title and the mark sit together.
 
 ## Colour
 

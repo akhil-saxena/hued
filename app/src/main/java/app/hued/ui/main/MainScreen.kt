@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import app.hued.ui.theme.Wordmark
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
 import app.hued.ui.theme.HuedSpacing
@@ -257,11 +258,7 @@ private fun HomeContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Wordmark()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HeaderIcon(R.drawable.ic_browse, stringResource(R.string.browse), onOpenBrowse)
                 HeaderIcon(R.drawable.ic_insights, stringResource(R.string.insights), onOpenInsights)

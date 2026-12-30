@@ -1,5 +1,7 @@
 package app.hued.ui
 
+import androidx.compose.ui.unit.sp
+import app.hued.ui.theme.Wordmark
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
@@ -155,11 +157,7 @@ private fun SplashScreen() {
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleSmall,
-                color = LocalHuedTextMuted.current,
-            )
+            Wordmark(size = 18.sp, color = LocalHuedTextMuted.current)
             Text(
                 text = stringResource(R.string.version_short, app.hued.BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.labelSmall,

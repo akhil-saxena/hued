@@ -15,7 +15,7 @@ val OutfitFontFamily = FontFamily(
 )
 
 /**
- * Light is kept for display sizes only (20sp and up, always in primary ink). Everything a person
+ * Light is kept for display sizes only (24sp and up, always in primary ink). Everything a person
  * reads as a sentence or a label is Regular and 13sp or larger: Outfit Light is too thin to read
  * comfortably at body sizes, and 12sp is too small for hints that matter. All sizes are sp, so
  * they follow the system font size.
@@ -37,26 +37,17 @@ val HuedTypography = Typography(
         letterSpacing = (-0.3).sp,
         lineHeight = 37.sp,
     ),
-    // Share card wordmark — 18sp Bold
-    headlineSmall = TextStyle(
-        fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        letterSpacing = 6.sp,
-    ),
-    // Wordmark in-app — 20sp Light
+    // Screen titles — 20sp Regular, untracked, so they sit with the wordmark
     titleLarge = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
         fontSize = 20.sp,
-        letterSpacing = 2.sp,
     ),
-    // Footer wordmark / small headings — 16sp Regular
+    // Small headings — 16sp Regular
     titleSmall = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        letterSpacing = 1.5.sp,
     ),
     // Card titles, poetic description expanded — 17sp Regular
     titleMedium = TextStyle(

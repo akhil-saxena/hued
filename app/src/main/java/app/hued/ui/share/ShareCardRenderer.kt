@@ -11,22 +11,17 @@ import app.hued.R
 import app.hued.data.model.TimePeriod
 import app.hued.ui.main.PeriodPaletteUi
 import app.hued.ui.recap.RecapData
+import app.hued.ui.theme.WordmarkSpec
 import androidx.core.graphics.createBitmap
 import kotlin.math.roundToInt
 import androidx.core.graphics.withSave
 
 /**
- * Share card renderer that matches the in-app Compose typography exactly.
+ * Draws share cards on an Android canvas, in the app's own type and inks (see DESIGN.md).
  *
- * Scale mapping: app is ~360dp wide, card is 1080px → 3× scale.
- * Every sp/dp value from Type.kt is multiplied by 3 to get px.
- *
- * App typography reference (Type.kt):
- *   labelSmall  → Light  10sp  ls 0.3sp   → 30px  ls 0.03em
- *   displaySmall → Light  28sp  ls -0.5sp  → 84px  ls -0.018em
- *   bodySmall   → Light  10sp  ls 1.0sp   → 30px  ls 0.1em
- *   headlineSmall → Bold  16sp  ls 6.0sp   → 48px  ls 0.375em
- *   bodyMedium  → Normal 12sp  ls 0.2sp   → 36px  ls 0.017em
+ * Scale: the app is about 360dp wide and a card is 1080px, so every dp/sp value is multiplied by
+ * 3. Small text is Outfit Regular, never Light, and a little larger than its on-screen
+ * counterpart, because a card is usually looked at smaller than it was drawn.
  */
 /** The shapes a palette can be exported in. */
 enum class ShareFormat(@androidx.annotation.StringRes val labelRes: Int) {
@@ -50,17 +45,16 @@ object ShareCardRenderer {
     private const val STRIP_RADIUS = 4f * S     // 12px — matches app's 4dp corner radius
 
     // Typography — exact 3× of Type.kt values
-    private const val LABEL_SIZE = 10f * S      // 30px — labelSmall
-    private const val LABEL_LS = 0.03f          // 0.3sp / 10sp in em
+    private const val LABEL_SIZE = 12f * S      // 36px — labels and colour names
+    private const val LABEL_LS = 0.02f
 
     private const val DISPLAY_SIZE = 28f * S    // 84px — displaySmall
     private const val DISPLAY_LS = -0.018f      // -0.5sp / 28sp in em
 
-    private const val BODY_SIZE = 10f * S       // 30px — bodySmall
-    private const val BODY_LS = 0.1f            // 1.0sp / 10sp in em
+    private const val BODY_SIZE = 12f * S       // 36px — the line under the strip
+    private const val BODY_LS = 0.02f
 
-    private const val WORDMARK_SIZE = 16f * S   // 48px — headlineSmall
-    private const val WORDMARK_LS = 0.375f      // 6.0sp / 16sp in em
+    private const val WORDMARK_SIZE = 20f * S   // 60px — the wordmark, as in the app's top bar
 
     private const val YEAR_HERO_SIZE = 42f * S  // 126px — larger than displaySmall for year hero
     private const val YEAR_HERO_LS = -0.012f
@@ -76,13 +70,13 @@ object ShareCardRenderer {
 
     private val LIGHT_INK = Ink(
         text = android.graphics.Color.rgb(0x2A, 0x28, 0x26),   // HuedTextPrimary
-        muted = android.graphics.Color.rgb(0x50, 0x4E, 0x4C),  // HuedTextMutedResting
-        faint = android.graphics.Color.rgb(0x6E, 0x6B, 0x68),  // HuedTextFaint
+        muted = android.graphics.Color.rgb(0x4A, 0x48, 0x46),  // HuedTextMutedResting
+        faint = android.graphics.Color.rgb(0x5F, 0x5C, 0x59),  // HuedTextFaint
     )
     private val DARK_INK = Ink(
         text = android.graphics.Color.rgb(0xED, 0xEB, 0xE8),   // HuedTextPrimaryDark
-        muted = android.graphics.Color.rgb(0x9C, 0x98, 0x93),  // HuedTextMutedDark
-        faint = android.graphics.Color.rgb(0x8A, 0x86, 0x80),  // HuedTextFaintDark
+        muted = android.graphics.Color.rgb(0xB8, 0xB4, 0xAE),  // HuedTextMutedDark
+        faint = android.graphics.Color.rgb(0xA5, 0xA1, 0x9B),  // HuedTextFaintDark
     )
 
     fun renderBitmap(
@@ -157,7 +151,7 @@ object ShareCardRenderer {
         y = stripY + stripH + 14f * S + BODY_SIZE
         canvas.drawText("\u201c${palette.poeticDescription}\u201d", cx, y, paint)
 
-        drawWordmark(canvas, fonts, W)
+        drawWordmark(context, canvas, fonts, W)
         return bitmap
     }
 
@@ -212,8 +206,8 @@ object ShareCardRenderer {
 
         when (period) {
             TimePeriod.WEEK, TimePeriod.MONTH ->
-                drawWeekMonthStory(canvas, palette, period, isCurrent, fonts)
-            TimePeriod.YEAR -> drawYearStory(canvas, palette, fonts)
+                drawWeekMonthStory(context, canvas, palette, period, isCurrent, fonts)
+            TimePeriod.YEAR -> drawYearStory(context, canvas, palette, fonts)
         }
 
         return bitmap
@@ -303,7 +297,7 @@ object ShareCardRenderer {
         )
         drawTopColorSwatches(canvas, yearPalette, NAMED_COLORS, cx, y + 12f * S, fonts)
 
-        drawWordmark(canvas, fonts)
+        drawWordmark(context, canvas, fonts)
         return bitmap
     }
 
@@ -313,9 +307,10 @@ object ShareCardRenderer {
     //   big date (displaySmall Light)
     //   palette strip
     //   poetic (bodySmall Light italic)
-    //   HUED wordmark at bottom
+    //   wordmark at bottom
 
     private fun drawWeekMonthStory(
+        context: Context,
         canvas: Canvas,
         palette: PeriodPaletteUi,
         period: TimePeriod,
@@ -373,7 +368,7 @@ object ShareCardRenderer {
         y += gap3
         y = drawTopColorSwatches(canvas, palette, NAMED_COLORS, cx, y, fonts)
 
-        drawWordmark(canvas, fonts)
+        drawWordmark(context, canvas, fonts)
     }
 
     // ── D1: Year Story ──
@@ -382,9 +377,10 @@ object ShareCardRenderer {
     //   tall palette strip
     //   poetic
     //   stats (image count)
-    //   HUED wordmark at bottom
+    //   wordmark at bottom
 
     private fun drawYearStory(
+        context: Context,
         canvas: Canvas,
         palette: PeriodPaletteUi,
         fonts: Fonts,
@@ -434,7 +430,7 @@ object ShareCardRenderer {
             canvas.drawText("${palette.photoCount} photos", cx, y + gap3 + STATS_SIZE, paint)
         }
 
-        drawWordmark(canvas, fonts)
+        drawWordmark(context, canvas, fonts)
     }
 
     /**
@@ -557,15 +553,12 @@ object ShareCardRenderer {
         }
     }
 
-    private fun drawWordmark(canvas: Canvas, fonts: Fonts, canvasHeight: Int = H_STORY) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = fonts.bold
-            textSize = WORDMARK_SIZE
-            color = fonts.ink.text
+    /** The same mark as the app icon and the top bar: lowercase, Outfit Regular, untracked. */
+    private fun drawWordmark(context: Context, canvas: Canvas, fonts: Fonts, canvasHeight: Int = H_STORY) {
+        val paint = WordmarkSpec.paint(context, WORDMARK_SIZE, fonts.ink.text).apply {
             textAlign = Paint.Align.CENTER
-            letterSpacing = WORDMARK_LS
         }
-        canvas.drawText("HUED", W / 2f, canvasHeight - 32f * S, paint)
+        canvas.drawText(WordmarkSpec.TEXT, W / 2f, canvasHeight - 32f * S, paint)
     }
 
     // ── Background ──
