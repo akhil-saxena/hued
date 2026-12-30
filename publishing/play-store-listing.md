@@ -12,7 +12,7 @@ Every photo you take has color in it. Put a week of them together and you get a 
 
 hued shows you that.
 
-Open the app and this week's palette is already there, filling the screen, with each color named right on it. Scroll down for the weeks before. Switch to months, seasons or years to step back.
+Open the app and this week's palette is already there, filling the screen, with each color named right on it. Scroll down for the weeks before. Switch to months or years to step back.
 
 YOUR PHOTOS STAY ON YOUR PHONE
 
@@ -20,7 +20,7 @@ hued can't go online. It has no internet permission, no account, no analytics an
 
 WHAT YOU CAN DO
 
-• See your week, month, season and year as a palette
+• See your week, month and year as a palette
 • Tap a color to see its name, its hex code and the photos it came from
 • Compare this week with the same week last year
 • Look back on a whole year, page by page: the color that led it, a stripe for every week, your brightest and quietest weeks

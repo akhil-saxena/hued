@@ -18,12 +18,11 @@ object PeriodPlanner {
         when (type) {
             TimePeriod.WEEK -> start.plusDays(7)
             TimePeriod.MONTH -> start.plusMonths(1)
-            TimePeriod.SEASON -> start.plusMonths(3)
             TimePeriod.YEAR -> start.plusYears(1)
         },
     )
 
-    /** Every week, month and season that touches this calendar year, and the year itself. */
+    /** Every week and month of this calendar year, and the year itself. */
     fun currentYear(today: LocalDate): Set<PeriodSpan> {
         val yearStart = LocalDate.of(today.year, 1, 1)
         val spans = linkedSetOf<PeriodSpan>()
@@ -38,17 +37,11 @@ object PeriodPlanner {
             spans += span(TimePeriod.MONTH, month)
             month = month.minusMonths(1)
         }
-        // Winter starts in December, so step back until a season ends before January.
-        var season = DateUtils.startOfSeason(today)
-        while (season.plusMonths(3).isAfter(yearStart)) {
-            spans += span(TimePeriod.SEASON, season)
-            season = season.minusMonths(3)
-        }
         spans += span(TimePeriod.YEAR, yearStart)
         return spans
     }
 
-    /** Everything the app keeps palettes for: 52 weeks, 24 months, 12 seasons and 3 years back. */
+    /** Everything the app keeps palettes for: 52 weeks, 24 months and 3 years back. */
     fun everything(today: LocalDate): Set<PeriodSpan> {
         val spans = linkedSetOf<PeriodSpan>()
         spans += currentYear(today)
@@ -62,11 +55,6 @@ object PeriodPlanner {
         repeat(24) {
             spans += span(TimePeriod.MONTH, month)
             month = month.minusMonths(1)
-        }
-        var season = DateUtils.startOfSeason(today)
-        repeat(12) {
-            spans += span(TimePeriod.SEASON, season)
-            season = season.minusMonths(3)
         }
         var year = LocalDate.of(today.year, 1, 1)
         repeat(3) {

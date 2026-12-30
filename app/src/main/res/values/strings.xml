@@ -36,7 +36,7 @@
     <string name="status_with_count">%1$s  %2$s</string>
     <string name="onboarding_point_reads">It looks at your photos and keeps only the colors.</string>
     <string name="onboarding_point_private">Your photos never leave your phone \u2014 hued can\u2019t even go online.</string>
-    <string name="onboarding_point_rhythm">Every week you get a new palette. Months, seasons and years too.</string>
+    <string name="onboarding_point_rhythm">Every week you get a new palette. Months and years too.</string>
     <string name="open_app_settings">open app settings</string>
     <string name="permission_denied_message">hued can\u2019t see your photos yet, so there\u2019s nothing to show.</string>
     <string name="partial_access_note">made from the photos you picked</string>
@@ -55,7 +55,6 @@
     <!-- Periods -->
     <string name="this_week">this week</string>
     <string name="this_month">this month</string>
-    <string name="this_season">this season</string>
     <string name="this_year">this year</string>
     <string name="most_recent">most recent</string>
     <string name="earlier">earlier</string>
@@ -116,7 +115,6 @@
     <!-- Delight moments (period word substituted) -->
     <string name="period_week">week</string>
     <string name="period_month">month</string>
-    <string name="period_season">season</string>
     <string name="period_year">year</string>
     <string name="delight_new_year">a brand new year</string>
     <string name="delight_monochrome">a one-color %s</string>

@@ -166,7 +166,6 @@ class MainViewModel @Inject constructor(
                 )
             }
 
-            if (accessManager.state.value.canRead) backfillSeasons()
         }
         // Load favorite color + detect patterns
         viewModelScope.launch {
@@ -377,35 +376,6 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Installs from before the season view have photos read but no season palettes. Build them
-     * once from what is already stored, so the season tab is not empty until the next full re-read.
-     */
-    private suspend fun backfillSeasons() = withContext(Dispatchers.Default) {
-        try {
-            if (paletteRepository.getAllPalettes(TimePeriod.SEASON).first().isNotEmpty()) return@withContext
-            val oldestMonth = paletteRepository.getAllPalettes(TimePeriod.MONTH).first()
-                .minOfOrNull { it.startDate } ?: return@withContext
-            val depth = settingsStore.getCurrent().paletteDepth
-            val zone = java.time.ZoneId.systemDefault()
-            val last = DateUtils.startOfSeason(LocalDate.now())
-            var start = DateUtils.startOfSeason(LocalDate.ofEpochDay(oldestMonth))
-            while (!start.isAfter(last)) {
-                val end = start.plusMonths(3)
-                val results = paletteRepository.getResultsForPeriod(
-                    start.atStartOfDay(zone).toInstant().toEpochMilli(),
-                    end.atStartOfDay(zone).toInstant().toEpochMilli(),
-                )
-                if (results.isNotEmpty()) {
-                    paletteRepository.savePalette(colorAggregator.aggregate(results, TimePeriod.SEASON, start, end, depth))
-                }
-                start = end
-            }
-        } catch (e: Exception) {
-            android.util.Log.w("MainViewModel", "Season backfill failed", e)
-        }
-    }
-
     /** Recompute the streak count and the "a year ago" palettes for the week and the month. */
     private suspend fun recomputeExtras() {
         val today = LocalDate.now()
@@ -415,7 +385,6 @@ class MainViewModel @Inject constructor(
         val yearAgo = buildMap {
             yearAgoPalette(TimePeriod.WEEK, DateUtils.startOfWeek(today).minusWeeks(52))?.let { put(TimePeriod.WEEK, it) }
             yearAgoPalette(TimePeriod.MONTH, DateUtils.startOfMonth(today).minusYears(1))?.let { put(TimePeriod.MONTH, it) }
-            yearAgoPalette(TimePeriod.SEASON, DateUtils.startOfSeason(today).minusYears(1))?.let { put(TimePeriod.SEASON, it) }
         }
 
         _localState.update { it.copy(streakWeeks = streak, yearAgo = yearAgo) }
@@ -558,7 +527,6 @@ class MainViewModel @Inject constructor(
     private fun periodWord(period: TimePeriod): String = when (period) {
         TimePeriod.WEEK -> context.getString(R.string.period_week)
         TimePeriod.MONTH -> context.getString(R.string.period_month)
-        TimePeriod.SEASON -> context.getString(R.string.period_season)
         TimePeriod.YEAR -> context.getString(R.string.period_year)
     }
 }

@@ -5,7 +5,7 @@ disagree, one of them is wrong and gets fixed.
 
 ## What it is for
 
-hued shows you the colours of your own life: a palette for each week, month, season and year,
+hued shows you the colours of your own life: a palette for each week, month and year,
 drawn from the photos you take. It is something to glance at and feel, not something to operate.
 
 ## The feeling

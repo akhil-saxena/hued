@@ -176,8 +176,8 @@ class GalleryProcessorTest {
 
         assertEquals(listOf("content://photos/new1", "content://photos/new2"), readUris)
         assertEquals(3, weekPalette(today)?.photoCount)
-        // This week, month, season and year — not the hundred-odd periods of a full rebuild.
-        assertEquals(4, aggregated.size)
+        // This week, month and year — not the eighty-odd periods of a full rebuild.
+        assertEquals(3, aggregated.size)
         assertEquals(1, surfaceRefreshes)
     }
 

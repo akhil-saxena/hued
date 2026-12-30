@@ -433,7 +433,6 @@ private fun Hero(
         when (state.activePeriod) {
             TimePeriod.WEEK -> stringResource(R.string.this_week)
             TimePeriod.MONTH -> stringResource(R.string.this_month)
-            TimePeriod.SEASON -> stringResource(R.string.this_season)
             TimePeriod.YEAR -> stringResource(R.string.this_year)
         }
     } else {
@@ -589,7 +588,6 @@ private fun YearAgo(
         when (period) {
             TimePeriod.WEEK -> R.string.period_week
             TimePeriod.MONTH -> R.string.period_month
-            TimePeriod.SEASON -> R.string.period_season
             TimePeriod.YEAR -> R.string.period_year
         },
     )

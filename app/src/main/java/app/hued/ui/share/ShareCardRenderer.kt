@@ -100,11 +100,11 @@ object ShareCardRenderer {
     }
 
     /**
-     * The small line above the title and the title itself. Months and seasons put their name big
-     * and their year small ("Summer" / "2026"); weeks and years are one big label.
+     * The small line above the title and the title itself. Months put their name big and their
+     * year small ("August" / "2026"); weeks and years are one big label.
      */
     private fun cardLabels(palette: PeriodPaletteUi, period: TimePeriod, isCurrent: Boolean): Pair<String, String> {
-        if (period == TimePeriod.MONTH || period == TimePeriod.SEASON) {
+        if (period == TimePeriod.MONTH) {
             val parts = palette.periodLabel.split(" ", limit = 2)
             if (parts.size == 2) return parts[1] to parts[0].replaceFirstChar { it.uppercase() }
         }
@@ -211,7 +211,7 @@ object ShareCardRenderer {
         val fonts = loadFonts(context, if (dark) DARK_INK else LIGHT_INK)
 
         when (period) {
-            TimePeriod.WEEK, TimePeriod.MONTH, TimePeriod.SEASON ->
+            TimePeriod.WEEK, TimePeriod.MONTH ->
                 drawWeekMonthStory(canvas, palette, period, isCurrent, fonts)
             TimePeriod.YEAR -> drawYearStory(canvas, palette, fonts)
         }

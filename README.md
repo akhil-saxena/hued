@@ -2,7 +2,7 @@
 
 **your life in color**
 
-hued is a privacy-first Android app that extracts dominant color palettes from your photo gallery, organized by time period — week, month, season, or year — and presents them as beautiful, shareable visual summaries.
+hued is a privacy-first Android app that extracts dominant color palettes from your photo gallery, organized by time period — week, month, or year — and presents them as beautiful, shareable visual summaries.
 
 Every photo you take carries color. Over weeks and months, those colors tell a story you've never seen: muted greys through a quiet winter, vibrant greens from a trip to the coast, warm amber from evenings spent indoors. hued reveals that story.
 
@@ -17,7 +17,7 @@ All processing happens on-device. Your photos never leave your phone.
 - **Delight moments** — monochrome month acknowledgments, harmony detection, streaks, Year in Color
 - **Share cards** — beautiful, social-native images generated in one tap
 - **Home screen widget** — current weekly palette always visible
-- **Time views** — switch between week, month, season, and year
+- **Time views** — switch between week, month and year
 - **Privacy first** — no network permission, no analytics, no cloud processing
 
 ## Tech Stack
