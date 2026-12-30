@@ -1,54 +1,79 @@
-# hued
+<p align="center"><img src="publishing/icon-512.png" width="96" alt=""></p>
 
-**your life in color**
+<h1 align="center">hued</h1>
 
-hued is a privacy-first Android app that extracts dominant color palettes from your photo gallery, organized by time period — week, month, or year — and presents them as beautiful, shareable visual summaries.
+<p align="center">your life in color</p>
 
-Every photo you take carries color. Over weeks and months, those colors tell a story you've never seen: muted greys through a quiet winter, vibrant greens from a trip to the coast, warm amber from evenings spent indoors. hued reveals that story.
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=app.hued">Google Play</a> ·
+  <a href="https://github.com/akhil-saxena/hued/releases/latest">Download</a> ·
+  <a href="DESIGN.md">Design</a> ·
+  <a href="https://hued--your-life-in-color.web.app/privacy">Privacy</a>
+</p>
 
-All processing happens on-device. Your photos never leave your phone.
+<p align="center">
+  <a href="https://github.com/akhil-saxena/hued/actions/workflows/ci.yml"><img src="https://github.com/akhil-saxena/hued/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build status"></a>
+</p>
 
-## Features
+<p align="center">
+  <img src="publishing/screenshots/phone/1-week.png" width="23%" alt="This week's palette, with each color named">
+  <img src="publishing/screenshots/phone/3-stripes.png" width="23%" alt="A year as one stripe a week">
+  <img src="publishing/screenshots/phone/4-months.png" width="23%" alt="A year month by month">
+  <img src="publishing/screenshots/phone/8-dark.png" width="23%" alt="Dark theme">
+</p>
 
-- **Instant palette on launch** — this week's palette, zero taps; switch to month or year
-- **Color naming** — 31,000+ evocative color names, and one short line for every palette
-- **Browse by color** — find weeks by hue, by text, or by picking any color
-- **Insights and a year recap** — month by month, warm and cool, brightest and quietest weeks
-- **Share** — story or square cards you can pare down; copy the color names as text
-- **Wallpaper** — follows your week, on home, lock or both, in five hard-edged styles
-- **Widgets** — week, month, year so far, one color; each can be set up
-- **Notes** — optional, when a week, a month or a year is ready
-- **Privacy first** — no network permission, no analytics; access is granted in Android's own pickers
+hued is an Android app that turns the photos you take into palettes: one for each week, month and year. A quiet winter goes grey, a trip away goes green, and you can see it at a glance.
 
-## Tech Stack
+It has no internet permission. Your photos never leave your phone.
 
-- Kotlin + Jetpack Compose
-- Material 3 (heavily customized — the palette IS the theme)
-- Room (local palette cache)
-- Hilt (dependency injection)
-- WorkManager (new-photo watch + weekly notification)
-- Android Palette API (on-device color extraction)
-- Glance (home screen widget)
+## What it does
 
-## Design
+- **Palettes.** This week's colors as soon as you open the app, then swipe to month or year.
+- **Names.** Every color gets one, from a list of more than 31,000, and every palette gets one short line.
+- **Browse.** Find weeks by color, by color name or by month.
+- **Year in color.** The color that led it, a stripe for every week, your brightest and softest weeks.
+- **Share.** A story or a square card, with as much or as little on it as you like.
+- **Wallpaper and widgets.** Let your wallpaper follow your week, or keep a palette on your home screen.
+- **Every screen.** Phones, tablets, foldables and Chromebooks, in light and dark.
 
-The design language — type scale, colour roles and contrast rules, spacing, components, motion
-and voice — is written down in [DESIGN.md](DESIGN.md).
+## Build it
 
-- **Font:** Outfit (Light for display sizes, Regular for everything read)
-- **Canvas:** Neutral off-white `#F8F7F5`, dynamically tinted by palette
-- **Philosophy:** design-first app, not an app with design. The palette strip is the interface.
-
-## Building
-
-Open in Android Studio, let Gradle sync, run on device or emulator.
+You need JDK 17 and the Android SDK (API 36). The app runs on Android 7.0 and later.
 
 ```
-./gradlew assembleDebug
+git clone https://github.com/akhil-saxena/hued.git
+cd hued
+./gradlew :app:assembleDebug
 ```
 
-Requires Android SDK with API 36 target. Min SDK 24.
+Debug builds have a "developer tools" page in settings that fills the app with two years of made-up palettes, so you can see it without a photo library.
+
+Run the checks with `./gradlew :app:testDebugUnitTest :app:lintDebug`.
+
+## How it is built
+
+Kotlin and Jetpack Compose, with Room, Hilt, WorkManager and Glance. Colors are read on the device with Android's Palette library. [DESIGN.md](DESIGN.md) describes how the app looks, moves and speaks.
+
+| Folder | What is in it |
+|---|---|
+| `app/` | The app and its tests |
+| `docs/` | The hosted privacy page |
+| `licenses/` | Licenses of the bundled font and color names |
+| `publishing/` | Play Store text, images and release steps |
+
+Inside `app/src/main/java/app/hued`:
+
+| Package | What is in it |
+|---|---|
+| `processing/` | Reading photos and building palettes |
+| `data/` | The database, settings and repositories |
+| `ui/` | Screens, shared components and the theme |
+| `widget/`, `wallpaper/`, `notification/` | What hued shows outside the app |
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/akhil-saxena/hued/issues). For a code change, open an issue first if it is more than a small fix, keep the pull request to one thing, and run the checks before sending it. New screens follow [DESIGN.md](DESIGN.md).
 
 ## License
 
-All rights reserved.
+[MIT](LICENSE). hued bundles the [Outfit](licenses/Outfit-OFL.txt) font (SIL Open Font License) and color names from [meodai/color-names](https://github.com/meodai/color-names) ([MIT](licenses/color-names-MIT.txt)).

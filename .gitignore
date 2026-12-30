@@ -1,24 +1,29 @@
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-/app/build
-/app/release
+# Build output
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+/app/release/
 *.apk
 *.aab
+
+# This machine only
+local.properties
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Signing and service files, never committed
 *.jks
 *.keystore
 keystore.properties
 google-services.json
-.vscode/
+
+# Tools
+.firebase/
+.claude/
 _bmad/
 _bmad-output/
-
-# Firebase CLI deploy cache
-.firebase/
