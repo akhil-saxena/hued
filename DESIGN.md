@@ -95,7 +95,10 @@ Tokens live in `ui/theme/Spacing.kt`.
 
 ## Components
 
-- **Palette strip** (`PaletteStrip`): the hero. Bands may name themselves, upright, in `inkOn`.
+- **Palette strip** (`PaletteStrip`): the hero. Each band carries its colour's name, written up
+  the band in `inkOn`, when every band has room for its own (`BandLabels`). When one does not —
+  many colours, a thin weighted band, a large font — all the names move to a legend under the
+  strip: a small swatch and the name, in muted ink.
 - **Tabs** (`TimePeriodSelector`): week, month, year, and — only once one exists — collections,
   after year. Side by side and upright; the chosen one in primary ink with a hairline under it,
   the others muted. The row scrolls sideways before it cuts a word off. A tab that would be

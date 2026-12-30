@@ -234,6 +234,7 @@ internal fun YearAgo(
         PaletteStrip(
             colors = then.colors,
             height = stripHeight,
+            labelHeight = 168.dp,
             colorNames = then.colorNames,
             cornerRadius = HuedRadius.small,
             bandLabels = if (isOpen) then.colorNames else emptyList(),
@@ -315,6 +316,7 @@ internal fun HistoryRow(
         PaletteStrip(
             colors = palette.colors,
             height = stripHeight,
+            labelHeight = 168.dp,
             colorNames = palette.colorNames,
             colorWeights = palette.colorWeights,
             useWeightedBands = useWeightedBands && isExpanded,

@@ -1,5 +1,17 @@
 package app.hued.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
+import app.hued.R
+import app.hued.ui.theme.LocalHuedTextMuted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -24,7 +36,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -32,12 +43,13 @@ import app.hued.ui.theme.HuedTheme
 import app.hued.ui.theme.inkOn
 
 /**
- * @param bandLabels when given (one per colour), each band carries its label written up the band,
- * so a tall strip names its own colours and needs no separate legend.
+ * @param bandLabels when given (one per colour), the strip names its colours: written up each
+ * band when every band has room for its name, otherwise in a legend under the strip.
+ * @param labelHeight the height to judge that room by, when [height] is being animated toward it.
  * @param onBandClick when given, each band is a button for its own colour.
  * @param onLongClick when given, a long press anywhere on the strip.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PaletteStrip(
     colors: List<Color>,
@@ -48,88 +60,120 @@ fun PaletteStrip(
     colorWeights: List<Float> = emptyList(),
     useWeightedBands: Boolean = false,
     bandLabels: List<String> = emptyList(),
+    labelHeight: Dp = height,
     onBandClick: ((index: Int) -> Unit)? = null,
     onBandClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
 ) {
-    val description = if (colorNames.isNotEmpty()) {
-        "Palette: ${colorNames.joinToString(", ")}"
-    } else {
-        "Palette: ${colors.size} colors"
-    }
-
     if (colors.isEmpty()) return
 
+    val description = if (colorNames.isNotEmpty()) {
+        stringResource(R.string.cd_palette_named, colorNames.joinToString(", "))
+    } else {
+        pluralStringResource(R.plurals.cd_palette_count, colors.size, colors.size)
+    }
     val hasValidWeights = useWeightedBands &&
         colorWeights.size == colors.size &&
         colorWeights.all { it > 0f }
-    val showLabels = bandLabels.size == colors.size
+    val named = bandLabels.size == colors.size
+    val fontScale = LocalDensity.current.fontScale
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(cornerRadius))
-            .semantics { contentDescription = description },
-    ) {
-        colors.forEachIndexed { index, color ->
-            val weight = if (hasValidWeights) colorWeights[index] else 1f
-            BoxWithConstraints(
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        // Names go on the bands only if every band can hold its own; otherwise all of them move
+        // to a legend underneath, so no name is ever squeezed or cut off.
+        val onBands = named && BandLabels.fitOnBands(
+            names = bandLabels,
+            bandWidths = BandLabels.bandWidths(colors.size, if (hasValidWeights) colorWeights else emptyList(), maxWidth.value),
+            stripHeight = labelHeight.value,
+            fontScale = fontScale,
+        )
+        Column {
+            Row(
                 modifier = Modifier
-                    .weight(weight)
-                    .fillMaxHeight()
-                    .background(color)
-                    .then(
-                        if (onBandClick != null || onLongClick != null) {
-                            Modifier.combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClickLabel = onBandClickLabel,
-                                onLongClickLabel = onLongClickLabel,
-                                onLongClick = onLongClick,
-                                onClick = { onBandClick?.invoke(index) },
-                            ).semantics {
-                                colorNames.getOrNull(index)?.let { contentDescription = it }
-                            }
-                        } else {
-                            Modifier
-                        },
-                    ),
-                contentAlignment = Alignment.BottomCenter,
+                    .fillMaxWidth()
+                    .height(height)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .semantics { contentDescription = description },
             ) {
-                // A band narrower than a line of text can't carry a label.
-                if (showLabels && maxWidth >= 20.dp) {
-                    val available = maxHeight - 24.dp
-                    Text(
-                        text = bandLabels[index],
-                        style = MaterialTheme.typography.labelSmall,
-                        color = inkOn(color),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
+                colors.forEachIndexed { index, color ->
+                    val weight = if (hasValidWeights) colorWeights[index] else 1f
+                    Box(
                         modifier = Modifier
-                            .clearAndSetSemantics { }
-                            .padding(bottom = 12.dp)
-                            // Measure the text against the band's height, then swap its
-                            // dimensions so it occupies a column and reads bottom-to-top.
-                            .layout { measurable, constraints ->
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minWidth = 0,
-                                        maxWidth = available.roundToPx().coerceAtLeast(0),
-                                        minHeight = 0,
-                                    ),
-                                )
-                                layout(placeable.height, placeable.width) {
-                                    placeable.place(
-                                        x = -(placeable.width - placeable.height) / 2,
-                                        y = -(placeable.height - placeable.width) / 2,
-                                    )
-                                }
-                            }
-                            .rotate(-90f),
-                    )
+                            .weight(weight)
+                            .fillMaxHeight()
+                            .background(color)
+                            .then(
+                                if (onBandClick != null || onLongClick != null) {
+                                    Modifier.combinedClickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClickLabel = onBandClickLabel,
+                                        onLongClickLabel = onLongClickLabel,
+                                        onLongClick = onLongClick,
+                                        onClick = { onBandClick?.invoke(index) },
+                                    ).semantics {
+                                        colorNames.getOrNull(index)?.let { contentDescription = it }
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        if (onBands) {
+                            Text(
+                                text = bandLabels[index],
+                                style = MaterialTheme.typography.labelSmall,
+                                color = inkOn(color),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .clearAndSetSemantics { }
+                                    .padding(bottom = 12.dp)
+                                    // Measured free of the band's width, then turned: the name
+                                    // runs up the band and reads bottom to top.
+                                    .layout { measurable, constraints ->
+                                        val placeable = measurable.measure(
+                                            constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0),
+                                        )
+                                        layout(placeable.height, placeable.width) {
+                                            placeable.place(
+                                                x = -(placeable.width - placeable.height) / 2,
+                                                y = -(placeable.height - placeable.width) / 2,
+                                            )
+                                        }
+                                    }
+                                    .rotate(-90f),
+                            )
+                        }
+                    }
+                }
+            }
+            if (named && !onBands) {
+                FlowRow(
+                    modifier = Modifier
+                        .padding(top = 10.dp)
+                        .clearAndSetSemantics { },
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    bandLabels.forEachIndexed { index, name ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(colors[index]),
+                            )
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LocalHuedTextMuted.current,
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
