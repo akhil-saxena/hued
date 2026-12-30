@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,21 +15,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.hued.ui.theme.HuedRadius
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
@@ -116,6 +125,68 @@ fun ValueRow(
                 .padding(start = 8.dp)
                 .clearAndSetSemantics { },
         )
+    }
+}
+
+/**
+ * A setting with a few named choices. The row shows the current one; tapping it opens a short menu
+ * in place, so a small choice never costs a screen or a dialog.
+ */
+@Composable
+fun ChoiceRow(
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        ValueRow(
+            title = title,
+            value = options.getOrElse(selectedIndex) { "" },
+            hint = hint,
+            onClick = { open = true },
+        )
+        // Anchored to the value, at the end of the row.
+        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                shape = RoundedCornerShape(HuedRadius.medium),
+                containerColor = MaterialTheme.colorScheme.background,
+                border = BorderStroke(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.3f)),
+                shadowElevation = 2.dp,
+            ) {
+                options.forEachIndexed { index, option ->
+                    val selected = index == selectedIndex
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = option,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (selected) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
+                            )
+                        },
+                        trailingIcon = {
+                            if (selected) {
+                                Text(
+                                    "\u2713",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                        },
+                        onClick = {
+                            open = false
+                            onSelect(index)
+                        },
+                        modifier = Modifier.semantics { this.selected = selected },
+                    )
+                }
+            }
+        }
     }
 }
 

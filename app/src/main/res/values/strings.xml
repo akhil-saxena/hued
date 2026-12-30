@@ -175,7 +175,13 @@
     <!-- Settings -->
     <string name="settings">settings</string>
     <string name="done">done</string>
-    <string name="options">options</string>
+    <string name="settings_palettes">palettes</string>
+    <string name="settings_wallpaper">wallpaper</string>
+    <string name="settings_notifications">notifications</string>
+    <string name="monday_note">Monday note</string>
+    <string name="monday_note_hint">one note a week, when last week\u2019s colors are ready</string>
+    <string name="on">on</string>
+    <string name="off">off</string>
     <string name="photos">photos</string>
     <string name="palette_depth">colors per palette</string>
     <string name="palette_depth_hint">how many colors hued picks for each week, month and year</string>
@@ -184,15 +190,15 @@
     <string name="cd_fewer_colors">fewer colors</string>
     <string name="cd_more_colors">more colors</string>
     <string name="developer_tools">developer tools</string>
-    <string name="auto_wallpaper">wallpaper follows your week</string>
-    <string name="auto_wallpaper_hint">each new week\u2019s palette becomes your wallpaper, on its own</string>
+    <string name="auto_wallpaper">follows your week</string>
+    <string name="auto_wallpaper_hint">the newest week\u2019s palette becomes your wallpaper, on its own</string>
     <string name="auto_wallpaper_off">off</string>
     <string name="auto_wallpaper_lock">lock screen</string>
     <string name="auto_wallpaper_both">both</string>
     <string name="photo_sources">folders inside</string>
     <string name="photo_sources_hint">tap a folder to leave it out</string>
     <string name="apply_changes">redo your palettes?</string>
-    <string name="reprocess_message">hued will go back through your photos with the new settings. It can take a minute.</string>
+    <string name="reprocess_message">A different number of colors means reading your photos again. It can take a few minutes.</string>
     <string name="reprocess_all">go ahead</string>
     <string name="discard">undo changes</string>
     <string name="version">hued v%s</string>
