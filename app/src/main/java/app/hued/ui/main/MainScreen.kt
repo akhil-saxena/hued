@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import app.hued.ui.components.WideContentMaxWidth
+import app.hued.ui.components.ContentMaxWidth
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.hued.ui.collections.CollectionQuery
@@ -37,6 +39,10 @@ import app.hued.ui.devtools.DevToolsScreen
 import app.hued.ui.insights.InsightsScreen
 import app.hued.ui.recap.RecapScreen
 import app.hued.ui.settings.SettingsScreen
+
+// Screens that are palettes, which use the room of a tablet or a desktop window. The others are
+// lists of settings and forms, and stay in one readable column.
+private val WideScreens = setOf(Screen.HOME, Screen.BROWSE, Screen.INSIGHTS)
 
 // A half-made collection survives the phone being turned: its dates, folder and name.
 private val NewCollectionSaver = listSaver<Pair<CollectionQuery, String>?, Any?>(
@@ -158,7 +164,7 @@ fun MainScreen(
                 year = recapYear ?: java.time.LocalDate.now().year,
                 onClose = up,
             )
-        } else CenteredContent {
+        } else CenteredContent(maxWidth = if (current in WideScreens) WideContentMaxWidth else ContentMaxWidth) {
         when (current) {
             Screen.HOME -> HomeContent(
                 state = state,

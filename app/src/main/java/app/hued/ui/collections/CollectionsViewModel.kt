@@ -35,6 +35,8 @@ data class CollectionUi(
     val name: String,
     val query: CollectionQuery,
     val palette: PeriodPaletteUi?,
+    // Its colours are still being worked out, so a missing palette does not mean there is none.
+    val building: Boolean = false,
 )
 
 data class CollectionsUiState(
@@ -74,11 +76,20 @@ class CollectionsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             library.collections.collect { saved ->
-                val built = saved.map { entity ->
+                // They are all there at once, by name, so their tab does not turn up late; each
+                // one's colours follow as they are worked out.
+                val before = _state.value.collections.associateBy { it.id }
+                val listed = saved.map { entity ->
                     val query = CollectionQuery(entity.startDate, entity.endDate, entity.folderPath)
-                    CollectionUi(entity.id, entity.name, query, build(query, entity.name))
+                    CollectionUi(entity.id, entity.name, query, before[entity.id]?.palette, building = true)
                 }
-                _state.update { it.copy(loaded = true, collections = built) }
+                _state.update { it.copy(loaded = true, collections = listed) }
+                listed.forEach { collection ->
+                    val built = collection.copy(palette = build(collection.query, collection.name), building = false)
+                    _state.update { state ->
+                        state.copy(collections = state.collections.map { if (it.id == built.id) built else it })
+                    }
+                }
             }
         }
     }

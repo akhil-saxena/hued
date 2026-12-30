@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import app.hued.ui.components.QuietFocus
+import androidx.compose.ui.unit.Dp
 import app.hued.ui.collections.collectionWords
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +43,7 @@ import app.hued.ui.theme.LocalHuedTextMuted
 @Composable
 internal fun CollectionHero(
     collection: CollectionUi,
+    height: Dp,
     onOpenColor: (Int) -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -73,7 +76,7 @@ internal fun CollectionHero(
     if (palette != null) {
         PaletteStrip(
             colors = palette.colors,
-            height = 248.dp,
+            height = height,
             cornerRadius = HuedRadius.medium,
             colorNames = palette.colorNames,
             colorWeights = palette.colorWeights,
@@ -95,7 +98,8 @@ internal fun CollectionHero(
     LineWithActions(
         words = {
             Text(
-                text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
+                text = palette?.poeticDescription
+                    ?: if (collection.building) "" else stringResource(R.string.collection_no_photos),
                 style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
                 color = LocalHuedTextMuted.current,
             )
@@ -123,7 +127,7 @@ internal fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = QuietFocus,
                 onClick = onOpen,
             )
             .padding(vertical = 9.dp.withText()),

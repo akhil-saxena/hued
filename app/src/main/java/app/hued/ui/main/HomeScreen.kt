@@ -1,5 +1,12 @@
 package app.hued.ui.main
 
+import app.hued.ui.components.QuietFocus
+import app.hued.ui.components.itemsAbreast
+import app.hued.ui.components.PageGutter
+import app.hued.ui.components.PageShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -37,6 +44,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -258,7 +266,17 @@ internal fun HomeContent(
         }
 
         // The pages sit side by side and move with the finger.
-        Box(modifier = Modifier.weight(1f).nestedScroll(pillOnScroll)) {
+        BoxWithConstraints(modifier = Modifier.weight(1f).nestedScroll(pillOnScroll)) {
+            val shape = PageShape.of(maxWidth, maxHeight)
+            // Before there is anything to put beside it, the palette has the width to itself.
+            val split = shape == PageShape.SIDE_BY_SIDE && state.pages.values.any { it.history.isNotEmpty() }
+            // In a wide window the palette takes the height there is, less its title and the pill.
+            val heroHeight = when (shape) {
+                PageShape.COLUMN -> 248.dp
+                PageShape.BROAD -> 320.dp
+                PageShape.SIDE_BY_SIDE -> (maxHeight - 260.dp).coerceIn(160.dp, 480.dp)
+            }
+            val abreast = PageShape.rowsAbreast(if (shape == PageShape.SIDE_BY_SIDE) (maxWidth - PageGutter) / 2 else maxWidth)
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
@@ -267,17 +285,20 @@ internal fun HomeContent(
             ) { index ->
                 val pageTab = shownTabs.getOrNull(index) ?: return@HorizontalPager
                 val period = pageTab.period
-                LazyColumn(
-                    state = listStates.getValue(pageTab),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = HuedSpacing.screen,
-                        end = HuedSpacing.screen,
-                        top = 8.dp,
-                        // Clear of the pill, so the last row can be read and tapped.
-                        bottom = 96.dp,
-                    ),
-                ) {
+                // The collection at the top of its tab. None: the last one has just been deleted, and
+                // this page is about to go too.
+                val leading = collections.collections.firstOrNull { it.id == leadingId }
+                    ?: collections.collections.firstOrNull()
+                val page = period?.let { state.pages[it] }
+                val current = page?.current
+                // A year with enough in it can be looked back on, from its own menu.
+                val recapOf = { palette: PeriodPaletteUi ->
+                    val year = LocalDate.ofEpochDay(palette.startEpochDay).year
+                    if (period == TimePeriod.YEAR && year in state.recapYears) RecapLink(year) { onOpenRecap(year) } else null
+                }
+
+                // What leads the page: what is being read, and the palette itself.
+                val lead: LazyListScope.() -> Unit = {
                     // Whatever is being read — new photos, older years, everything again — says so
                     // here, at the top of every tab, with a count that moves. When it ends, one line
                     // says it has, for a few seconds.
@@ -325,22 +346,45 @@ internal fun HomeContent(
                         }
                     }
                     if (period == null) {
-                        val leading = collections.collections.firstOrNull { it.id == leadingId }
-                            ?: collections.collections.firstOrNull()
-                            // The last one has just been deleted, and this page is about to go too.
-                            ?: return@LazyColumn
-                        item(key = "collection") {
-                            CollectionHero(
-                                collection = leading,
-                                onOpenColor = { index -> onOpenCollectionColor(leading, index) },
-                                onShare = { leading.palette?.let(onShareCollection) },
-                                onDelete = { onDeleteCollection(leading.id) },
-                            )
+                        if (leading != null) {
+                            item(key = "collection") {
+                                CollectionHero(
+                                    collection = leading,
+                                    height = heroHeight,
+                                    onOpenColor = { index -> onOpenCollectionColor(leading, index) },
+                                    onShare = { leading.palette?.let(onShareCollection) },
+                                    onDelete = { onDeleteCollection(leading.id) },
+                                )
+                            }
                         }
-                        val others = collections.collections.filter { it.id != leading.id }
+                    } else {
+                        if (current != null) {
+                            item(key = "hero") {
+                                Hero(
+                                    palette = current,
+                                    period = period,
+                                    height = heroHeight,
+                                    state = state,
+                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
+                                    onShare = { onEvent(MainEvent.SharePalette(current.id)) },
+                                    onName = { naming = period to current },
+                                    // A year is too wide a net to be worth saving as a collection.
+                                    onCollect = if (period == TimePeriod.YEAR) null else ({ collect(current) }),
+                                    onRecap = recapOf(current),
+                                )
+                            }
+                        } else if (page != null) {
+                            item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
+                        }
+                    }
+                }
+                // Everything after it.
+                val rest: LazyListScope.() -> Unit = {
+                    if (period == null) {
+                        val others = collections.collections.filter { it.id != leading?.id }
                         if (others.isNotEmpty()) {
                             item(key = "others") { SectionHeading(stringResource(R.string.collections_others)) }
-                            items(items = others, key = { "collection-${it.id}" }) { collection ->
+                            itemsAbreast(others, abreast, key = { "collection-${it.id}" }) { collection ->
                                 CollectionRow(collection) { leadingId = collection.id }
                             }
                         }
@@ -354,32 +398,6 @@ internal fun HomeContent(
                             )
                         }
                     } else {
-                        val page = state.pages[period]
-                        val current = page?.current
-                        // A year with enough in it can be looked back on, from its own menu.
-                        val recapOf = { palette: PeriodPaletteUi ->
-                            val year = LocalDate.ofEpochDay(palette.startEpochDay).year
-                            if (period == TimePeriod.YEAR && year in state.recapYears) RecapLink(year) { onOpenRecap(year) } else null
-                        }
-
-                        if (current != null) {
-                            item(key = "hero") {
-                                Hero(
-                                    palette = current,
-                                    period = period,
-                                    state = state,
-                                    onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
-                                    onShare = { onEvent(MainEvent.SharePalette(current.id)) },
-                                    onName = { naming = period to current },
-                                    // A year is too wide a net to be worth saving as a collection.
-                                    onCollect = if (period == TimePeriod.YEAR) null else ({ collect(current) }),
-                                    onRecap = recapOf(current),
-                                )
-                            }
-                        } else if (page != null) {
-                            item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
-                        }
-
                         // The year so far, a stripe a week, on the year's own page. It leads on to the insights.
                         if (period == TimePeriod.YEAR && state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
                             item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
@@ -403,7 +421,7 @@ internal fun HomeContent(
                         if (page != null && page.history.isNotEmpty()) {
                             item(key = "earlier") { SectionHeading(stringResource(R.string.earlier)) }
 
-                            items(items = page.history, key = { it.id }) { palette ->
+                            itemsAbreast(page.history, abreast, key = { it.id }) { palette ->
                                 HistoryRow(
                                     palette = palette,
                                     isExpanded = state.expandedPeriodId == palette.id,
@@ -419,6 +437,45 @@ internal fun HomeContent(
                         }
                     }
                 }
+                val edges = PaddingValues(
+                    start = HuedSpacing.screen,
+                    end = HuedSpacing.screen,
+                    top = 8.dp,
+                    // Clear of the pill, so the last row can be read and tapped.
+                    bottom = 96.dp,
+                )
+                // A page off to the side is out of sight, and is not read out either.
+                val sized = if (index == pager.currentPage) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}
+                if (split) {
+                    Row(modifier = sized) {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentPadding = PaddingValues(
+                                start = HuedSpacing.screen,
+                                end = PageGutter / 2,
+                                top = 8.dp,
+                                bottom = 96.dp,
+                            ),
+                            content = lead,
+                        )
+                        LazyColumn(
+                            state = listStates.getValue(pageTab),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentPadding = PaddingValues(
+                                start = PageGutter / 2,
+                                end = HuedSpacing.screen,
+                                top = 8.dp,
+                                bottom = 32.dp,
+                            ),
+                            content = rest,
+                        )
+                    }
+                } else {
+                    LazyColumn(state = listStates.getValue(pageTab), modifier = sized, contentPadding = edges) {
+                        lead()
+                        rest()
+                    }
+                }
             }
 
             // Content scrolls away under the header through a short fade, not a hard edge.
@@ -432,11 +489,13 @@ internal fun HomeContent(
 
             // Slips away while reading on, and is back at the first move up.
             androidx.compose.animation.AnimatedVisibility(
-                visible = pillShown || pager.isScrollInProgress || atAnEnd || keepPill,
+                visible = split || pillShown || pager.isScrollInProgress || atAnEnd || keepPill,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
                 exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it / 2 },
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    // Side by side, it sits under the palette, clear of the list, and can stay.
+                    .align(if (split) Alignment.BottomStart else Alignment.BottomCenter)
+                    .then(if (split) Modifier.fillMaxWidth(0.5f).wrapContentWidth() else Modifier)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 PeriodPill(
@@ -528,7 +587,7 @@ internal fun YearBand(stripes: List<Color?>, onOpen: () -> Unit) {
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = QuietFocus,
                 onClickLabel = stringResource(R.string.insights),
                 onClick = onOpen,
             ),

@@ -1,5 +1,9 @@
 package app.hued.ui.insights
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.Dp
+import app.hued.ui.components.PageGutter
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import app.hued.ui.browse.HueFamily
@@ -183,6 +187,24 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
 
 @Composable
 private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit) {
+    BoxWithConstraints {
+        if (maxWidth >= 640.dp && data.favoriteColor != null) {
+            // With the room for it, the colour stands beside what there is to say.
+            Row(horizontalArrangement = Arrangement.spacedBy(PageGutter * 1.5f)) {
+                Column(modifier = Modifier.weight(1f)) { MostSeen(data, height = 320.dp) }
+                Column(modifier = Modifier.weight(1f)) { Observations(data, onOpenRecap) }
+            }
+        } else {
+            Column {
+                MostSeen(data, height = 132.dp)
+                Observations(data, onOpenRecap)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MostSeen(data: InsightsData, height: Dp) {
     // ── MOST-SEEN COLOR ── a block of the colour itself, carrying its own name.
     if (data.favoriteColor != null) {
         SectionHeading(stringResource(R.string.favorite_color))
@@ -190,7 +212,7 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 132.dp)
+                .heightIn(min = height)
                 .clip(RoundedCornerShape(HuedRadius.medium))
                 .background(data.favoriteColor)
                 .padding(16.dp),
@@ -212,6 +234,10 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
         Spacer(modifier = Modifier.height(28.dp))
     }
 
+}
+
+@Composable
+private fun Observations(data: InsightsData, onOpenRecap: (year: Int) -> Unit) {
     // ── NUMBERS ──
     Row(modifier = Modifier.fillMaxWidth()) {
         Stat(data.totalPhotos, stringResource(R.string.total_photos), Modifier.weight(1f))

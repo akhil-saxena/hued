@@ -1,5 +1,9 @@
 package app.hued.ui.browse
 
+import app.hued.ui.components.itemsAbreast
+import app.hued.ui.components.PageShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import app.hued.ui.components.QuietFocus
 import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -239,19 +243,21 @@ fun BrowseScreen(
                 modifier = Modifier.padding(horizontal = HuedSpacing.screen, vertical = 48.dp),
             )
         } else {
+            BoxWithConstraints {
+            val abreast = PageShape.rowsAbreast(maxWidth)
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
             ) {
-                items(items = filtered, key = { it.id }) { item ->
+                itemsAbreast(filtered, abreast, key = { it.id }) { item ->
                     val isOpen = openId == item.id
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = QuietFocus,
                             ) { openId = if (isOpen) null else item.id }
                             .padding(vertical = 9.dp),
                     ) {
@@ -270,6 +276,7 @@ fun BrowseScreen(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -351,7 +358,7 @@ private fun HueDot(color: Color?, isSelected: Boolean, description: String, role
             .border(1.5.dp, if (isSelected) ink else Color.Transparent, CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = QuietFocus,
                 role = role,
                 onClick = onClick,
             )

@@ -107,7 +107,7 @@ fun PaletteStrip(
                                 if (onBandClick != null || onLongClick != null) {
                                     Modifier.combinedClickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
+                                        indication = QuietFocus,
                                         onClickLabel = onBandClickLabel,
                                         onLongClickLabel = onLongClickLabel,
                                         onLongClick = onLongClick,

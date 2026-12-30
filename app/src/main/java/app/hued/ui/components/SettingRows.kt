@@ -114,7 +114,7 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
             value = checked,
             role = Role.Switch,
             interactionSource = remember { MutableInteractionSource() },
-            indication = null,
+            indication = QuietFocus,
             onValueChange = onChange,
         ),
     ) {
@@ -136,7 +136,7 @@ fun ValueRow(
         hint = hint,
         modifier = modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = null,
+            indication = QuietFocus,
             role = Role.Button,
             onClick = onClick,
         ),
@@ -245,7 +245,7 @@ fun CheckRow(
                 value = checked,
                 role = Role.Checkbox,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = QuietFocus,
             ) { onToggle(it) }
             .semantics { stateDescription = if (checked) checkedDescription else uncheckedDescription }
             .heightIn(min = HuedSpacing.rowMinHeight)

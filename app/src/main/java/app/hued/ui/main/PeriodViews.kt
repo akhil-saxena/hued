@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import app.hued.ui.components.QuietFocus
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.hued.ui.theme.HuedRadius
@@ -51,6 +53,7 @@ import app.hued.ui.theme.LocalHuedTextMuted
 internal fun Hero(
     palette: PeriodPaletteUi,
     period: TimePeriod,
+    height: Dp,
     state: MainUiState,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
@@ -92,7 +95,7 @@ internal fun Hero(
     val copied = stringResource(R.string.copied_palette)
     PaletteStrip(
         colors = palette.colors,
-        height = 248.dp,
+        height = height,
         cornerRadius = HuedRadius.medium,
         colorNames = palette.colorNames,
         colorWeights = palette.colorWeights,
@@ -207,7 +210,7 @@ internal fun YearAgo(
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = QuietFocus,
                 onClick = onToggle,
             ),
     ) {
@@ -285,7 +288,7 @@ internal fun HistoryRow(
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = QuietFocus,
                 onClick = onToggle,
             )
             .padding(vertical = 9.dp.withText()),
