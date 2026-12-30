@@ -97,8 +97,10 @@ Tokens live in `ui/theme/Spacing.kt`.
 
 - **Palette strip** (`PaletteStrip`): the hero. Bands may name themselves, upright, in `inkOn`.
 - **Tabs** (`TimePeriodSelector`): week, month, year, and — only once one exists — collections,
-  after year. The chosen tab lies flat with a line under it; the others stand upright. A tab
-  that would be empty is not shown.
+  after year. Side by side and upright; the chosen one in primary ink with a hairline under it,
+  the others muted. The row scrolls sideways before it cuts a word off. A tab that would be
+  empty is not shown. Text is never set on its side to save room, except a colour's name on its
+  own band.
 - **Pill button** (`PillButton`): outline by default; one filled pill per screen for the primary
   action. Lowercase label.
 - **Screen header** (`ScreenHeader`): title on the left, one pill on the right ("done").

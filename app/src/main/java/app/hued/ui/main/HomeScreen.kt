@@ -190,7 +190,7 @@ internal fun HomeContent(
             ) {
                 item(key = "selector") {
                     TimePeriodSelector(tabs = tabs, selected = tab, onSelect = selectTab)
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
                 if (tab == HomeTab.COLLECTIONS) {

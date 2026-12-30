@@ -1,38 +1,37 @@
 package app.hued.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import app.hued.R
 import app.hued.ui.main.HomeTab
 import app.hued.ui.main.HomeTabs
 import app.hued.ui.theme.HuedTheme
 import app.hued.ui.theme.LocalHuedTextMuted
 
 /**
- * The tabs across the top of home. The chosen one lies flat with a line under it; the others
- * stand upright beside it.
+ * The tabs across the top of home, side by side and upright. The chosen one is in primary ink
+ * with a line under it; the others are muted. When they do not fit — four tabs at a very large
+ * font size — the row scrolls sideways rather than cutting a word off.
  */
 @Composable
 fun TimePeriodSelector(
@@ -41,115 +40,52 @@ fun TimePeriodSelector(
     onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val periods = tabs
-    val selectedLabel = stringResource(selected.labelRes)
-    val selectorDescription = stringResource(R.string.cd_time_period_selected, selectedLabel)
-
-    Column(
+    val ink = MaterialTheme.colorScheme.onBackground
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = selectorDescription },
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // Tab labels row — at least 56dp so the line never shifts, taller when the system font
-        // size is large enough that an upright label needs the room.
-        Row(
-            // With a collections tab the row is taller from the start: its upright label is the
-            // longest, and the row must not change height as tabs are chosen.
-            modifier = Modifier.fillMaxWidth().heightIn(min = if (HomeTab.COLLECTIONS in tabs) 96.dp else 56.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            periods.forEach { period ->
-                val isSelected = period == selected
-
-                if (isSelected) {
-                    // Selected: horizontal label + underline, takes remaining space
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .pointerInput(period) { detectTapGestures { onSelect(period) } },
-                    ) {
-                        Text(
-                            text = stringResource(period.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.onBackground),
-                        )
-                    }
-                } else {
-                    // Non-selected: vertical label, intrinsic width
-                    // The rotated word is only ~16dp wide; pad it out to a 48dp column so it is
-                    // as easy to hit as any other control.
-                    Box(
-                        modifier = Modifier
-                            .width(48.dp)
-                            .heightIn(min = 56.dp)
-                            .pointerInput(period) { detectTapGestures { onSelect(period) } }
-                            .padding(bottom = 4.dp),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        Text(
-                            text = stringResource(period.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = LocalHuedTextMuted.current,
-                            maxLines = 1,
-                            softWrap = false,
-                            // Quieter than the chosen tab by colour alone. Fading it as well took
-                            // it down to 2.4:1 on the canvas.
-                            modifier = Modifier
-                                .layout { measurable, constraints ->
-                                    // Measured free of the 48dp column: upright, the word's
-                                    // length runs along the height, so a longer or larger
-                                    // label makes the row taller instead of being cut off.
-                                    val placeable = measurable.measure(
-                                        constraints.copy(
-                                            minWidth = 0,
-                                            maxWidth = Constraints.Infinity,
-                                            minHeight = 0,
-                                        ),
-                                    )
-                                    layout(placeable.height, placeable.width) {
-                                        placeable.place(
-                                            x = -(placeable.width - placeable.height) / 2,
-                                            y = -(placeable.height - placeable.width) / 2,
-                                        )
-                                    }
-                                }
-                                .rotate(-90f),
-                        )
-                    }
-                }
+        tabs.forEach { tab ->
+            val isSelected = tab == selected
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onSelect(tab) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(tab.labelRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) ink else LocalHuedTextMuted.current,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .padding(vertical = 6.dp)
+                        .drawBehind {
+                            if (isSelected) {
+                                // The mark of the chosen tab: a hairline under its word.
+                                val y = size.height + 4.dp.toPx()
+                                drawLine(ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                            }
+                        },
+                )
             }
         }
-
     }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF8F7F5)
 @Composable
-private fun TimePeriodSelectorPreviewWeek() {
+private fun TimePeriodSelectorPreview() {
     HuedTheme {
-        TimePeriodSelector(tabs = HomeTabs.shown(0), selected = HomeTab.WEEK, onSelect = {})
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFFF8F7F5)
-@Composable
-private fun TimePeriodSelectorPreviewMonth() {
-    HuedTheme {
-        TimePeriodSelector(tabs = HomeTabs.shown(0), selected = HomeTab.MONTH, onSelect = {})
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFFF8F7F5)
-@Composable
-private fun TimePeriodSelectorPreviewYear() {
-    HuedTheme {
-        TimePeriodSelector(tabs = HomeTabs.shown(0), selected = HomeTab.YEAR, onSelect = {})
+        TimePeriodSelector(tabs = HomeTabs.shown(1), selected = HomeTab.MONTH, onSelect = {})
     }
 }

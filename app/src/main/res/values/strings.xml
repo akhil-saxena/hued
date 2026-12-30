@@ -285,7 +285,6 @@
     <string name="cd_folder_excluded">left out</string>
     <string name="cd_share_card">share card</string>
     <string name="cd_wallpaper_preview">wallpaper preview</string>
-    <string name="cd_time_period_selected">%s selected</string>
     <plurals name="images_count">
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
