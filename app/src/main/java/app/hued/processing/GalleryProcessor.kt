@@ -226,6 +226,20 @@ class GalleryProcessor @Inject constructor(
         return changed
     }
 
+    /**
+     * Rebuild every palette from the photos already stored, without reading any. For data put in
+     * by hand (the developer tools' test data).
+     */
+    suspend fun rebuildPalettes(
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ) = mutex.withLock {
+        aggregate(PeriodPlanner.everything(today), notes.paletteDepth(), zone)
+        val count = withContext(ioDispatcher) { repository.getTotalPhotoCount() }
+        saveCheckpoint(null, done = count, total = count, isComplete = true, currentYearDone = true)
+        surfaces.refresh()
+    }
+
     /** @return the photo's capture time when it was read and stored, null when it could not be. */
     private suspend fun readPhoto(image: ImageReference, depth: Int): Long? {
         val colors = withContext(defaultDispatcher) { reader.colors(image.uri, depth) } ?: return null
