@@ -272,7 +272,6 @@
     <string name="widget_color_description">the color that led your week</string>
     <string name="widget_setup">widget</string>
     <string name="widget_shows">shows</string>
-    <string name="widget_period_default">as placed</string>
     <string name="widget_caption">caption</string>
     <string name="widget_theme">theme</string>
     <string name="widget_theme_auto">auto</string>

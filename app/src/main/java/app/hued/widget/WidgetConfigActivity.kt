@@ -58,7 +58,9 @@ class WidgetConfigActivity : ComponentActivity() {
         }
         // The year band always shows this year, so it has no period to choose.
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
-        val choosesPeriod = provider != HuedYearBandWidgetProvider::class.java.name
+        val isYearBand = provider == HuedYearBandWidgetProvider::class.java.name
+        // The period this kind of widget was made for. Choosing it is the same as never choosing.
+        val ownPeriod = if (provider == HuedMonthWidgetProvider::class.java.name) TimePeriod.MONTH else TimePeriod.WEEK
 
         lifecycleScope.launch {
             val glanceId = try {
@@ -98,19 +100,17 @@ class WidgetConfigActivity : ComponentActivity() {
                                 },
                             )
                             Spacer(modifier = Modifier.height(16.dp))
-                            if (choosesPeriod) {
-                                // "as placed" first: the period this kind of widget was made for.
-                                val periods = listOf<TimePeriod?>(null) + TimePeriod.entries
+                            if (!isYearBand) {
+                                val periods = listOf(TimePeriod.WEEK, TimePeriod.MONTH, TimePeriod.YEAR)
                                 ChoiceRow(
                                     title = stringResource(R.string.widget_shows),
                                     options = listOf(
-                                        stringResource(R.string.widget_period_default),
                                         stringResource(R.string.period_week),
                                         stringResource(R.string.period_month),
                                         stringResource(R.string.period_year),
                                     ),
-                                    selectedIndex = periods.indexOf(options.period),
-                                    onSelect = { options = options.copy(period = periods[it]) },
+                                    selectedIndex = periods.indexOf(options.period ?: ownPeriod),
+                                    onSelect = { options = options.copy(period = periods[it].takeIf { p -> p != ownPeriod }) },
                                 )
                             }
                             SwitchRow(stringResource(R.string.widget_caption), options.showCaption) {
@@ -119,17 +119,21 @@ class WidgetConfigActivity : ComponentActivity() {
                             SwitchRow(stringResource(R.string.share_option_mark), options.showWordmark) {
                                 options = options.copy(showWordmark = it)
                             }
-                            val themes = WidgetTheme.entries
-                            ChoiceRow(
-                                title = stringResource(R.string.widget_theme),
-                                options = listOf(
-                                    stringResource(R.string.widget_theme_auto),
-                                    stringResource(R.string.widget_theme_light),
-                                    stringResource(R.string.widget_theme_dark),
-                                ),
-                                selectedIndex = themes.indexOf(options.theme),
-                                onSelect = { options = options.copy(theme = themes[it]) },
-                            )
+                            // Colours cover the other widgets edge to edge. Only the year has gaps, for
+                            // weeks without photos, where light or dark can be seen.
+                            if (isYearBand) {
+                                val themes = WidgetTheme.entries
+                                ChoiceRow(
+                                    title = stringResource(R.string.widget_theme),
+                                    options = listOf(
+                                        stringResource(R.string.widget_theme_auto),
+                                        stringResource(R.string.widget_theme_light),
+                                        stringResource(R.string.widget_theme_dark),
+                                    ),
+                                    selectedIndex = themes.indexOf(options.theme),
+                                    onSelect = { options = options.copy(theme = themes[it]) },
+                                )
+                            }
                         }
                     }
                 }

@@ -44,14 +44,13 @@ object WordmarkSpec {
         this.color = color
     }
 
-    /** The mark as a picture, for places that cannot use the app's typeface (widgets). */
-    fun bitmap(context: Context, sizePx: Float, color: Int): Bitmap {
-        val paint = paint(context, sizePx, color)
+    /** Words as a picture, for places that cannot use the app's typeface (widgets). */
+    fun bitmap(text: String, paint: Paint): Bitmap {
         val metrics = paint.fontMetrics
-        val width = ceil(paint.measureText(TEXT)).toInt().coerceAtLeast(1)
+        val width = ceil(paint.measureText(text)).toInt().coerceAtLeast(1)
         val height = ceil(metrics.descent - metrics.ascent).toInt().coerceAtLeast(1)
         return createBitmap(width, height).also { bitmap ->
-            Canvas(bitmap).drawText(TEXT, 0f, -metrics.ascent, paint)
+            Canvas(bitmap).drawText(text, 0f, -metrics.ascent, paint)
         }
     }
 }

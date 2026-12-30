@@ -150,7 +150,8 @@ Tokens live in `ui/theme/Spacing.kt`.
   never a gradient, a blur or a texture. The layout is `WallpaperLayout`; the preview in settings
   and the wallpaper itself are drawn from it, so the preview is the wallpaper.
 - **Widgets** are the colours edge to edge with a dark veil for the caption and the mark; either
-  can be switched off per widget.
+  can be switched off per widget. When both do not fit the mark gives way, and a long caption
+  takes two lines before it is ever cut short.
 - **Dialogs**: only to confirm something slow or irreversible. Title, one sentence, a filled pill
   to go ahead and an outline pill to back out.
 
