@@ -53,8 +53,6 @@ import app.hued.ui.components.HuedStepper
 import app.hued.ui.components.HuedSwitch
 import app.hued.ui.components.HuedDialog
 import app.hued.ui.components.ScreenHeader
-import app.hued.ui.components.SectionDivider
-import app.hued.ui.components.SectionLabel
 import app.hued.ui.components.SettingRow
 import app.hued.ui.components.ValueRow
 import app.hued.ui.theme.HuedSpacing
@@ -77,14 +75,21 @@ interface SettingsEntryPoint {
 
 private val PALETTE_DEPTH_RANGE = 3..15
 
+/** The parts of settings that open from the top level. */
+private enum class Section(val titleRes: Int) {
+    PALETTES(R.string.settings_palettes),
+    WALLPAPER(R.string.settings_wallpaper),
+    NOTIFICATIONS(R.string.settings_notifications),
+}
+
 /**
- * Everything that can be set, on one screen, in four groups. Each setting is one row: a switch, a
- * stepper, or its current value with a short menu or a screen behind it.
+ * Settings is a short list — one row per subject, each showing where it stands — and a small
+ * screen behind each row. The top level never needs scrolling; anything with more than one
+ * control lives one tap down.
  *
  * @param onReprocess the palette depth was changed and the re-read confirmed; the new depth has
  * already been saved.
- * @param onOpenDevTools when non-null (debug builds), a row at the bottom opens the developer
- * tools screen.
+ * @param onOpenDevTools when non-null (debug builds only), a row opens the developer tools.
  */
 @Composable
 fun SettingsScreen(
@@ -102,6 +107,7 @@ fun SettingsScreen(
     }
     val settingsProvider = remember { entryPoint.settingsStore() }
     val settings by settingsProvider.settingsFlow.collectAsState(initial = AppSettings())
+    var section by rememberSaveable { mutableStateOf<Section?>(null) }
 
     // The palette depth only takes effect once the photos are read again, so a change is held
     // here and saved only when that re-read is confirmed. Nothing has to be put back if it is
@@ -111,10 +117,16 @@ fun SettingsScreen(
     val needsReprocess = depthDraft != null && depthDraft != settings.paletteDepth
     var showDoneDialog by remember { mutableStateOf(false) }
 
-    val finish = { if (needsReprocess) showDoneDialog = true else onClose() }
-
-    // System back behaves like "done" instead of leaving the app.
-    BackHandler(enabled = !showDoneDialog, onBack = finish)
+    // "back" from a section returns to the list; "done" on the list leaves settings. Either way
+    // a changed depth is settled first.
+    val leave = {
+        when {
+            needsReprocess -> showDoneDialog = true
+            section != null -> section = null
+            else -> onClose()
+        }
+    }
+    BackHandler(enabled = !showDoneDialog, onBack = leave)
 
     if (showDoneDialog) {
         HuedDialog(
@@ -130,7 +142,10 @@ fun SettingsScreen(
                 }
             },
             dismissLabel = stringResource(R.string.discard),
-            onDismiss = { showDoneDialog = false; onClose() },
+            onDismiss = {
+                showDoneDialog = false
+                depthDraft = null
+            },
             onDismissRequest = { showDoneDialog = false },
         )
     }
@@ -142,130 +157,145 @@ fun SettingsScreen(
             .padding(horizontal = HuedSpacing.screen)
             .verticalScroll(rememberScrollState()),
     ) {
+        val current = section
         ScreenHeader(
-            title = stringResource(R.string.settings),
-            actionLabel = stringResource(R.string.done),
-            onAction = finish,
+            title = stringResource(current?.titleRes ?: R.string.settings),
+            actionLabel = stringResource(if (current == null) R.string.done else R.string.back),
+            onAction = leave,
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // ── PALETTES ──
-        Group(stringResource(R.string.settings_palettes)) {
-            val depthDescription = pluralStringResource(R.plurals.palette_depth_value, depth, depth)
-            SettingRow(
-                title = stringResource(R.string.palette_depth),
-            ) {
-                HuedStepper(
-                    value = depth,
-                    range = PALETTE_DEPTH_RANGE,
-                    onChange = { depthDraft = it },
-                    decreaseLabel = stringResource(R.string.cd_fewer_colors),
-                    increaseLabel = stringResource(R.string.cd_more_colors),
-                    modifier = Modifier.semantics { stateDescription = depthDescription },
+        when (current) {
+            null -> {
+                ValueRow(
+                    title = stringResource(R.string.settings_palettes),
+                    value = pluralStringResource(R.plurals.palette_depth_value, depth, depth),
+                    onClick = { section = Section.PALETTES },
+                )
+                ValueRow(
+                    title = stringResource(R.string.settings_wallpaper),
+                    value = stringResource(
+                        if (settings.wallpaperFollowsWeek) settings.wallpaperTarget.labelRes() else R.string.off,
+                    ),
+                    onClick = { section = Section.WALLPAPER },
+                )
+                ValueRow(
+                    title = stringResource(R.string.photo_access),
+                    value = when (photoAccess) {
+                        PhotoAccess.ALL -> stringResource(R.string.photo_access_value_all)
+                        PhotoAccess.SELECTED -> stringResource(R.string.photo_access_value_selected)
+                        PhotoAccess.FOLDERS -> pluralStringResource(
+                            R.plurals.photo_access_value_folders, grantedFolderCount, grantedFolderCount,
+                        )
+                        PhotoAccess.NONE -> stringResource(R.string.photo_access_value_none)
+                    },
+                    onClick = onOpenPhotoAccess,
+                )
+                ValueRow(
+                    title = stringResource(R.string.settings_notifications),
+                    value = notificationsValue(entryPoint.notificationPermissionHelper()),
+                    onClick = { section = Section.NOTIFICATIONS },
+                )
+                if (onOpenDevTools != null) {
+                    ValueRow(title = stringResource(R.string.developer_tools), value = "", onClick = onOpenDevTools)
+                }
+                Spacer(modifier = Modifier.height(HuedSpacing.section))
+                Text(
+                    text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalHuedTextFaint.current,
                 )
             }
-            SettingRow(
-                title = stringResource(R.string.weighted_bands),
-                modifier = Modifier.toggleable(
-                    value = settings.weightedBands,
-                    role = Role.Switch,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { scope.launch { settingsProvider.setWeightedBands(it) } },
-            ) {
-                HuedSwitch(checked = settings.weightedBands)
-            }
-        }
 
-        // ── WALLPAPER ──
-        // Nothing changes until this is switched on, and the first palette is applied the moment
-        // it is.
-        Group(stringResource(R.string.settings_wallpaper)) {
-            SettingRow(
-                title = stringResource(R.string.auto_wallpaper),
-                modifier = Modifier.toggleable(
-                    value = settings.wallpaperFollowsWeek,
-                    role = Role.Switch,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { follows ->
-                    scope.launch {
-                        settingsProvider.setWallpaperFollowsWeek(follows)
-                        entryPoint.wallpaperUpdater().refresh()
-                    }
-                },
-            ) {
-                HuedSwitch(checked = settings.wallpaperFollowsWeek)
-            }
-            val styles = WallpaperStyle.entries
-            ChoiceRow(
-                title = stringResource(R.string.wallpaper_style),
-                options = styles.map { stringResource(it.labelRes()) },
-                selectedIndex = styles.indexOf(settings.wallpaperStyle),
-                onSelect = { index ->
-                    scope.launch {
-                        settingsProvider.setWallpaperStyle(styles[index])
-                        entryPoint.wallpaperUpdater().refresh()
-                    }
-                },
-            )
-            // Where a wallpaper goes — the weekly one, and "use as wallpaper" on a share card.
-            val targets = WallpaperTarget.entries
-            ChoiceRow(
-                title = stringResource(R.string.wallpaper_target),
-                // Said only when it matters: this phone could not set one screen on its own.
-                hint = if (settings.singleScreenWallpaperUnsupported) {
-                    stringResource(R.string.wallpaper_target_unsupported)
-                } else {
-                    null
-                },
-                options = targets.map { stringResource(it.labelRes()) },
-                selectedIndex = targets.indexOf(settings.wallpaperTarget),
-                onSelect = { index ->
-                    scope.launch {
-                        settingsProvider.setWallpaperTarget(targets[index])
-                        entryPoint.wallpaperUpdater().refresh()
-                    }
-                },
-            )
-        }
-
-        // ── PHOTOS ──
-        Group(stringResource(R.string.photos)) {
-            ValueRow(
-                title = stringResource(R.string.photo_access),
-                value = when (photoAccess) {
-                    PhotoAccess.ALL -> stringResource(R.string.photo_access_value_all)
-                    PhotoAccess.SELECTED -> stringResource(R.string.photo_access_value_selected)
-                    PhotoAccess.FOLDERS -> pluralStringResource(
-                        R.plurals.photo_access_value_folders, grantedFolderCount, grantedFolderCount,
+            Section.PALETTES -> {
+                val depthDescription = pluralStringResource(R.plurals.palette_depth_value, depth, depth)
+                SettingRow(title = stringResource(R.string.palette_depth)) {
+                    HuedStepper(
+                        value = depth,
+                        range = PALETTE_DEPTH_RANGE,
+                        onChange = { depthDraft = it },
+                        decreaseLabel = stringResource(R.string.cd_fewer_colors),
+                        increaseLabel = stringResource(R.string.cd_more_colors),
+                        modifier = Modifier.semantics { stateDescription = depthDescription },
                     )
-                    PhotoAccess.NONE -> stringResource(R.string.photo_access_value_none)
-                },
-                onClick = onOpenPhotoAccess,
-            )
-        }
+                }
+                SwitchRow(stringResource(R.string.weighted_bands), settings.weightedBands) {
+                    scope.launch { settingsProvider.setWeightedBands(it) }
+                }
+            }
 
-        // ── NOTIFICATIONS ──
-        Group(stringResource(R.string.settings_notifications)) {
-            MondayNoteRow(entryPoint.notificationPermissionHelper())
-        }
+            Section.WALLPAPER -> {
+                // Nothing changes until this is switched on, and the first palette is applied the
+                // moment it is. Every change below re-applies it.
+                val apply = { change: suspend () -> Unit ->
+                    scope.launch {
+                        change()
+                        entryPoint.wallpaperUpdater().refresh()
+                    }
+                    Unit
+                }
+                SwitchRow(stringResource(R.string.auto_wallpaper), settings.wallpaperFollowsWeek) { follows ->
+                    apply { settingsProvider.setWallpaperFollowsWeek(follows) }
+                }
+                // Where a wallpaper goes — the weekly one, and "use as wallpaper" on a share card.
+                val targets = WallpaperTarget.entries
+                ChoiceRow(
+                    title = stringResource(R.string.wallpaper_target),
+                    // Said only when it matters: this phone could not set one screen on its own.
+                    hint = if (settings.singleScreenWallpaperUnsupported) {
+                        stringResource(R.string.wallpaper_target_unsupported)
+                    } else {
+                        null
+                    },
+                    options = targets.map { stringResource(it.labelRes()) },
+                    selectedIndex = targets.indexOf(settings.wallpaperTarget),
+                    onSelect = { index -> apply { settingsProvider.setWallpaperTarget(targets[index]) } },
+                )
+                val styles = WallpaperStyle.entries
+                ChoiceRow(
+                    title = stringResource(R.string.wallpaper_style),
+                    options = styles.map { stringResource(it.labelRes()) },
+                    selectedIndex = styles.indexOf(settings.wallpaperStyle),
+                    onSelect = { index -> apply { settingsProvider.setWallpaperStyle(styles[index]) } },
+                )
+            }
 
-        if (onOpenDevTools != null) {
-            ValueRow(title = stringResource(R.string.developer_tools), value = "", onClick = onOpenDevTools)
+            Section.NOTIFICATIONS -> MondayNoteRow(entryPoint.notificationPermissionHelper())
         }
-
-        Spacer(modifier = Modifier.height(HuedSpacing.section))
-        Text(
-            text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextFaint.current,
-        )
         Spacer(modifier = Modifier.height(32.dp))
     }
 }
 
-private fun WallpaperTarget.labelRes(): Int = when (this) {
+/** A setting that is simply on or off: the whole row is the switch. */
+@Composable
+private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    SettingRow(
+        title = title,
+        modifier = Modifier.toggleable(
+            value = checked,
+            role = Role.Switch,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onValueChange = onChange,
+        ),
+    ) {
+        HuedSwitch(checked = checked)
+    }
+}
+
+/** What the notifications row shows on the top level. */
+@Composable
+private fun notificationsValue(permission: NotificationPermissionHelper): String {
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumes++
+        onPauseOrDispose { }
+    }
+    val allowed = remember(resumes) { permission.hasNotificationPermission() }
+    return stringResource(if (allowed) R.string.on else R.string.off)
+}
+
+internal fun WallpaperTarget.labelRes(): Int = when (this) {
     WallpaperTarget.HOME -> R.string.wallpaper_target_home
     WallpaperTarget.LOCK -> R.string.wallpaper_target_lock
     WallpaperTarget.BOTH -> R.string.wallpaper_target_both
@@ -277,17 +307,6 @@ internal fun WallpaperStyle.labelRes(): Int = when (this) {
     WallpaperStyle.BLOCKS -> R.string.wallpaper_style_blocks
     WallpaperStyle.TILES -> R.string.wallpaper_style_tiles
     WallpaperStyle.FRAMES -> R.string.wallpaper_style_frames
-}
-
-/** A labelled group of rows, closed by a hairline. */
-@Composable
-private fun Group(label: String, rows: @Composable () -> Unit) {
-    SectionLabel(label)
-    Spacer(modifier = Modifier.height(4.dp))
-    rows()
-    Spacer(modifier = Modifier.height(8.dp))
-    SectionDivider()
-    Spacer(modifier = Modifier.height(20.dp))
 }
 
 /**
