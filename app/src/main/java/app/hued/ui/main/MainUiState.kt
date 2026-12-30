@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import app.hued.data.local.entity.ProcessingCheckpointEntity
 import app.hued.data.model.PermissionState
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
@@ -48,7 +49,6 @@ data class MainUiState(
     val shareTarget: PeriodPaletteUi? = null,
     val shareTargetPeriod: TimePeriod? = null,
     val folders: List<FolderUiState> = emptyList(),
-    val showSettings: Boolean = false,
     val newFolders: List<FolderUiState> = emptyList(),
     val showNewFoldersDialog: Boolean = false,
     // Streak: consecutive weeks (ending now) that captured color. 0 = no streak to show.
@@ -83,7 +83,6 @@ sealed interface MainEvent {
     data object OnboardingComplete : MainEvent
     data object RetryPermission : MainEvent
     data object ShowSettings : MainEvent
-    data object HideSettings : MainEvent
     data class ToggleFolder(val path: String, val include: Boolean) : MainEvent
     data object ReprocessGallery : MainEvent
     data class ToggleNewFolder(val path: String, val include: Boolean) : MainEvent
@@ -93,4 +92,19 @@ sealed interface MainEvent {
     data object CloseColor : MainEvent
     data class NotificationNudgeAnswered(val accepted: Boolean) : MainEvent
     data object DismissRecapCard : MainEvent
+}
+
+/**
+ * What the app should say about processing. The checkpoint is the record of what the service has
+ * done; before the service has written one (first run, or just after everything was cleared for a
+ * re-read) there is only what was [requested].
+ */
+fun resolveProcessingState(
+    checkpoint: ProcessingCheckpointEntity?,
+    requested: ProcessingState,
+): ProcessingState = when {
+    checkpoint == null -> requested
+    checkpoint.isComplete -> ProcessingState.Ready
+    checkpoint.currentYearDone -> ProcessingState.UpdatingHistory(checkpoint.totalFound, checkpoint.totalProcessed)
+    else -> ProcessingState.InitialProcessing(checkpoint.totalFound, checkpoint.totalProcessed)
 }

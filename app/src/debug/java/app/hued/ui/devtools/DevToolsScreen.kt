@@ -179,8 +179,7 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
         // Reprocess gallery — closes dev tools to show progress on main screen
         Button(
             onClick = {
-                val intent = android.content.Intent(context, app.hued.processing.ProcessingService::class.java)
-                androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                app.hued.processing.ProcessingService.start(context, app.hued.processing.ProcessingMode.FRESH)
                 onClose()
             },
         ) {

@@ -4,10 +4,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import app.hued.R
 import app.hued.data.DevToolsSettingsProvider
 import app.hued.data.local.entity.PaletteResultEntity
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -52,6 +55,13 @@ class ProcessingService : Service() {
     companion object {
         const val CHANNEL_ID = "hued_processing"
         const val NOTIFICATION_ID = 1
+        private const val EXTRA_MODE = "mode"
+
+        /** The one way to ask for processing, so every caller states what kind of run it wants. */
+        fun start(context: Context, mode: ProcessingMode = ProcessingMode.INCREMENTAL) {
+            val intent = Intent(context, ProcessingService::class.java).putExtra(EXTRA_MODE, mode.name)
+            ContextCompat.startForegroundService(context, intent)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -62,37 +72,71 @@ class ProcessingService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.processing_notification)))
     }
 
+    private val queue = ProcessingQueue()
+
+    @Volatile
+    private var currentRun: Job? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // A second start request while a run is in flight (new folders confirmed, reprocess tapped,
-        // app relaunched) must NOT start a parallel processGallery() — two runs race on the singleton
-        // checkpoint row and double-extract the same images. Queue a re-run instead.
-        if (processingJob?.isActive == true) {
-            rerunRequested = true
-            return START_STICKY
-        }
-        processingJob = serviceScope.launch {
-            try {
-                do {
-                    rerunRequested = false
-                    processGallery()
-                } while (rerunRequested)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Without this the coroutine dies before stopSelf() and the service is stranded in
-                // the foreground with a permanent "Building your color history…" notification.
-                android.util.Log.e("ProcessingService", "Gallery processing failed", e)
-            } finally {
-                stopSelf()
-            }
+        // A restart by the system after the process was killed carries no intent: pick up
+        // whatever is new.
+        val mode = intent?.getStringExtra(EXTRA_MODE)
+            ?.let { name -> ProcessingMode.entries.firstOrNull { it.name == name } }
+            ?: ProcessingMode.INCREMENTAL
+
+        // Only one run at a time: two would race on the singleton checkpoint row and extract the
+        // same images twice. A request that arrives mid-run is queued, and a "start over" request
+        // also stops the run in flight — otherwise that run keeps writing results and a finished
+        // checkpoint on top of the data that was just cleared, and the re-read never happens.
+        when (queue.request(mode, startId)) {
+            ProcessingQueue.Decision.START -> serviceScope.launch { runQueue() }
+            ProcessingQueue.Decision.RESTART -> currentRun?.cancel()
+            ProcessingQueue.Decision.QUEUED -> Unit
         }
         return START_STICKY
     }
 
-    private var processingJob: Job? = null
+    private suspend fun runQueue() {
+        var lastStartId = 0
+        try {
+            while (true) {
+                val mode = when (val next = queue.next()) {
+                    is ProcessingQueue.Next.Run -> next.mode
+                    is ProcessingQueue.Next.Idle -> {
+                        lastStartId = next.lastStartId
+                        break
+                    }
+                }
+                try {
+                    coroutineScope {
+                        val run = launch {
+                            if (mode == ProcessingMode.FRESH) clearEverything()
+                            processGallery()
+                        }
+                        currentRun = run
+                        run.join()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Without this the coroutine dies before the service stops and it is stranded
+                    // in the foreground with a permanent "Reading your photos…" notification.
+                    android.util.Log.e("ProcessingService", "Gallery processing failed", e)
+                }
+            }
+        } finally {
+            // Stop only if no newer request arrived since the queue went idle; a newer one has
+            // already started its own loop and must not be torn down with this one.
+            stopSelf(lastStartId)
+        }
+    }
 
-    @Volatile
-    private var rerunRequested = false
+    /** Forget every photo that was read, so the next pass builds the palettes from nothing. */
+    private suspend fun clearEverything() = withContext(ioDispatcher) {
+        paletteRepository.clearCheckpoint()
+        paletteRepository.deleteAllPalettes()
+        paletteRepository.deleteAllResults()
+    }
 
     private var paletteDepth: Int = 5
 
@@ -130,7 +174,27 @@ class ProcessingService : Service() {
             galleryScanner.scanGallery(excludedFolders, sinceDateAdded)
         }
 
-        if (allImages.isEmpty()) return
+        if (allImages.isEmpty()) {
+            // Nothing to read. Unless a finished run is already on record, say so: with no
+            // checkpoint at all the app would wait on "looking through your photos" for ever.
+            if (checkpoint?.isComplete != true) {
+                withContext(ioDispatcher) {
+                    paletteRepository.saveCheckpoint(
+                        ProcessingCheckpointEntity(
+                            lastMediaStoreId = 0,
+                            lastTimestamp = checkpoint?.lastTimestamp ?: 0L,
+                            totalProcessed = checkpoint?.totalProcessed ?: 0,
+                            totalFound = checkpoint?.totalProcessed ?: 0,
+                            isComplete = true,
+                            currentYearDone = true,
+                            lastDateAdded = checkpoint?.lastDateAdded ?: 0L,
+                        ),
+                    )
+                }
+                updateWidget()
+            }
+            return
+        }
 
         // Split into current year and older
         val currentYearStart = LocalDate.of(LocalDate.now().year, 1, 1)

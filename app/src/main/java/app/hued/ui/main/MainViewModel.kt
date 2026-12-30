@@ -1,10 +1,8 @@
 package app.hued.ui.main
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -21,6 +19,7 @@ import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
 import app.hued.processing.GalleryScanner
 import app.hued.processing.PermissionStateManager
+import app.hued.processing.ProcessingMode
 import app.hued.processing.ProcessingService
 import app.hued.util.DateUtils
 import app.hued.util.toComposeColor
@@ -118,14 +117,7 @@ class MainViewModel @Inject constructor(
             )
         }
 
-        val processingState = when {
-            checkpoint != null && !checkpoint.isComplete && !checkpoint.currentYearDone ->
-                ProcessingState.InitialProcessing(checkpoint.totalFound, checkpoint.totalProcessed)
-            checkpoint != null && !checkpoint.isComplete && checkpoint.currentYearDone ->
-                ProcessingState.UpdatingHistory(checkpoint.totalFound, checkpoint.totalProcessed)
-            checkpoint != null && checkpoint.isComplete -> ProcessingState.Ready
-            else -> local.processingState
-        }
+        val processingState = resolveProcessingState(checkpoint, requested = local.processingState)
 
         val current = paletteUiList.firstOrNull()
         val currentEntity = palettes.firstOrNull()
@@ -215,13 +207,7 @@ class MainViewModel @Inject constructor(
                 // Handled by composable re-launching permission request
             }
             is MainEvent.ShowSettings -> {
-                viewModelScope.launch {
-                    loadFolders()
-                    _localState.update { it.copy(showSettings = true) }
-                }
-            }
-            is MainEvent.HideSettings -> {
-                _localState.update { it.copy(showSettings = false) }
+                viewModelScope.launch { loadFolders() }
             }
             is MainEvent.ToggleFolder -> {
                 viewModelScope.launch {
@@ -238,20 +224,11 @@ class MainViewModel @Inject constructor(
                 }
             }
             is MainEvent.ReprocessGallery -> {
-                viewModelScope.launch {
-                    // Always full reprocess: clear everything so settings take effect
-                    paletteRepository.clearCheckpoint()
-                    paletteRepository.deleteAllPalettes()
-                    paletteRepository.deleteAllResults()
-                    _localState.update {
-                        it.copy(
-                            showSettings = false,
-                            processingState = ProcessingState.InitialProcessing(0, 0),
-                        )
-                    }
-                    val intent = Intent(context, ProcessingService::class.java)
-                    ContextCompat.startForegroundService(context, intent)
-                }
+                // The service owns the clearing as well as the re-read, in that order and after
+                // stopping any run in flight. Clearing here and then merely asking the service to
+                // "start" let a run that was already going carry on and overwrite the cleared data.
+                _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
+                ProcessingService.start(context, ProcessingMode.FRESH)
             }
             is MainEvent.ToggleNewFolder -> {
                 _localState.update { state ->
@@ -323,8 +300,7 @@ class MainViewModel @Inject constructor(
 
     private fun startProcessing() {
         _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
-        val intent = Intent(context, ProcessingService::class.java)
-        ContextCompat.startForegroundService(context, intent)
+        ProcessingService.start(context)
         // Schedule weekly Monday notifications
         notificationScheduler.scheduleWeeklyRefresh()
     }
@@ -394,8 +370,7 @@ class MainViewModel @Inject constructor(
     }
 
     private fun startIncrementalProcessing() {
-        val intent = Intent(context, ProcessingService::class.java)
-        ContextCompat.startForegroundService(context, intent)
+        ProcessingService.start(context)
     }
 
     /**

@@ -111,11 +111,6 @@ fun MainScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { /* either answer is fine — the notification is optional */ }
 
-    val closeSettings = {
-        viewModel.onEvent(MainEvent.HideSettings)
-        screen = Screen.HOME
-    }
-
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
@@ -166,8 +161,15 @@ fun MainScreen(
                 onToggleFolder = { path, include ->
                     viewModel.onEvent(MainEvent.ToggleFolder(path, include))
                 },
-                onReprocess = { viewModel.onEvent(MainEvent.ReprocessGallery) },
-                onClose = closeSettings,
+                onReprocess = {
+                    // Which screen is showing is decided here, not in the view model. Confirming
+                    // the re-read used to raise the event and nothing else, so settings stayed
+                    // up, still holding the same unsaved changes, and asked again on every "done".
+                    // Home is where the progress is shown.
+                    viewModel.onEvent(MainEvent.ReprocessGallery)
+                    screen = Screen.HOME
+                },
+                onClose = { screen = Screen.HOME },
                 onOpenDevTools = if (BuildConfig.SHOW_DEV_TOOLS) {
                     { screen = Screen.DEV_TOOLS }
                 } else {
