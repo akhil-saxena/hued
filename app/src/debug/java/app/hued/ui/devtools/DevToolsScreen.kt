@@ -1,5 +1,9 @@
 package app.hued.ui.devtools
 
+import app.hued.data.local.entity.CollectionEntity
+import app.hued.data.model.TimePeriod
+import app.hued.data.repository.PeriodKey
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +56,7 @@ interface DevToolsEntryPoint {
     fun paletteRepository(): PaletteRepository
     fun settingsStore(): SettingsStore
     fun galleryProcessor(): app.hued.processing.GalleryProcessor
+    fun libraryRepository(): app.hued.data.repository.LibraryRepository
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -153,7 +158,7 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
                 }
             },
         ) {
-            Text("Seed 2 years of varied test data")
+            Text("Seed 2 years of test data, names and collections")
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -214,7 +219,8 @@ private suspend fun seedTestData(context: Context) = withContext(Dispatchers.IO)
                     imageUri = "seed://photo/$week/$index",
                     timestamp = minOf(takenAt, System.currentTimeMillis()),
                     colors = json.encodeToString(ListSerializer(String.serializer()), scene.photoColors(rng)),
-                    folderPath = "DCIM/Camera",
+                    // Every eighth week was a trip, kept in its own folder.
+                    folderPath = if (week % 8 == 3) SEED_TRIP_FOLDER else "DCIM/Camera",
                 ),
             )
         }
@@ -222,7 +228,33 @@ private suspend fun seedTestData(context: Context) = withContext(Dispatchers.IO)
     }
 
     entryPoint.galleryProcessor().rebuildPalettes()
+
+    // A few named weeks and two collections, so the screens for those have something in them.
+    val library = entryPoint.libraryRepository()
+    val thisWeek = DateUtils.startOfWeek(LocalDate.now())
+    listOf(3L to "lisbon", 11L to "first snow", 27L to "the long weekend").forEach { (weeksAgo, name) ->
+        library.namePeriod(PeriodKey(TimePeriod.WEEK, thisWeek.minusWeeks(weeksAgo).toEpochDay()), name)
+    }
+    library.namePeriod(PeriodKey(TimePeriod.MONTH, DateUtils.startOfMonth(LocalDate.now().minusMonths(2)).toEpochDay()), "moving house")
+
+    val seeded = setOf("last summer", "trips")
+    library.collections.first().filter { it.name in seeded }.forEach { library.deleteCollection(it.id) }
+    val lastYear = LocalDate.now().year - 1
+    library.saveCollection(
+        CollectionEntity(
+            name = "last summer",
+            startDate = LocalDate.of(lastYear, 6, 1).toEpochDay(),
+            endDate = LocalDate.of(lastYear, 8, 31).toEpochDay(),
+            folderPath = null,
+            createdAt = System.currentTimeMillis() - 1,
+        ),
+    )
+    library.saveCollection(
+        CollectionEntity(name = "trips", startDate = null, endDate = null, folderPath = SEED_TRIP_FOLDER, createdAt = System.currentTimeMillis()),
+    )
 }
+
+private const val SEED_TRIP_FOLDER = "Pictures/Trips"
 
 private const val SEED_WEEKS = 104
 
