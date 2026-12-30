@@ -64,6 +64,19 @@
     <string name="name_period_title">a name for this %s</string>
     <string name="name_placeholder">lisbon</string>
 
+    <!-- Collections -->
+    <string name="collections">collections</string>
+    <string name="collections_empty">A palette for any dates or folder \u2014 a trip, say.</string>
+    <string name="collection_new">new collection</string>
+    <string name="collection_dates">dates</string>
+    <string name="collection_any_dates">all dates</string>
+    <string name="collection_folder">folder</string>
+    <string name="collection_any_folder">all folders</string>
+    <string name="collection_no_photos">No photos there.</string>
+    <string name="collection_delete_question">delete this collection?</string>
+    <string name="delete">delete</string>
+    <string name="back">back</string>
+
     <!-- Hero / dashboard -->
     <string name="building_color_history">reading your photos</string>
     <string name="few_photos_note">only a few photos so far</string>

@@ -1,5 +1,6 @@
 package app.hued.ui.browse
 
+import app.hued.ui.components.ValueRow
 import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PeriodKey
 import app.hued.ui.theme.HuedSpacing
@@ -96,7 +97,7 @@ private val browseJson = Json { ignoreUnknownKeys = true }
  * both. Tap a week to read its colour names.
  */
 @Composable
-fun BrowseScreen(onClose: () -> Unit) {
+fun BrowseScreen(onClose: () -> Unit, onOpenCollections: () -> Unit = {}) {
     BackHandler(onBack = onClose)
 
     val context = LocalContext.current
@@ -152,7 +153,13 @@ fun BrowseScreen(onClose: () -> Unit) {
                 actionLabel = stringResource(R.string.close),
                 onAction = onClose,
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            // Palettes made to order — a trip, a folder — live one tap away from the weeks.
+            ValueRow(
+                title = stringResource(R.string.collections),
+                value = "",
+                onClick = onOpenCollections,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
             HueChips(selected = family, onSelect = { family = if (family == it) null else it })
             Spacer(modifier = Modifier.height(20.dp))

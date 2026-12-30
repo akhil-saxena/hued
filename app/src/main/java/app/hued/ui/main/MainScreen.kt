@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import app.hued.ui.collections.CollectionsScreen
 import app.hued.ui.components.TextEntryDialog
 import androidx.compose.ui.semantics.Role
 import app.hued.ui.theme.Wordmark
@@ -97,7 +98,7 @@ import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 /** The screens reachable from home. Order matters: a later screen slides in from the right. */
-private enum class Screen { HOME, BROWSE, INSIGHTS, RECAP, SETTINGS, PHOTO_ACCESS, DEV_TOOLS }
+private enum class Screen { HOME, BROWSE, COLLECTIONS, INSIGHTS, RECAP, SETTINGS, PHOTO_ACCESS, DEV_TOOLS }
 
 @Composable
 fun MainScreen(
@@ -168,7 +169,11 @@ fun MainScreen(
                     }
                 },
             )
-            Screen.BROWSE -> BrowseScreen(onClose = { screen = Screen.HOME })
+            Screen.BROWSE -> BrowseScreen(
+                onClose = { screen = Screen.HOME },
+                onOpenCollections = { screen = Screen.COLLECTIONS },
+            )
+            Screen.COLLECTIONS -> CollectionsScreen(onClose = { screen = Screen.BROWSE })
             Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
             Screen.PHOTO_ACCESS -> PhotoAccessScreen(
