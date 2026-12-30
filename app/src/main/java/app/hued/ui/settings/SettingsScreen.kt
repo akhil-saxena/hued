@@ -1,5 +1,16 @@
 package app.hued.ui.settings
 
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import app.hued.data.backup.BackupException
+import app.hued.data.backup.BackupFile
+import app.hued.data.backup.BackupManager
+import app.hued.data.backup.BackupProblem
+import app.hued.data.backup.RestoreMode
+import app.hued.ui.components.PillButton
+import app.hued.ui.theme.LocalHuedTextMuted
+import java.time.LocalDate
 import app.hued.notification.NotePreferences
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
@@ -84,6 +95,7 @@ interface SettingsEntryPoint {
     fun wallpaperUpdater(): WallpaperUpdater
     fun notificationPermissionHelper(): NotificationPermissionHelper
     fun paletteRepository(): PaletteRepository
+    fun backupManager(): BackupManager
 }
 
 private val PALETTE_DEPTH_RANGE = 3..15
@@ -98,6 +110,7 @@ private enum class Section(val titleRes: Int) {
     PALETTES(R.string.settings_palettes),
     WALLPAPER(R.string.settings_wallpaper),
     NOTIFICATIONS(R.string.settings_notifications),
+    BACKUP(R.string.settings_backup),
 }
 
 /**
@@ -216,6 +229,11 @@ fun SettingsScreen(
                     value = notificationsValue(notes, notificationsAllowed),
                     onClick = { section = Section.NOTIFICATIONS },
                 )
+                ValueRow(
+                    title = stringResource(R.string.settings_backup),
+                    value = "",
+                    onClick = { section = Section.BACKUP },
+                )
                 if (onOpenDevTools != null) {
                     ValueRow(title = stringResource(R.string.developer_tools), value = "", onClick = onOpenDevTools)
                 }
@@ -303,6 +321,8 @@ fun SettingsScreen(
                 )
             }
 
+            Section.BACKUP -> BackupSection(entryPoint.backupManager())
+
             Section.NOTIFICATIONS -> NotesSection(notes, notificationsAllowed) { changed ->
                 scope.launch { settingsProvider.setNotePreferences(changed) }
             }
@@ -340,6 +360,97 @@ internal fun WallpaperStyle.labelRes(): Int = when (this) {
     WallpaperStyle.BLOCKS -> R.string.wallpaper_style_blocks
     WallpaperStyle.TILES -> R.string.wallpaper_style_tiles
     WallpaperStyle.FRAMES -> R.string.wallpaper_style_frames
+}
+
+/**
+ * Save everything hued has worked out to a file, or bring a file back. Both go through Android's
+ * own file picker, so the file is wherever the user puts it and nothing is sent anywhere.
+ */
+@Composable
+private fun BackupSection(backups: BackupManager) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    // A file that has been read and found sound, waiting for "replace" or "add".
+    var pending by remember { mutableStateOf<BackupFile?>(null) }
+    val say = { message: Int -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+
+    val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                say(if (backups.save(uri)) R.string.backup_saved else R.string.backup_save_failed)
+                busy = false
+            }
+        }
+    }
+    val restoreFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                try {
+                    pending = backups.read(uri)
+                } catch (e: BackupException) {
+                    say(
+                        when (e.problem) {
+                            BackupProblem.NOT_A_BACKUP -> R.string.backup_not_a_backup
+                            BackupProblem.NEWER_VERSION -> R.string.backup_newer_version
+                            BackupProblem.DAMAGED -> R.string.backup_damaged
+                        },
+                    )
+                }
+                busy = false
+            }
+        }
+    }
+
+    pending?.let { file ->
+        val restore = { mode: RestoreMode ->
+            pending = null
+            scope.launch {
+                busy = true
+                try {
+                    backups.restore(file, mode)
+                    say(R.string.backup_restored)
+                } catch (e: Exception) {
+                    android.util.Log.w("Settings", "Restore failed", e)
+                    say(R.string.backup_damaged)
+                }
+                busy = false
+            }
+            Unit
+        }
+        HuedDialog(
+            title = stringResource(R.string.backup_restore_question),
+            body = pluralStringResource(R.plurals.backup_restore_body, file.photos.size, file.photos.size),
+            confirmLabel = stringResource(R.string.backup_replace),
+            onConfirm = { restore(RestoreMode.REPLACE) },
+            dismissLabel = stringResource(R.string.backup_add),
+            onDismiss = { restore(RestoreMode.MERGE) },
+            // Tapping outside, or back, restores nothing.
+            onDismissRequest = { pending = null },
+        )
+    }
+
+    Text(
+        text = stringResource(R.string.backup_what),
+        style = MaterialTheme.typography.bodyLarge,
+        color = LocalHuedTextMuted.current,
+    )
+    Spacer(modifier = Modifier.height(20.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton(
+            text = stringResource(R.string.backup_save),
+            onClick = { if (!busy) saveTo.launch("hued-backup-${LocalDate.now()}.json") },
+            filled = true,
+        )
+        PillButton(
+            text = stringResource(R.string.backup_restore),
+            // Any file may be offered: some file managers do not label a backup as JSON.
+            onClick = { if (!busy) restoreFrom.launch(arrayOf("application/json", "text/plain", "*/*")) },
+            color = LocalHuedTextMuted.current,
+        )
+    }
 }
 
 /** Whether notifications are allowed, re-read whenever the screen comes back from a system one. */

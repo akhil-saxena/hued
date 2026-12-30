@@ -222,6 +222,23 @@
     <string name="settings_palettes">palettes</string>
     <string name="settings_wallpaper">wallpaper</string>
     <string name="settings_notifications">notifications</string>
+    <string name="settings_backup">backup</string>
+    <string name="backup_what">The file holds only colors, not photos.</string>
+    <string name="backup_save">save a backup</string>
+    <string name="backup_restore">restore</string>
+    <string name="backup_restore_question">restore this backup?</string>
+    <plurals name="backup_restore_body">
+        <item quantity="one">It holds the colors of %d photo. Replace what\u2019s here, or add to it?</item>
+        <item quantity="other">It holds the colors of %d photos. Replace what\u2019s here, or add to it?</item>
+    </plurals>
+    <string name="backup_replace">replace</string>
+    <string name="backup_add">add</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_save_failed">Couldn\u2019t save the backup</string>
+    <string name="backup_restored">Restored</string>
+    <string name="backup_not_a_backup">That isn\u2019t a hued backup</string>
+    <string name="backup_newer_version">That backup needs a newer hued</string>
+    <string name="backup_damaged">That backup is damaged</string>
     <string name="note_weekly">weekly</string>
     <string name="note_monthly">monthly</string>
     <string name="note_yearly">yearly</string>
