@@ -20,7 +20,9 @@ drawn from the photos you take. It is something to glance at and feel, not somet
 - **Readable by everyone.** Quiet never means faint or small. See the rules below; they are not
   negotiable for the sake of looks.
 - **Private, and visibly so.** Access is granted in Android's own screens, and what is granted
-  there is exactly what is read.
+  there is exactly what is read. Nothing leaves the phone unless the user sends it: a share, an
+  export, a backup file they save themselves.
+- **No gradients.** Colour meets colour at a hard edge, on screen and on the wallpaper.
 
 ## Type
 
@@ -109,6 +111,21 @@ Tokens live in `ui/theme/Spacing.kt`.
 - **Nudge card** (`NudgeCard`): an outlined invitation with two answers. One at a time, asked once.
 - **Progress** (`ProcessingStatus`): one line and a 2dp bar. The first read is the exception: it
   takes the screen, as a palette strip that fills in.
+- **Settings** is a short list of subjects, each row showing where it stands, with a small screen
+  behind each. The list never scrolls; a subject with more than one control gets its own screen,
+  headed by its name and "back".
+- **Pickers** are Android's own wherever one exists — folders, photos, files, dates — so access
+  and choices are made in screens people already trust. The app's own picker is the colour
+  picker: a sheet of flat swatches, a row per tone and a column per hue. No sliders, no wheels,
+  no blends.
+- **Text entry** (`HuedTextField`, `TextEntryDialog`): one line in an outlined pill, with a faint
+  placeholder that doubles as the example.
+- **Chips** on the share overlay: small pills, filled when on, outlined when off.
+- **Wallpaper styles**: stripes, bands, blocks, tiles, frames. All flat colour with hard edges —
+  never a gradient, a blur or a texture. The layout is `WallpaperLayout`; the preview in settings
+  and the wallpaper itself are drawn from it, so the preview is the wallpaper.
+- **Widgets** are the colours edge to edge with a dark veil for the caption and the mark; either
+  can be switched off per widget.
 - **Dialogs**: only to confirm something slow or irreversible. Title, one sentence, a filled pill
   to go ahead and an outline pill to back out.
 

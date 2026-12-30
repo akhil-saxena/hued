@@ -16,29 +16,31 @@ Open the app and this week's palette is already there, filling the screen, with 
 
 YOUR PHOTOS STAY ON YOUR PHONE
 
-hued can't go online. It has no internet permission, no account, no analytics and no ads. It looks at your photos, keeps only the colors, and leaves the photos where they are.
+hued can't go online. It has no internet permission, no account, no analytics and no ads. It looks at your photos, keeps only the colors, and leaves the photos where they are. A backup is a file you save yourself, wherever you choose.
 
 WHAT YOU CAN DO
 
 • See your week, month and year as a palette
-• Tap a color to see its name, its hex code and the photos it came from
+• Tap a color to see its name, its hex code and the photos it came from, and open any of them in your gallery
+• Give a week a name, and make a collection for any dates or folder, like a trip
 • Compare this week with the same week last year
 • Look back on a whole year, page by page: the color that led it, a stripe for every week, your brightest and quietest weeks
-• Share a palette as a story, a square or a wallpaper, or copy its colors as text
-• Let your wallpaper follow your week, on its own
-• Put this week or this month on your home screen with a widget
-• Find past weeks by color
-• Choose which folders hued reads, and how many colors each palette has
+• Share a palette as a story or a square, choosing what the card carries, or export its colors as a hex list, CSS or JSON
+• Let your wallpaper follow your week, on the home screen, the lock screen or both, as stripes, bands, blocks, tiles or frames
+• Put your week, month, year so far or a single color on your home screen with a widget
+• Find past weeks by picking any color
+• Choose which folders hued reads, in Android's own folder picker
+• Save a backup file and restore it on a new phone
 
 A FEW NICE TOUCHES
 
 Every color gets a name, from a list of more than 31,000. Every palette gets one short line to go with it, like "A swimming pool from above" or "Coffee, no milk".
 
-On Mondays, if you'd like, hued tells you last week's colors are ready. One note a week, nothing else.
+If you'd like, hued tells you when a week, a month or a year of colors is ready. You choose which.
 
 HOW IT WORKS
 
-hued reads the photos in the folders you allow, picks out the main colors in each, and groups similar shades together. The first read takes a few minutes for a large gallery and happens once. After that it only looks at new photos.
+hued reads the photos in the folders you pick (or all your photos, if you prefer), picks out the main colors in each, and groups similar shades together. The first read takes a few minutes for a large gallery and happens once. After that it only looks at new photos.
 
 Works on phones, tablets and foldables, in light and dark.
 

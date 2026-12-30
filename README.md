@@ -10,15 +10,17 @@ All processing happens on-device. Your photos never leave your phone.
 
 ## Features
 
-- **Instant palette on launch** — current month's palette displayed immediately, zero taps
-- **Color naming** — 18,000+ evocative color names ("Distant Horizon," "Burnt Sienna," "Forest Canopy")
-- **Poetic descriptions** — each palette gets a one-line description matched to its properties
-- **Weekly color ritual** — Monday notification: "Your week in color is ready"
-- **Delight moments** — monochrome month acknowledgments, harmony detection, streaks, Year in Color
-- **Share cards** — beautiful, social-native images generated in one tap
-- **Home screen widget** — current weekly palette always visible
-- **Time views** — switch between week, month and year
-- **Privacy first** — no network permission, no analytics, no cloud processing
+- **Instant palette on launch** — this week's palette, zero taps; switch to month or year
+- **Color naming** — 31,000+ evocative color names, and one short line for every palette
+- **Names and collections** — name a week; make a palette for any dates or one folder, such as a trip
+- **Browse by color** — find weeks by hue, by text, or by picking any color
+- **Insights and a year recap** — month by month, warm and cool, brightest and quietest weeks
+- **Share and export** — story or square cards you can pare down; colors as a hex list, CSS or JSON
+- **Wallpaper** — follows your week, on home, lock or both, in five hard-edged styles
+- **Widgets** — week, month, year so far, one color; each can be set up
+- **Notes** — optional, when a week, a month or a year is ready
+- **Backup** — everything hued has worked out, in one file you save yourself
+- **Privacy first** — no network permission, no analytics; access is granted in Android's own pickers
 
 ## Tech Stack
 

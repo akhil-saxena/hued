@@ -62,7 +62,7 @@
 
 <div class="wordmark">hued</div>
 <h1>Privacy Policy</h1>
-<p class="updated">Last updated: December 29, 2026</p>
+<p class="updated">Last updated: December 30, 2026</p>
 
 <h2>Overview</h2>
 <p>hued is designed with privacy as a core principle. All image processing happens entirely on your device. Your photos never leave your phone.</p>
@@ -82,25 +82,34 @@
 <h2>Data Stored on Device</h2>
 <p>hued stores the following data locally on your device:</p>
 <ul>
-  <li><strong>Color data</strong> — The main colors of each photo (hex color codes), with a reference to where that photo is on your device. The photo itself is never copied</li>
-  <li><strong>Palette metadata</strong> — Aggregated color palettes per time period, photo counts, poetic descriptions</li>
-  <li><strong>Processing state</strong> — Checkpoint data to resume scanning after interruption</li>
-  <li><strong>Settings</strong> — Your preferences for palette depth, weighted bands, folder exclusions, and whether your wallpaper follows your week</li>
-  <li><strong>Folder paths</strong> — Which folders to include or exclude from scanning</li>
+  <li><strong>Color data</strong> &mdash; The main colors of each photo (hex color codes), with a reference to where that photo is on your device, the folder it is in and when it was taken. The photo itself is never copied</li>
+  <li><strong>Palette metadata</strong> &mdash; Aggregated color palettes per week, month and year, photo counts, poetic descriptions</li>
+  <li><strong>Names and collections</strong> &mdash; Names you give a week, month or year, and collections you save (a name, a range of dates, a folder)</li>
+  <li><strong>Processing state</strong> &mdash; Checkpoint data to resume scanning after interruption</li>
+  <li><strong>Settings</strong> &mdash; Your preferences: colors per palette, band widths, wallpaper, which notifications you want, share card options, and how each widget is set up</li>
+  <li><strong>Folders</strong> &mdash; Which folders you allowed hued to read, and which folders inside them you left out</li>
 </ul>
-<p>All data is stored in an app-private Room database that other apps cannot access.</p>
+<p>All data is stored in the app&rsquo;s private storage, which other apps cannot access.</p>
 
 <h2>Photo Access</h2>
-<p>hued requests permission to read your photo gallery in order to extract color information. It reads image pixels to work out each photo's main colors. No image data is stored or transmitted. Only the color codes, and a reference to the photo they came from, are saved.</p>
-<p>When you tap a color, hued shows small previews of the photos that color was found in. These are read from your gallery at that moment, shown on screen, and not kept.</p>
-<p>On Android 14+, hued supports partial photo access. You can choose which photos hued can see.</p>
+<p>hued reads photos only from what you allow, and you choose that in Android&rsquo;s own screens. You can pick one or more folders in the system folder picker; hued then reads only those folders, and needs no photo permission at all. Or you can allow all photos in the system permission dialog. On Android 14 and later that dialog also lets you select individual photos.</p>
+<p>You can change this at any time in settings, under photo access, by reopening the same system screens. Folders you remove are forgotten along with the colors read from them.</p>
+<p>hued reads image pixels to work out each photo&rsquo;s main colors. No image data is stored or transmitted. Only the color codes, and a reference to the photo they came from, are saved.</p>
+<p>When you tap a color, hued shows small previews of the photos that color was found in. These are read at that moment, shown on screen, and not kept. If you choose to open one, it is handed to the gallery app on your device.</p>
+
+<h2>Notifications</h2>
+<p>If you allow notifications, hued can tell you when a week, a month or a year of colors is ready. You choose which of the three you get, and they are created on your device. Nothing is sent to or from a server.</p>
+
+<h2>Backup Files</h2>
+<p>From settings you can save a backup file and restore one. The file is written and read through Android&rsquo;s file picker, to wherever you choose. It holds what hued has worked out &mdash; each photo&rsquo;s colors with its reference, folder and date, your palettes, names, collections and settings &mdash; and no image data.</p>
+<p>The file stays on your device unless you move it or save it somewhere that syncs, such as a cloud drive you picked in the file picker. hued itself never uploads it.</p>
 
 <h2>Share Cards and Wallpaper</h2>
-<p>When you share a palette, hued makes a PNG image containing only colors and text (no photos). It is shared through Android's standard share sheet. The image is held briefly on your device and cleared the next time the app opens.</p>
-<p>If you switch on &ldquo;wallpaper follows your week&rdquo;, or choose &ldquo;use as wallpaper&rdquo;, hued sets your device wallpaper to an image made only of your palette's colors. Nothing leaves your device.</p>
+<p>When you share a palette, hued makes a PNG image containing only colors and text (no photos), or plain text listing its colors. It is shared through Android&rsquo;s standard share sheet. Images are held briefly on your device and cleared the next time the app opens.</p>
+<p>If you switch on the weekly wallpaper, or choose &ldquo;use as wallpaper&rdquo;, hued sets your device wallpaper to an image made only of your palette&rsquo;s colors. Nothing leaves your device.</p>
 
 <h2>Data Deletion</h2>
-<p>Uninstalling hued removes all stored data. You can also reprocess your gallery from Settings, which clears all existing data and starts fresh.</p>
+<p>Uninstalling hued removes all stored data. Backup files you saved are yours and stay where you put them until you delete them.</p>
 
 <h2>Children's Privacy</h2>
 <p>hued does not knowingly collect data from children under 13. The app contains no user-generated content, social features, or data collection.</p>
