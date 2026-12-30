@@ -24,29 +24,25 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.annotation.StringRes
 import app.hued.R
-import app.hued.data.model.TimePeriod
+import app.hued.ui.main.HomeTab
+import app.hued.ui.main.HomeTabs
 import app.hued.ui.theme.HuedTheme
 import app.hued.ui.theme.LocalHuedTextMuted
 
-@StringRes
-private fun TimePeriod.labelRes(): Int = when (this) {
-    TimePeriod.WEEK -> R.string.period_week
-    TimePeriod.MONTH -> R.string.period_month
-    TimePeriod.YEAR -> R.string.period_year
-}
-
+/**
+ * The tabs across the top of home. The chosen one lies flat with a line under it; the others
+ * stand upright beside it.
+ */
 @Composable
 fun TimePeriodSelector(
-    selected: TimePeriod,
-    onSelect: (TimePeriod) -> Unit,
+    tabs: List<HomeTab>,
+    selected: HomeTab,
+    onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val periods = TimePeriod.entries
-    // Enum names are identifiers, not copy: period.name.lowercase() rendered "week"/"month"/"year"
-    // untranslated (and via the default locale) even though the strings already exist.
-    val selectedLabel = stringResource(selected.labelRes())
+    val periods = tabs
+    val selectedLabel = stringResource(selected.labelRes)
     val selectorDescription = stringResource(R.string.cd_time_period_selected, selectedLabel)
 
     Column(
@@ -57,7 +53,9 @@ fun TimePeriodSelector(
         // Tab labels row — at least 56dp so the line never shifts, taller when the system font
         // size is large enough that an upright label needs the room.
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            // With a collections tab the row is taller from the start: its upright label is the
+            // longest, and the row must not change height as tabs are chosen.
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (HomeTab.COLLECTIONS in tabs) 96.dp else 56.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             periods.forEach { period ->
@@ -71,7 +69,7 @@ fun TimePeriodSelector(
                             .pointerInput(period) { detectTapGestures { onSelect(period) } },
                     ) {
                         Text(
-                            text = stringResource(period.labelRes()),
+                            text = stringResource(period.labelRes),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.padding(bottom = 4.dp),
@@ -96,7 +94,7 @@ fun TimePeriodSelector(
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         Text(
-                            text = stringResource(period.labelRes()),
+                            text = stringResource(period.labelRes),
                             style = MaterialTheme.typography.labelMedium,
                             color = LocalHuedTextMuted.current,
                             maxLines = 1,
@@ -136,7 +134,7 @@ fun TimePeriodSelector(
 @Composable
 private fun TimePeriodSelectorPreviewWeek() {
     HuedTheme {
-        TimePeriodSelector(selected = TimePeriod.WEEK, onSelect = {})
+        TimePeriodSelector(tabs = HomeTabs.shown(0), selected = HomeTab.WEEK, onSelect = {})
     }
 }
 
@@ -144,7 +142,7 @@ private fun TimePeriodSelectorPreviewWeek() {
 @Composable
 private fun TimePeriodSelectorPreviewMonth() {
     HuedTheme {
-        TimePeriodSelector(selected = TimePeriod.MONTH, onSelect = {})
+        TimePeriodSelector(tabs = HomeTabs.shown(0), selected = HomeTab.MONTH, onSelect = {})
     }
 }
 
@@ -152,6 +150,6 @@ private fun TimePeriodSelectorPreviewMonth() {
 @Composable
 private fun TimePeriodSelectorPreviewYear() {
     HuedTheme {
-        TimePeriodSelector(selected = TimePeriod.YEAR, onSelect = {})
+        TimePeriodSelector(tabs = HomeTabs.shown(0), selected = HomeTab.YEAR, onSelect = {})
     }
 }

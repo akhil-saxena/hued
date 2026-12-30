@@ -1,5 +1,12 @@
 package app.hued.ui.main
 
+import app.hued.ui.collections.CollectionMath
+import app.hued.ui.collections.CollectionQuery
+import app.hued.ui.collections.CollectionUi
+import app.hued.ui.collections.CollectionsUiState
+import app.hued.ui.collections.CollectionsViewModel
+import app.hued.ui.components.HuedDialog
+import app.hued.ui.share.ShareOverlay
 import androidx.compose.runtime.LaunchedEffect
 import app.hued.ui.collections.CollectionsScreen
 import app.hued.ui.components.TextEntryDialog
@@ -120,6 +127,21 @@ fun MainScreen(
         accessFrom = screen
         screen = Screen.PHOTO_ACCESS
     }
+    // Collections: shown on home as a fourth tab, and made from several places.
+    val collectionsViewModel: CollectionsViewModel = hiltViewModel()
+    val collections by collectionsViewModel.state.collectAsStateWithLifecycle()
+    var onCollectionsTab by rememberSaveable { mutableStateOf(false) }
+    // The form for a new collection, opened straight from home or browse: what it starts with,
+    // and the screen to go back to.
+    var newCollection by remember { mutableStateOf<Pair<CollectionQuery, String>?>(null) }
+    var collectionsFrom by rememberSaveable { mutableStateOf(Screen.BROWSE) }
+    val startCollection = { query: CollectionQuery, name: String ->
+        newCollection = query to name
+        collectionsFrom = screen
+        screen = Screen.COLLECTIONS
+    }
+    var sharingCollection by remember { mutableStateOf<PeriodPaletteUi?>(null) }
+
     // A colour handed to browse by "find weeks" on a colour sheet.
     var browseColor by rememberSaveable { mutableStateOf<String?>(null) }
     val findColor = { hex: String ->
@@ -179,6 +201,13 @@ fun MainScreen(
                 onOpenInsights = { screen = Screen.INSIGHTS },
                 onOpenSettings = { screen = Screen.SETTINGS },
                 onOpenPhotoAccess = openPhotoAccess,
+                collections = collections,
+                onCollectionsTab = onCollectionsTab,
+                onShowCollectionsTab = { onCollectionsTab = it },
+                onNewCollection = startCollection,
+                onOpenCollectionColor = collectionsViewModel::openColor,
+                onShareCollection = { sharingCollection = it },
+                onDeleteCollection = collectionsViewModel::delete,
                 onOpenRecap = openRecap,
                 onAcceptNotifications = {
                     viewModel.onEvent(MainEvent.NotificationNudgeAnswered(accepted = true))
@@ -192,12 +221,28 @@ fun MainScreen(
                     browseColor = null
                     screen = Screen.HOME
                 },
-                onOpenCollections = { screen = Screen.COLLECTIONS },
+                onOpenCollections = {
+                    newCollection = null
+                    collectionsFrom = Screen.BROWSE
+                    screen = Screen.COLLECTIONS
+                },
+                hasCollections = collections.collections.isNotEmpty(),
+                onNewCollection = { startCollection(CollectionQuery(), "") },
                 initialColorHex = browseColor,
             )
             Screen.COLLECTIONS -> CollectionsScreen(
-                onClose = { screen = Screen.BROWSE },
+                onClose = { screen = collectionsFrom },
                 onFindColor = findColor,
+                startWith = newCollection?.first,
+                startName = newCollection?.second.orEmpty(),
+                // A collection just made is the thing to look at next: home, on its tab.
+                onSaved = {
+                    if (newCollection != null) {
+                        onCollectionsTab = true
+                        collectionsFrom = Screen.HOME
+                    }
+                },
+                viewModel = collectionsViewModel,
             )
             Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
@@ -244,6 +289,24 @@ fun MainScreen(
         }
     }
 
+    // The colour sheet and the share overlay for a collection shown on the home tab — the same
+    // ones a collection's own screen uses.
+    if (screen == Screen.HOME) {
+        collections.colorSheet?.let { sheet ->
+            ColorSheet(
+                sheet = sheet,
+                onDismiss = collectionsViewModel::closeColor,
+                onFind = {
+                    collectionsViewModel.closeColor()
+                    findColor(sheet.hex)
+                },
+            )
+        }
+    }
+    sharingCollection?.let { palette ->
+        ShareOverlay(palette = palette, period = TimePeriod.MONTH, isCurrent = false, onDismiss = { sharingCollection = null })
+    }
+
     state.colorSheet?.let { sheet ->
         ColorSheet(
             sheet = sheet,
@@ -264,6 +327,13 @@ private fun HomeContent(
     onOpenInsights: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPhotoAccess: () -> Unit,
+    collections: CollectionsUiState,
+    onCollectionsTab: Boolean,
+    onShowCollectionsTab: (Boolean) -> Unit,
+    onNewCollection: (CollectionQuery, String) -> Unit,
+    onOpenCollectionColor: (CollectionUi, Int) -> Unit,
+    onShareCollection: (PeriodPaletteUi) -> Unit,
+    onDeleteCollection: (Long) -> Unit,
     onOpenRecap: (year: Int) -> Unit,
     onAcceptNotifications: () -> Unit,
 ) {
@@ -294,8 +364,29 @@ private fun HomeContent(
     // Whether the "a year ago" palette is opened up into a labelled strip.
     var yearAgoOpen by rememberSaveable { mutableStateOf(false) }
 
-    val periods = TimePeriod.entries
-    val currentIndex = periods.indexOf(state.activePeriod)
+    // Week, month, year — and collections, after year, once there is one.
+    val collectionCount = collections.collections.size
+    val tabs = HomeTabs.shown(collectionCount)
+    val tab = HomeTabs.current(onCollectionsTab, state.activePeriod, collectionCount)
+    val selectTab = { chosen: HomeTab ->
+        onShowCollectionsTab(chosen == HomeTab.COLLECTIONS)
+        chosen.period?.let { onEvent(MainEvent.SelectPeriod(it)) }
+        Unit
+    }
+    // The last collection was deleted while its tab was showing: fall back to the year.
+    LaunchedEffect(onCollectionsTab, collections.loaded, collectionCount) {
+        if (HomeTabs.lostCollections(onCollectionsTab, collections.loaded, collectionCount)) selectTab(HomeTab.YEAR)
+    }
+    // Which collection leads the tab: the one last tapped, otherwise the newest.
+    var leadingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    // Turning a period into a collection: its dates, and its name if it has one.
+    val collect = { palette: PeriodPaletteUi ->
+        onNewCollection(
+            CollectionQuery(startDay = palette.startEpochDay, endDay = palette.endEpochDay - 1),
+            palette.name.orEmpty(),
+        )
+    }
 
     val isProcessing = state.processingState is ProcessingState.InitialProcessing
     val isUpdatingHistory = state.processingState is ProcessingState.UpdatingHistory
@@ -333,29 +424,49 @@ private fun HomeContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(currentIndex) {
+                    .pointerInput(tab, tabs) {
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
                             onDragStart = { totalDrag = 0f },
                             onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
                             onDragEnd = {
                                 val threshold = 80f
-                                if (totalDrag < -threshold && currentIndex < periods.lastIndex) {
-                                    onEvent(MainEvent.SelectPeriod(periods[currentIndex + 1]))
-                                } else if (totalDrag > threshold && currentIndex > 0) {
-                                    onEvent(MainEvent.SelectPeriod(periods[currentIndex - 1]))
+                                val step = when {
+                                    totalDrag < -threshold -> 1
+                                    totalDrag > threshold -> -1
+                                    else -> 0
                                 }
+                                if (step != 0) HomeTabs.neighbour(tabs, tab, step)?.let(selectTab)
                             },
                         )
                     },
                 contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
             ) {
                 item(key = "selector") {
-                    TimePeriodSelector(
-                        selected = state.activePeriod,
-                        onSelect = { onEvent(MainEvent.SelectPeriod(it)) },
-                    )
+                    TimePeriodSelector(tabs = tabs, selected = tab, onSelect = selectTab)
                     Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                if (tab == HomeTab.COLLECTIONS) {
+                    val leading = collections.collections.firstOrNull { it.id == leadingId }
+                        ?: collections.collections.first()
+                    item(key = "collection") {
+                        CollectionHero(
+                            collection = leading,
+                            onOpenColor = { index -> onOpenCollectionColor(leading, index) },
+                            onShare = { leading.palette?.let(onShareCollection) },
+                            onDelete = { onDeleteCollection(leading.id) },
+                            onNew = { onNewCollection(CollectionQuery(), "") },
+                        )
+                    }
+                    val others = collections.collections.filter { it.id != leading.id }
+                    if (others.isNotEmpty()) {
+                        item(key = "others") { SectionHeading(stringResource(R.string.collections_others)) }
+                        items(items = others, key = { "collection-${it.id}" }) { collection ->
+                            CollectionRow(collection) { leadingId = collection.id }
+                        }
+                    }
+                    return@LazyColumn
                 }
 
                 val current = state.currentPalette
@@ -376,6 +487,8 @@ private fun HomeContent(
                             onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
                             onShare = { onEvent(MainEvent.SharePalette(current.id)) },
                             onName = { naming = current },
+                            // A year is too wide a net to be worth saving as a collection.
+                            onCollect = if (state.activePeriod == TimePeriod.YEAR) null else ({ collect(current) }),
                         )
                     }
 
@@ -447,6 +560,7 @@ private fun HomeContent(
                             onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
                             onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
                             onName = { naming = palette },
+                            onCollect = if (state.activePeriod == TimePeriod.YEAR) null else ({ collect(palette) }),
                         )
                     }
                 }
@@ -495,6 +609,7 @@ private fun Hero(
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
     onName: () -> Unit,
+    onCollect: (() -> Unit)?,
 ) {
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
     // Otherwise the newest data is older, so say "most recent" instead.
@@ -619,7 +734,139 @@ private fun Hero(
             modifier = Modifier.padding(start = 16.dp),
         )
     }
-    Spacer(modifier = Modifier.height(36.dp))
+    if (onCollect != null) {
+        // These dates, kept under a name of their own: a trip week becomes a collection.
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            QuietAction(stringResource(R.string.save_as_collection), onCollect)
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+    } else {
+        Spacer(modifier = Modifier.height(36.dp))
+    }
+}
+
+/** A collection as the hero of its tab: the same parts as a period's, with its own actions. */
+@Composable
+private fun CollectionHero(
+    collection: CollectionUi,
+    onOpenColor: (Int) -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    onNew: () -> Unit,
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        HuedDialog(
+            title = stringResource(R.string.collection_delete_question),
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = { confirmDelete = false; onDelete() },
+            dismissLabel = stringResource(R.string.cancel),
+            onDismiss = { confirmDelete = false },
+        )
+    }
+    val palette = collection.palette
+    val summary = CollectionMath.summary(collection.query, stringResource(R.string.collection_any_dates))
+    Text(
+        text = if (palette != null) {
+            stringResource(
+                R.string.eyebrow_with_count,
+                summary,
+                pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
+            )
+        } else {
+            summary
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalHuedTextMuted.current,
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+    if (palette != null) {
+        PaletteStrip(
+            colors = palette.colors,
+            height = 248.dp,
+            cornerRadius = HuedRadius.medium,
+            colorNames = palette.colorNames,
+            colorWeights = palette.colorWeights,
+            bandLabels = palette.colorNames,
+            onBandClick = onOpenColor,
+            onBandClickLabel = stringResource(R.string.cd_open_color),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+    }
+    Text(
+        text = collection.name,
+        style = MaterialTheme.typography.displaySmall,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
+            style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
+            color = LocalHuedTextMuted.current,
+            modifier = Modifier.weight(1f),
+        )
+        if (palette != null) {
+            PillButton(
+                text = stringResource(R.string.share),
+                onClick = onShare,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        QuietAction(stringResource(R.string.delete)) { confirmDelete = true }
+        QuietAction(stringResource(R.string.collection_new), onNew)
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+}
+
+/** Another collection, under the leading one. Tapping it brings it to the top. */
+@Composable
+private fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onOpen,
+            )
+            .padding(vertical = 9.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                text = collection.name,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalHuedTextMuted.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
+            Text(
+                text = CollectionMath.summary(collection.query, stringResource(R.string.collection_any_dates)),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalHuedTextFaint.current,
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        collection.palette?.let { palette ->
+            PaletteStrip(
+                colors = palette.colors,
+                height = 32.dp,
+                colorNames = palette.colorNames,
+                colorWeights = palette.colorWeights,
+                cornerRadius = HuedRadius.small,
+            )
+        }
+    }
 }
 
 @Composable
@@ -742,6 +989,7 @@ private fun HistoryRow(
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
     onName: () -> Unit,
+    onCollect: (() -> Unit)?,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
 
@@ -809,26 +1057,27 @@ private fun HistoryRow(
             enter = expandVertically(tween(280)) + fadeIn(tween(280, delayMillis = 80)),
             exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // The line, then the row's actions on a line of their own so none is squeezed.
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
                 Text(
                     text = palette.poeticDescription,
                     style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                     color = LocalHuedTextMuted.current,
-                    modifier = Modifier.weight(1f),
                 )
-                QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
-                PillButton(
-                    text = stringResource(R.string.share),
-                    onClick = onShare,
-                    color = LocalHuedTextMuted.current,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onCollect != null) QuietAction(stringResource(R.string.save_as_collection), onCollect)
+                    QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
+                    PillButton(
+                        text = stringResource(R.string.share),
+                        onClick = onShare,
+                        color = LocalHuedTextMuted.current,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
             }
         }
     }

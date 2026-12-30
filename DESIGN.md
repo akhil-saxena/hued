@@ -96,6 +96,9 @@ Tokens live in `ui/theme/Spacing.kt`.
 ## Components
 
 - **Palette strip** (`PaletteStrip`): the hero. Bands may name themselves, upright, in `inkOn`.
+- **Tabs** (`TimePeriodSelector`): week, month, year, and — only once one exists — collections,
+  after year. The chosen tab lies flat with a line under it; the others stand upright. A tab
+  that would be empty is not shown.
 - **Pill button** (`PillButton`): outline by default; one filled pill per screen for the primary
   action. Lowercase label.
 - **Screen header** (`ScreenHeader`): title on the left, one pill on the right ("done").
@@ -177,7 +180,8 @@ In detail:
   - *week, month, year*: the periods. *line*: the short sentence that goes with a palette.
   - *photo access*: what hued may read. *folder*: a place photos are kept. A folder is
     "left out", never excluded.
-  - *collection*: a palette made for chosen dates or a folder. *name*: what the user calls a
+  - *collection*: a palette made for chosen dates or a folder. Made from a week or month
+    ("save as collection"), from its tab, or from browse. *name*: what the user calls a
     period or a collection.
   - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
 - **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,

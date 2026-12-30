@@ -107,6 +107,9 @@ private val browseJson = Json { ignoreUnknownKeys = true }
 fun BrowseScreen(
     onClose: () -> Unit,
     onOpenCollections: () -> Unit = {},
+    // Whether any collection exists. Without one, the row for them is not shown.
+    hasCollections: Boolean = false,
+    onNewCollection: () -> Unit = {},
     // A colour to look for straight away ("find weeks" on a colour sheet), as "#RRGGBB".
     initialColorHex: String? = null,
 ) {
@@ -181,12 +184,15 @@ fun BrowseScreen(
                 actionLabel = stringResource(R.string.close),
                 onAction = onClose,
             )
-            // Palettes made to order — a trip, a folder — live one tap away from the weeks.
-            ValueRow(
-                title = stringResource(R.string.collections),
-                value = "",
-                onClick = onOpenCollections,
-            )
+            // Palettes made to order — a trip, a folder — live one tap away from the weeks, once
+            // there is one. Until then the top of the screen is not spent on an empty list.
+            if (hasCollections) {
+                ValueRow(
+                    title = stringResource(R.string.collections),
+                    value = "",
+                    onClick = onOpenCollections,
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
 
             HueChips(selected = family, onSelect = { family = if (family == it) null else it })
@@ -211,6 +217,13 @@ fun BrowseScreen(
                     PillButton(
                         text = stringResource(R.string.clear),
                         onClick = { pickedHex = null },
+                        color = LocalHuedTextMuted.current,
+                    )
+                } else if (!hasCollections) {
+                    // The first collection starts here.
+                    PillButton(
+                        text = stringResource(R.string.collection_new),
+                        onClick = onNewCollection,
                         color = LocalHuedTextMuted.current,
                     )
                 }

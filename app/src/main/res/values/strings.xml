@@ -69,6 +69,8 @@
     <string name="collections">collections</string>
     <string name="collections_empty">A palette for any dates or folder, like a trip.</string>
     <string name="collection_new">new collection</string>
+    <string name="save_as_collection">save as collection</string>
+    <string name="collections_others">others</string>
     <string name="collection_dates">dates</string>
     <string name="collection_any_dates">all dates</string>
     <string name="collection_folder">folder</string>

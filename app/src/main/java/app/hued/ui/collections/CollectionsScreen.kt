@@ -1,5 +1,6 @@
 package app.hued.ui.collections
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -63,16 +64,23 @@ import app.hued.ui.theme.LocalHuedTextMuted
 fun CollectionsScreen(
     onClose: () -> Unit,
     onFindColor: (hex: String) -> Unit = {},
+    // When given, the screen opens straight on the form for a new collection, filled in with
+    // these dates or folder (and [startName]); saving or cancelling then leaves the screen.
+    startWith: CollectionQuery? = null,
+    startName: String = "",
+    onSaved: () -> Unit = {},
     viewModel: CollectionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var creating by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(startWith != null) }
+    LaunchedEffect(Unit) { if (startWith != null) viewModel.setDraft(startWith) }
     var sharing by remember { mutableStateOf<PeriodPaletteUi?>(null) }
     val opened = state.collections.firstOrNull { it.id == openId }
 
     val back = {
         when {
+            creating && startWith != null -> onClose()
             creating -> creating = false
             openId != null -> openId = null
             else -> onClose()
@@ -92,9 +100,11 @@ fun CollectionsScreen(
                 creating -> NewCollection(
                     state = state,
                     onChange = viewModel::setDraft,
+                    initialName = startName,
                     onSave = { name ->
                         viewModel.saveDraft(name)
-                        creating = false
+                        onSaved()
+                        if (startWith != null) onClose() else creating = false
                     },
                     onCancel = back,
                 )
@@ -279,8 +289,9 @@ private fun NewCollection(
     onChange: (CollectionQuery) -> Unit,
     onSave: (name: String) -> Unit,
     onCancel: () -> Unit,
+    initialName: String = "",
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initialName) }
     var pickingDates by remember { mutableStateOf(false) }
     val draft = state.draft
 
