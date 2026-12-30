@@ -117,7 +117,9 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
     val hasPalette = colors.isNotEmpty()
     // On a palette the footer is a dark veil with white text; with nothing to show yet it is
     // plain text on the canvas.
-    val footerBackground = if (hasPalette) Color(0x52000000) else Color.Transparent
+    // The veil is 60% black: white text on it stays above 5.7:1 even over a white band. A lighter
+    // veil let the caption wash out on pale palettes.
+    val footerBackground = if (hasPalette) Color(0x99000000) else Color.Transparent
     val footerText = when {
         hasPalette -> Color.White
         isDark -> Color(0xFFEDEBE8)
@@ -152,7 +154,7 @@ private fun WidgetContent(label: String, hexColors: List<String>, isDark: Boolea
             Text(
                 text = label,
                 maxLines = 1,
-                style = TextStyle(color = ColorProvider(footerText), fontSize = 12.sp, fontWeight = FontWeight.Normal),
+                style = TextStyle(color = ColorProvider(footerText), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 modifier = GlanceModifier.defaultWeight(),
             )
             Text(

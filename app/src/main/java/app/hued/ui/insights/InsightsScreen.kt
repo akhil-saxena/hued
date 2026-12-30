@@ -220,7 +220,7 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
                 Text(
                     text = data.favoriteColorHex.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = ink.copy(alpha = 0.8f),
+                    color = ink,
                 )
             }
         }

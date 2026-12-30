@@ -78,7 +78,7 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
             ) {
                 Column(modifier = Modifier.align(Alignment.BottomStart)) {
                     Text(sheet.name, style = MaterialTheme.typography.headlineMedium, color = ink)
-                    Text(sheet.hex, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.8f))
+                    Text(sheet.hex, style = MaterialTheme.typography.labelSmall, color = ink)
                 }
                 PillButton(
                     text = stringResource(R.string.copy_hex),

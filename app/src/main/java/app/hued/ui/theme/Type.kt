@@ -14,6 +14,12 @@ val OutfitFontFamily = FontFamily(
     Font(R.font.outfit_bold, FontWeight.Bold),
 )
 
+/**
+ * Light is kept for display sizes only (20sp and up, always in primary ink). Everything a person
+ * reads as a sentence or a label is Regular and 13sp or larger: Outfit Light is too thin to read
+ * comfortably at body sizes, and 12sp is too small for hints that matter. All sizes are sp, so
+ * they follow the system font size.
+ */
 val HuedTypography = Typography(
     // Month label — 30sp Light
     displaySmall = TextStyle(
@@ -45,56 +51,58 @@ val HuedTypography = Typography(
         fontSize = 20.sp,
         letterSpacing = 2.sp,
     ),
-    // Footer wordmark / small headings — 16sp Light
+    // Footer wordmark / small headings — 16sp Regular
     titleSmall = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         letterSpacing = 1.5.sp,
     ),
-    // Poetic description expanded — 16sp Light
+    // Card titles, poetic description expanded — 17sp Regular
     titleMedium = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+    ),
+    // Running copy: empty states, onboarding points, dialog titles — 16sp Regular
+    bodyLarge = TextStyle(
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
     ),
-    // Poetic description collapsed — 15sp Light
-    bodyLarge = TextStyle(
-        fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Light,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-    ),
-    // Streak/pattern text — 14sp Regular
+    // Row titles, button labels — 15sp Regular
     bodyMedium = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
+        fontSize = 15.sp,
         letterSpacing = 0.2.sp,
+        lineHeight = 22.sp,
     ),
-    // Poetic line, period labels in lists — 14sp Light
+    // Poetic line, period labels in lists — 14sp Regular
     bodySmall = TextStyle(
         fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        letterSpacing = 0.6.sp,
+        letterSpacing = 0.3.sp,
         lineHeight = 20.sp,
     ),
-    // Counts, hints, colour names — 12sp Regular. Light is too thin to read at this size.
+    // Counts, hints, colour names — 13sp Regular
     labelSmall = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        letterSpacing = 0.4.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        letterSpacing = 0.3.sp,
+        lineHeight = 18.sp,
     ),
-    // Time period selector — 12sp Regular
+    // Time period selector, section labels — 13sp Regular
     labelMedium = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        letterSpacing = 1.sp,
+        fontSize = 13.sp,
+        letterSpacing = 0.8.sp,
+        lineHeight = 18.sp,
     ),
     // Previous month label — 14sp Regular
     labelLarge = TextStyle(

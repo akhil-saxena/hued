@@ -327,14 +327,14 @@ private fun TitlePage(recap: RecapData) {
 @Composable
 private fun TopColorPage(recap: RecapData) {
     val ink = inkOn(recap.topColor)
-    Eyebrow(stringResource(R.string.favorite_color), ink.copy(alpha = 0.8f))
+    Eyebrow(stringResource(R.string.favorite_color), ink)
     Text(
         text = recap.topColorName,
         style = MaterialTheme.typography.displaySmall.copy(fontSize = 56.sp, lineHeight = 60.sp, letterSpacing = (-1).sp),
         color = ink,
     )
     Spacer(modifier = Modifier.height(8.dp))
-    Text(recap.topColorHex, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.8f))
+    Text(recap.topColorHex, style = MaterialTheme.typography.bodyMedium, color = ink)
     Spacer(modifier = Modifier.height(28.dp))
     Text(
         text = pluralStringResource(R.plurals.recap_top_color_weeks, recap.topColorWeeks, recap.topColorWeeks),

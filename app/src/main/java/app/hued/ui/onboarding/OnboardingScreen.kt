@@ -258,7 +258,7 @@ fun OnboardingScreen(
                     Text(
                         text = resultNames[index],
                         style = MaterialTheme.typography.labelSmall,
-                        color = inkOn(color).copy(alpha = 0.86f),
+                        color = inkOn(color),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
