@@ -1,5 +1,10 @@
 package app.hued.ui.main
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
 import app.hued.ui.collections.CollectionQuery
 import app.hued.ui.collections.CollectionUi
 import app.hued.ui.collections.CollectionsUiState
@@ -131,7 +136,21 @@ internal fun HomeContent(
     }
 
     val isProcessing = state.processingState is ProcessingState.InitialProcessing
-    val isUpdatingHistory = state.processingState is ProcessingState.UpdatingHistory
+    val reading = state.processingState !is ProcessingState.Ready
+    // True for a few seconds after reading ends, so the end is seen and not just inferred.
+    var justFinished by remember { mutableStateOf(false) }
+    var wasReading by remember { mutableStateOf(false) }
+    LaunchedEffect(reading) {
+        if (reading) {
+            wasReading = true
+            justFinished = false
+        } else if (wasReading) {
+            wasReading = false
+            justFinished = true
+            delay(FINISHED_NOTE_MILLIS)
+            justFinished = false
+        }
+    }
 
     // Only take over the whole screen on the very first run, when there's nothing to show yet.
     // Incremental processing of newly-added photos shouldn't blank out existing palettes.
@@ -189,6 +208,26 @@ internal fun HomeContent(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
+                // Whatever is being read — new photos, older years, everything again — says so
+                // here, at the top of every tab, with a count that moves. When it ends, one line
+                // says it has, for a few seconds.
+                if (reading) {
+                    item(key = "status") {
+                        ProcessingStatus(state.processingState)
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                } else if (justFinished) {
+                    item(key = "status") {
+                        Text(
+                            text = stringResource(R.string.reading_done),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalHuedTextMuted.current,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                }
+
                 if (tab == HomeTab.COLLECTIONS) {
                     val leading = collections.collections.firstOrNull { it.id == leadingId }
                         ?: collections.collections.first()
@@ -212,14 +251,6 @@ internal fun HomeContent(
                 }
 
                 val current = state.currentPalette
-
-                // New photos being read into palettes that already exist: one quiet line.
-                if (current != null && state.processingState is ProcessingState.Updating) {
-                    item(key = "status") {
-                        ProcessingStatus(state.processingState)
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
-                }
 
                 if (current != null) {
                     item(key = "hero") {
@@ -306,30 +337,6 @@ internal fun HomeContent(
                         )
                     }
                 }
-
-                // Processing older data footer
-                if (isUpdatingHistory) {
-                    item(key = "processing") {
-                        val updating = state.processingState as ProcessingState.UpdatingHistory
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.processing_earlier),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LocalHuedTextMuted.current,
-                            )
-                            Text(
-                                text = stringResource(R.string.count_of_total, updating.totalProcessed, updating.totalFound),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalHuedTextFaint.current,
-                            )
-                        }
-                    }
-                }
             }
 
             // Content scrolls away under the header through a short fade, not a hard edge.
@@ -347,8 +354,14 @@ internal fun HomeContent(
 @Composable
 internal fun EmptyHero(state: MainUiState, onOpenPhotoAccess: () -> Unit) {
     Spacer(modifier = Modifier.height(80.dp))
-    if (state.processingState is ProcessingState.Updating) {
-        ProcessingStatus(state.processingState)
+    // While photos are being read the status line above says why this is empty; there is
+    // nothing more to add until it is done.
+    if (state.processingState !is ProcessingState.Ready) {
+        Text(
+            text = stringResource(R.string.empty_while_reading),
+            style = MaterialTheme.typography.bodyLarge,
+            color = LocalHuedTextMuted.current,
+        )
         Spacer(modifier = Modifier.height(32.dp))
         return
     }
@@ -388,6 +401,7 @@ internal fun QuietAction(label: String, onClick: () -> Unit) {
 }
 
 internal const val MIN_WEEKS_FOR_YEAR_BAND = 4
+private const val FINISHED_NOTE_MILLIS = 5_000L
 
 /** This year so far: one stripe per week in that week's leading colour. Opens the insights. */
 @Composable

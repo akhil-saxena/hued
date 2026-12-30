@@ -85,7 +85,9 @@
     <string name="building_color_history">reading your photos</string>
     <string name="few_photos_note">only a few photos so far</string>
     <string name="processing_earlier">Reading older photos\u2026</string>
-    <string name="count_of_total">%1$d of %2$d</string>
+    <string name="count_of_total">%1$,d of %2$,d</string>
+    <string name="reading_done">All read. Your palettes are up to date.</string>
+    <string name="empty_while_reading">Nothing here yet. hued is still reading.</string>
 
     <!-- On this day -->
     <string name="year_ago">a year ago this %s</string>
@@ -293,12 +295,12 @@
     </plurals>
     <string name="cd_wallpaper_preview">wallpaper preview</string>
     <plurals name="images_count">
-        <item quantity="one">%d photo</item>
-        <item quantity="other">%d photos</item>
+        <item quantity="one">%,d photo</item>
+        <item quantity="other">%,d photos</item>
     </plurals>
     <plurals name="processing_progress">
-        <item quantity="one">%1$d of %2$d photo</item>
-        <item quantity="other">%1$d of %2$d photos</item>
+        <item quantity="one">%1$,d of %2$,d photo</item>
+        <item quantity="other">%1$,d of %2$,d photos</item>
     </plurals>
     <plurals name="palette_depth_value">
         <item quantity="one">%d color</item>
