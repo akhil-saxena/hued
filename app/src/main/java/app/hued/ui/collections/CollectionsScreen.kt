@@ -150,6 +150,14 @@ fun CollectionsScreen(
     }
 }
 
+/** The words a collection's summary is built from, in the app's own language. */
+@Composable
+fun collectionWords(): CollectionWords = CollectionWords(
+    anyDates = stringResource(R.string.collection_any_dates),
+    from = stringResource(R.string.collection_from),
+    until = stringResource(R.string.collection_until),
+)
+
 @Composable
 private fun CollectionList(
     state: CollectionsUiState,
@@ -171,7 +179,7 @@ private fun CollectionList(
         )
         Spacer(modifier = Modifier.height(20.dp))
     }
-    val anyDates = stringResource(R.string.collection_any_dates)
+    val words = collectionWords()
     state.collections.forEach { collection ->
         Column(
             modifier = Modifier
@@ -185,7 +193,7 @@ private fun CollectionList(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(collection.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
                 Text(
-                    text = CollectionMath.summary(collection.query, anyDates),
+                    text = CollectionMath.summary(collection.query, words),
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalHuedTextFaint.current,
                 )
@@ -237,7 +245,7 @@ private fun OpenCollection(
     Spacer(modifier = Modifier.height(16.dp))
 
     val palette = collection.palette
-    val summary = CollectionMath.summary(collection.query, stringResource(R.string.collection_any_dates))
+    val summary = CollectionMath.summary(collection.query, collectionWords())
     if (palette == null) {
         Text(summary, style = MaterialTheme.typography.labelSmall, color = LocalHuedTextMuted.current)
         Spacer(modifier = Modifier.height(16.dp))
@@ -359,7 +367,7 @@ private fun NewCollection(
 
     ValueRow(
         title = stringResource(R.string.collection_dates),
-        value = CollectionMath.datesLabel(draft) ?: stringResource(R.string.collection_any_dates),
+        value = CollectionMath.datesLabel(draft, collectionWords()) ?: stringResource(R.string.collection_any_dates),
         onClick = { pickingDates = true },
     )
     val folderOptions = listOf(stringResource(R.string.collection_any_folder)) + state.folders.map(CollectionMath::folderLabel)

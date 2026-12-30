@@ -11,7 +11,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -34,9 +34,10 @@ fun WallpaperPreview(
     modifier: Modifier = Modifier,
     width: Dp = 92.dp,
 ) {
-    val configuration = LocalConfiguration.current
-    val short = minOf(configuration.screenWidthDp, configuration.screenHeightDp).coerceAtLeast(1)
-    val long = maxOf(configuration.screenWidthDp, configuration.screenHeightDp).coerceAtLeast(1)
+    // The shape of the window the app is in, tall way up.
+    val window = LocalWindowInfo.current.containerSize
+    val short = minOf(window.width, window.height).coerceAtLeast(1)
+    val long = maxOf(window.width, window.height).coerceAtLeast(1)
     val shape = RoundedCornerShape(HuedRadius.large)
     Canvas(
         modifier = modifier

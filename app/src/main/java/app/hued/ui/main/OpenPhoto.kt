@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import androidx.core.net.toUri
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -18,7 +19,7 @@ import android.provider.MediaStore
  * @return false when no app on the device can show it.
  */
 fun openInGallery(context: Context, photoUri: String): Boolean {
-    val uri = Uri.parse(photoUri)
+    val uri = photoUri.toUri()
     val target = libraryUri(context, uri) ?: uri
     val type = try {
         context.contentResolver.getType(target)

@@ -1,5 +1,8 @@
 package app.hued.ui.collections
 
+import android.content.Context
+import app.hued.R
+import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hued.data.SettingsStore
@@ -56,6 +59,7 @@ class CollectionsViewModel @Inject constructor(
     private val aggregator: ColorAggregator,
     private val colorNamer: ColorNamer,
     private val settings: SettingsStore,
+    @ApplicationContext private val context: Context,
     private val photoFinder: ColorPhotoFinder,
 ) : ViewModel() {
 
@@ -153,7 +157,15 @@ class CollectionsViewModel @Inject constructor(
         if (hexes.isEmpty()) return@withContext null
         PeriodPaletteUi(
             id = 0,
-            periodLabel = CollectionMath.summary(query, anyDates = ""),
+            // On a share card the dates are the small line; "all dates" there would say nothing.
+            periodLabel = CollectionMath.summary(
+                query,
+                CollectionWords(
+                    anyDates = "",
+                    from = context.getString(R.string.collection_from),
+                    until = context.getString(R.string.collection_until),
+                ),
+            ),
             name = name,
             colors = hexes.map { it.toComposeColor() },
             colorNames = hexes.map { colorNamer.getName(it) },

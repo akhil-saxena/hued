@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import androidx.core.net.toUri
 import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PeriodKey
 import app.hued.ui.insights.InsightsMath
@@ -192,7 +193,7 @@ class MainViewModel @Inject constructor(
                 lookForNewPhotos()
             }
             is MainEvent.FolderPicked -> {
-                if (accessManager.addFolder(android.net.Uri.parse(event.treeUri))) photoAccessChanged()
+                if (accessManager.addFolder(event.treeUri.toUri())) photoAccessChanged()
             }
             is MainEvent.PhotosPermissionAnswered -> {
                 _localState.update { it.copy(photosPermissionRefused = !event.granted) }

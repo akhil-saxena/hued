@@ -73,13 +73,6 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
     val settings by settingsProvider.settingsFlow.collectAsState(initial = AppSettings())
 
     var seedStatus by remember { mutableStateOf<String?>(null) }
-    var showSharePreview by remember { mutableStateOf(false) }
-
-    if (showSharePreview) {
-        app.hued.ui.share.ShareCardPreviewScreen(onClose = { showSharePreview = false })
-        return
-    }
-
     Column(modifier = Modifier.padding(24.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -123,30 +116,6 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
         )
 
         Spacer(modifier = Modifier.height(24.dp))
-
-        // Preview share card layouts
-        Button(
-            onClick = { showSharePreview = true },
-        ) {
-            Text("Preview share layouts")
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Export share card PNGs
-        Button(
-            onClick = {
-                seedStatus = "Exporting share PNGs…"
-                scope.launch {
-                    val count = app.hued.ui.share.ShareCardExporter.exportAll(context)
-                    seedStatus = "Exported $count PNGs to cache/share_exports/"
-                }
-            },
-        ) {
-            Text("Export share PNGs")
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         // Seed test data
         Button(

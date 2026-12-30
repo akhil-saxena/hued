@@ -52,8 +52,8 @@ internal val CenteredLabel = TextStyle(
 fun PillButton(
     text: String,
     onClick: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.onBackground,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onBackground,
     filled: Boolean = false,
     // A button that cannot be used yet stays where it is, greyed, so it is clear there is one.
     enabled: Boolean = true,

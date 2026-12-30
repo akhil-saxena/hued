@@ -1,5 +1,6 @@
 package app.hued.processing
 
+import androidx.core.net.toUri
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -65,13 +66,13 @@ class PhotoAccessManager @Inject constructor(
     }
 
     fun removeFolder(treeUri: String) {
-        release(Uri.parse(treeUri))
+        release(treeUri.toUri())
         refresh()
     }
 
     /** Give every folder grant back, which returns the app to the photos permission. */
     fun removeAllFolders() {
-        folders().forEach { release(Uri.parse(it.treeUri)) }
+        folders().forEach { release(it.treeUri.toUri()) }
         refresh()
     }
 

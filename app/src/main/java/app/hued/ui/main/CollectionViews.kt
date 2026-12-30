@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import app.hued.ui.collections.collectionWords
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.hued.ui.collections.CollectionMath
@@ -57,7 +58,7 @@ internal fun CollectionHero(
         )
     }
     val palette = collection.palette
-    val summary = CollectionMath.summary(collection.query, stringResource(R.string.collection_any_dates))
+    val summary = CollectionMath.summary(collection.query, collectionWords())
     Text(
         text = if (palette != null) {
             stringResource(
@@ -144,7 +145,7 @@ internal fun CollectionRow(collection: CollectionUi, onOpen: () -> Unit) {
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
             Text(
-                text = CollectionMath.summary(collection.query, stringResource(R.string.collection_any_dates)),
+                text = CollectionMath.summary(collection.query, collectionWords()),
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalHuedTextFaint.current,
             )

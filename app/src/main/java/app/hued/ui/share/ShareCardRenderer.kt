@@ -107,14 +107,14 @@ object ShareCardRenderer {
      * The small line above the title and the title itself. Months put their name big and their
      * year small ("August" / "2026"); weeks and years are one big label.
      */
-    private fun cardLabels(palette: PeriodPaletteUi, period: TimePeriod, isCurrent: Boolean): Pair<String, String> {
+    private fun cardLabels(context: Context, palette: PeriodPaletteUi, period: TimePeriod, isCurrent: Boolean): Pair<String, String> {
         // A named period leads with its name; its dates become the small line.
         palette.name?.let { return palette.periodLabel to it }
         if (period == TimePeriod.MONTH) {
             val parts = palette.periodLabel.split(" ", limit = 2)
             if (parts.size == 2) return parts[1] to parts[0].replaceFirstChar { it.uppercase() }
         }
-        val small = if (period == TimePeriod.WEEK && isCurrent) "this week" else ""
+        val small = if (period == TimePeriod.WEEK && isCurrent) context.getString(R.string.this_week) else ""
         return small to palette.periodLabel
     }
 
@@ -186,7 +186,7 @@ object ShareCardRenderer {
         }
 
         if (options.showDate) {
-            val (smallLabel, bigLabel) = cardLabels(palette, period, isCurrent)
+            val (smallLabel, bigLabel) = cardLabels(context, palette, period, isCurrent)
             val bigSize = if (isYear && !square) YEAR_HERO_SIZE else DISPLAY_SIZE
             val smallH = if (smallLabel.isEmpty()) 0f else LABEL_SIZE + 6f * S
             blocks += Block(height = smallH + bigSize, gapAbove = 0f) { top ->

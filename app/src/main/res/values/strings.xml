@@ -74,6 +74,8 @@
     <string name="collections_others">others</string>
     <string name="collection_dates">dates</string>
     <string name="collection_any_dates">all dates</string>
+    <string name="collection_from">from %s</string>
+    <string name="collection_until">until %s</string>
     <string name="collection_folder">folder</string>
     <string name="collection_any_folder">all folders</string>
     <string name="collection_no_photos">No photos there. Try other dates or folders.</string>

@@ -147,6 +147,10 @@ dependencies {
     // Palette API
     implementation(libs.palette)
 
+    // Capture dates of photos read through a granted folder. The platform class of the same
+    // name is not kept up to date on older Android versions.
+    implementation(libs.exifinterface)
+
     // Kotlin Serialization
     implementation(libs.kotlinx.serialization.json)
 

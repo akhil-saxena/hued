@@ -1,8 +1,9 @@
 package app.hued.processing
 
+import androidx.core.net.toUri
 import android.content.ContentUris
 import android.content.Context
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
@@ -73,7 +74,7 @@ class GalleryScanner @Inject constructor(
     override fun scan(): PhotoScan = when (accessManager.refresh()) {
         PhotoAccess.ALL, PhotoAccess.SELECTED -> scanMediaStore()
         PhotoAccess.FOLDERS -> {
-            val scans = accessManager.folders().map { scanFolder(Uri.parse(it.treeUri)) }
+            val scans = accessManager.folders().map { scanFolder(it.treeUri.toUri()) }
             PhotoScan(
                 images = scans.flatMap { it.images },
                 complete = scans.all { it.complete },
@@ -215,7 +216,7 @@ class GalleryScanner @Inject constructor(
     }
 
     override fun takenTime(uri: String): Long? = try {
-        context.contentResolver.openInputStream(Uri.parse(uri))?.use { stream ->
+        context.contentResolver.openInputStream(uri.toUri())?.use { stream ->
             val exif = ExifInterface(stream)
             val text = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
                 ?: exif.getAttribute(ExifInterface.TAG_DATETIME)

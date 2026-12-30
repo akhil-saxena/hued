@@ -12,6 +12,14 @@ data class CollectionQuery(
     val folderPath: String? = null,
 )
 
+/**
+ * The few words a collection's summary is built from, so they come from string resources
+ * rather than being written into the arithmetic.
+ *
+ * @param from a template with one %s for the date ("from %s"); [until] likewise.
+ */
+data class CollectionWords(val anyDates: String, val from: String, val until: String)
+
 /** Date arithmetic and labels for collections. Pure, so it can be unit tested. */
 object CollectionMath {
 
@@ -29,13 +37,13 @@ object CollectionMath {
     }
 
     /** "3 Aug 2026 – 12 Aug 2026", "from 3 Aug 2026", "until 12 Aug 2026", or null for any date. */
-    fun datesLabel(query: CollectionQuery): String? {
+    fun datesLabel(query: CollectionQuery, words: CollectionWords): String? {
         val start = query.startDay?.let { LocalDate.ofEpochDay(it).format(dayFormat) }
         val end = query.endDay?.let { LocalDate.ofEpochDay(it).format(dayFormat) }
         return when {
             start != null && end != null -> if (start == end) start else "$start \u2013 $end"
-            start != null -> "from $start"
-            end != null -> "until $end"
+            start != null -> words.from.format(start)
+            end != null -> words.until.format(end)
             else -> null
         }
     }
@@ -44,8 +52,11 @@ object CollectionMath {
     fun folderLabel(path: String): String = path.trimEnd('/').substringAfterLast('/').ifEmpty { path }
 
     /** One line that says what a collection is made from: its dates, its folder, or both. */
-    fun summary(query: CollectionQuery, anyDates: String): String =
-        listOfNotNull(datesLabel(query) ?: anyDates.takeIf { query.folderPath == null }, query.folderPath?.let(::folderLabel))
+    fun summary(query: CollectionQuery, words: CollectionWords): String =
+        listOfNotNull(
+            datesLabel(query, words) ?: words.anyDates.takeIf { query.folderPath == null },
+            query.folderPath?.let(::folderLabel),
+        )
             .joinToString(" \u00B7 ")
 
     /** The date picker speaks UTC midnights; an epoch day is that, divided. */
