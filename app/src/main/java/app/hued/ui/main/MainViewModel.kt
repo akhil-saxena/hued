@@ -52,6 +52,7 @@ private val RECAP_DISMISSED_YEAR = intPreferencesKey("recap_dismissed_year")
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
+    private val savedState: androidx.lifecycle.SavedStateHandle,
     @ApplicationContext private val context: Context,
     private val paletteRepository: PaletteRepository,
     private val accessManager: PhotoAccessManager,
@@ -71,7 +72,9 @@ class MainViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val _localState = MutableStateFlow(MainUiState())
+    // The period on show is saved with the screen's state, so the app comes back to the month
+    // it was on after being turned or closed in the background.
+    private val _localState = MutableStateFlow(MainUiState(activePeriod = savedPeriod(savedState[KEY_PERIOD])))
 
     // The palettes of the period on show, with whatever names the user has given them.
     private val palettesFlow = _localState
@@ -170,6 +173,7 @@ class MainViewModel @Inject constructor(
     fun onEvent(event: MainEvent) {
         when (event) {
             is MainEvent.SelectPeriod -> {
+                savedState[KEY_PERIOD] = event.period.name
                 _localState.update { it.copy(activePeriod = event.period, expandedPeriodId = null) }
             }
             is MainEvent.ToggleExpand -> {
@@ -204,7 +208,8 @@ class MainViewModel @Inject constructor(
                 photoAccessChanged()
             }
             is MainEvent.OpenPhotoAccess -> {
-                leftOutChanged = false
+                // Sent whenever the screen appears, including when it is restored, so it must
+                // not forget folders left out since it was first opened.
                 viewModelScope.launch { loadPhotoAccess() }
             }
             is MainEvent.ClosePhotoAccess -> {
@@ -426,5 +431,9 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val KEY_PERIOD = "period"
     }
 }

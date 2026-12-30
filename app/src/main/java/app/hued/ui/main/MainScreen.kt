@@ -42,6 +42,20 @@ import app.hued.ui.insights.InsightsScreen
 import app.hued.ui.recap.RecapScreen
 import app.hued.ui.settings.SettingsScreen
 
+// A half-made collection survives the phone being turned: its dates, folder and name.
+private val NewCollectionSaver = listSaver<Pair<CollectionQuery, String>?, Any?>(
+    save = { draft ->
+        if (draft == null) emptyList() else listOf(draft.first.startDay, draft.first.endDay, draft.first.folderPath, draft.second)
+    },
+    restore = { saved ->
+        if (saved.size < 4) {
+            null
+        } else {
+            CollectionQuery(saved[0] as Long?, saved[1] as Long?, saved[2] as String?) to (saved[3] as? String).orEmpty()
+        }
+    },
+)
+
 @Composable
 fun MainScreen(
     accessActions: PhotoAccessActions,
@@ -67,10 +81,7 @@ fun MainScreen(
 
     // The year the recap is showing.
     var recapYear by rememberSaveable { mutableStateOf<Int?>(null) }
-    val openPhotoAccess = {
-        viewModel.onEvent(MainEvent.OpenPhotoAccess)
-        open(Screen.PHOTO_ACCESS)
-    }
+    val openPhotoAccess = { open(Screen.PHOTO_ACCESS) }
     // Collections: shown on home as a fourth tab, and made from several places.
     val collectionsViewModel: CollectionsViewModel = hiltViewModel()
     val collections by collectionsViewModel.state.collectAsStateWithLifecycle()
@@ -94,7 +105,9 @@ fun MainScreen(
     }
     // The form for a new collection, opened straight from home or browse: what it starts with,
     // and the screen to go back to.
-    var newCollection by remember { mutableStateOf<Pair<CollectionQuery, String>?>(null) }
+    var newCollection by rememberSaveable(stateSaver = NewCollectionSaver) {
+        mutableStateOf<Pair<CollectionQuery, String>?>(null)
+    }
     val startCollection = { query: CollectionQuery, name: String ->
         newCollection = query to name
         open(Screen.COLLECTIONS)
@@ -208,7 +221,10 @@ fun MainScreen(
             )
             Screen.INSIGHTS -> InsightsScreen(onClose = up, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
-            Screen.PHOTO_ACCESS -> PhotoAccessScreen(
+            Screen.PHOTO_ACCESS -> {
+                // Loaded when the screen appears, however it got here — a tap, or being restored.
+                LaunchedEffect(Unit) { viewModel.onEvent(MainEvent.OpenPhotoAccess) }
+                PhotoAccessScreen(
                 access = state.photoAccess,
                 grantedFolders = state.grantedFolders,
                 folders = state.folders,
@@ -223,7 +239,8 @@ fun MainScreen(
                     viewModel.onEvent(MainEvent.ClosePhotoAccess)
                     up()
                 },
-            )
+                )
+            }
             Screen.SETTINGS -> SettingsScreen(
                 photoAccess = state.photoAccess,
                 grantedFolderCount = state.grantedFolderCount,

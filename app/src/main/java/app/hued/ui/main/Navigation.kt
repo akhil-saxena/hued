@@ -51,3 +51,10 @@ object NavStack {
     fun restoreNames(names: List<String>): List<Screen> =
         restore(names.mapNotNull { name -> Screen.entries.firstOrNull { it.name == name } })
 }
+
+/**
+ * The period to show when the app comes back, from the name it was saved under. Anything this
+ * version does not know (nothing saved, or a period that no longer exists) is the week.
+ */
+fun savedPeriod(name: String?): app.hued.data.model.TimePeriod =
+    app.hued.data.model.TimePeriod.entries.firstOrNull { it.name == name } ?: app.hued.data.model.TimePeriod.WEEK

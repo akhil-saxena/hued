@@ -61,4 +61,12 @@ class NavStackTest {
             NavStack.restoreNames(listOf("HOME", "A_SCREEN_FROM_ANOTHER_VERSION", "SETTINGS")),
         )
     }
+
+    @Test
+    fun `the saved period comes back, and anything unknown is the week`() {
+        assertEquals(app.hued.data.model.TimePeriod.YEAR, app.hued.ui.main.savedPeriod("YEAR"))
+        assertEquals(app.hued.data.model.TimePeriod.WEEK, app.hued.ui.main.savedPeriod(null))
+        // Saved by a version that still had seasons.
+        assertEquals(app.hued.data.model.TimePeriod.WEEK, app.hued.ui.main.savedPeriod("SEASON"))
+    }
 }
