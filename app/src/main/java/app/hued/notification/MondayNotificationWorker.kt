@@ -79,7 +79,7 @@ class MondayNotificationWorker @AssistedInject constructor(
         )
 
         val notification = NotificationCompat.Builder(context, NoteChannel.ID)
-            .setSmallIcon(R.drawable.ic_share)
+            .setSmallIcon(R.drawable.ic_stat_hued)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.notification_weekly_title))
             .setContentIntent(pendingIntent)

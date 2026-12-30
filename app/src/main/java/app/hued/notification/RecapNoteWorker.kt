@@ -78,7 +78,7 @@ class RecapNoteWorker @AssistedInject constructor(
             context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, NoteChannel.ID)
-            .setSmallIcon(R.drawable.ic_share)
+            .setSmallIcon(R.drawable.ic_stat_hued)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(pending)

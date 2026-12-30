@@ -126,7 +126,7 @@ class ProcessingService : Service() {
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
-            .setSmallIcon(R.drawable.ic_share) // placeholder icon
+            .setSmallIcon(R.drawable.ic_stat_hued)
             .setOngoing(true)
             .setSilent(true)
             .build()

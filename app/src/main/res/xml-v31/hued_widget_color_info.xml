@@ -14,5 +14,5 @@
     android:widgetCategory="home_screen"
     android:configure="app.hued.widget.WidgetConfigActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
-    android:previewImage="@drawable/widget_preview_square"
+    android:previewImage="@drawable/widget_preview_color"
     android:description="@string/widget_color_description" />
