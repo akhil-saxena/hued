@@ -79,12 +79,7 @@ object PaletteMath {
 
     const val SAME_COLOR = 20f
 
-    /** A palette as plain text, one colour per line: "Toad King  #3E6B52". */
-    fun asText(title: String, names: List<String>, hexCodes: List<String>): String =
-        buildString {
-            append(title)
-            names.zip(hexCodes).forEach { (name, hex) ->
-                append('\n').append(name).append("  ").append(hex)
-            }
-        }
+    /** A palette as plain text, the dates and then one colour name per line. */
+    fun asText(title: String, names: List<String>): String =
+        (listOf(title) + names).joinToString("\n")
 }

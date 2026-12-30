@@ -1,6 +1,5 @@
 package app.hued.ui.browse
 
-import app.hued.ui.components.opensAndCloses
 import app.hued.ui.components.itemsAbreast
 import app.hued.ui.components.PageShape
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,8 +16,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import app.hued.ui.components.SectionHeading
 import app.hued.util.toHexString
 import androidx.compose.foundation.shape.RoundedCornerShape
-import app.hued.data.repository.LibraryRepository
-import app.hued.data.repository.PeriodKey
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
@@ -47,7 +44,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalFocusManager
+import app.hued.ui.main.HistoryRow
+import app.hued.ui.main.PeriodPaletteUi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,55 +75,47 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.hued.R
-import app.hued.data.model.TimePeriod
-import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
-import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.ScreenHeader
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
-import app.hued.util.DateUtils
 import app.hued.util.toComposeColor
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface BrowseEntryPoint {
-    fun paletteRepository(): PaletteRepository
     fun colorNamer(): ColorNamer
-    fun libraryRepository(): LibraryRepository
 }
 
 private data class BrowseItem(
-    val id: Long,
-    // The full dates, for finding ("2026"), and as they are shown.
-    val label: String,
-    val shortLabel: String,
-    val name: String?,
-    val colors: List<Color>,
-    val colorNames: List<String>,
+    val palette: PeriodPaletteUi,
+    // What it can be found by, besides its dates.
+    val words: List<String>,
     val families: Set<HueFamily>,
 )
 
-private val browseJson = Json { ignoreUnknownKeys = true }
-
 /**
  * Find weeks by what they looked like: pick a colour family, type a colour name or a date, or
- * both. Tap a week to read its colour names.
+ * both. A week opens as it does on home: its colours lead to their photos, and it can be shared.
  */
 @Composable
 fun BrowseScreen(
+    // Every week, newest first; null while they are being read.
+    weeks: List<PeriodPaletteUi>?,
+    // What a month was called, by the epoch day it starts on, so its weeks can be found by it.
+    monthNames: Map<Long, String>,
+    useWeightedBands: Boolean,
+    onOpenColor: (paletteId: Long, index: Int) -> Unit,
+    onShare: (paletteId: Long) -> Unit,
     onClose: () -> Unit,
     // A colour to look for straight away ("find weeks" on a colour sheet), as "#RRGGBB".
     initialColorHex: String? = null,
+    onColorTaken: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
 
@@ -129,7 +123,6 @@ fun BrowseScreen(
     val entryPoint = remember {
         EntryPointAccessors.fromApplication(context, BrowseEntryPoint::class.java)
     }
-    val paletteRepository = remember { entryPoint.paletteRepository() }
     val colorNamer = remember { entryPoint.colorNamer() }
 
     var query by rememberSaveable { mutableStateOf("") }
@@ -138,40 +131,37 @@ fun BrowseScreen(
     // The one colour being looked for, as hex; null when not searching by colour.
     var pickedHex by rememberSaveable { mutableStateOf(initialColorHex) }
     // Browse may already be open, with its own state, when a colour is handed to it.
-    LaunchedEffect(initialColorHex) { if (initialColorHex != null) pickedHex = initialColorHex }
-    var picking by remember { mutableStateOf(false) }
-    val picked = pickedHex?.toComposeColor()
-    var items by remember { mutableStateOf<List<BrowseItem>?>(null) }
-
-    LaunchedEffect(Unit) {
-        items = withContext(Dispatchers.IO) {
-            val names = entryPoint.libraryRepository().periodNames.first()
-            paletteRepository.getAllPalettes(TimePeriod.WEEK).first().map { entity ->
-                val hexes = runCatching { browseJson.decodeFromString<List<String>>(entity.colors) }
-                    .getOrDefault(emptyList())
-                val colors = hexes.map { it.toComposeColor() }
-                BrowseItem(
-                    id = entity.id,
-                    label = DateUtils.formatWeek(LocalDate.ofEpochDay(entity.startDate)),
-                    shortLabel = DateUtils.formatPeriodShort(TimePeriod.WEEK, LocalDate.ofEpochDay(entity.startDate), LocalDate.now()),
-                    name = names[PeriodKey(TimePeriod.WEEK, entity.startDate)],
-                    colors = colors,
-                    colorNames = hexes.map { colorNamer.getName(it) },
-                    families = colors.mapTo(mutableSetOf()) { HueFamily.of(it) },
-                )
-            }
+    // Taken once, so turning a tablet does not bring back a colour that was let go.
+    LaunchedEffect(initialColorHex) {
+        if (initialColorHex != null) {
+            pickedHex = initialColorHex
+            family = null
+            query = ""
+            onColorTaken()
         }
     }
+    var picking by remember { mutableStateOf(false) }
+    val picked = pickedHex?.toComposeColor()
 
-    val all = items
+    val familyNames = HueFamily.entries.associateWith { stringResource(it.labelRes) }
+    val all = remember(weeks, monthNames, familyNames) {
+        weeks?.map { palette ->
+            val families = palette.colors.mapTo(mutableSetOf()) { HueFamily.of(it) }
+            val month = LocalDate.ofEpochDay(palette.startEpochDay).withDayOfMonth(1).toEpochDay()
+            BrowseItem(
+                palette = palette,
+                words = listOfNotNull(palette.name, monthNames[month]) + palette.colorNames +
+                    families.mapNotNull { familyNames[it] },
+                families = families,
+            )
+        }
+    }
     val filtered = remember(all, query, family, picked) {
-        val q = query.trim().lowercase()
         // A picked colour orders the weeks by how near they come to it, nearest first.
-        val pool = if (picked != null) ColorSearch.nearest(all.orEmpty(), picked) { it.colors } else all.orEmpty()
+        val pool = if (picked != null) ColorSearch.nearest(all.orEmpty(), picked) { it.palette.colors } else all.orEmpty()
         pool.filter { item ->
             (family == null || family in item.families) &&
-                (q.isEmpty() || item.label.lowercase().contains(q) || item.name?.lowercase()?.contains(q) == true ||
-                    item.colorNames.any { it.lowercase().contains(q) })
+                WeekSearch.matches(query, LocalDate.ofEpochDay(item.palette.startEpochDay), item.words)
         }
     }
     // A new search starts at its best match. Left alone, the list would hold on to whichever week
@@ -192,6 +182,7 @@ fun BrowseScreen(
             nameOf = { color -> colorNamer.getName(color.toHexString()).lowercase() },
             onPick = { color ->
                 pickedHex = color.toHexString()
+                family = null
                 picking = false
             },
             onDismiss = { picking = false },
@@ -216,7 +207,11 @@ fun BrowseScreen(
 
             HueChips(
                 selected = family,
-                onSelect = { family = if (family == it) null else it },
+                // One colour at a time: a family takes the place of a picked colour, and the other way round.
+                onSelect = {
+                    family = if (family == it) null else it
+                    pickedHex = null
+                },
                 picked = picked,
                 // Any colour at all: pick one, and the weeks that hold it come nearest first. Like
                 // the others, a chosen one is let go with a second tap.
@@ -251,32 +246,16 @@ fun BrowseScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
             ) {
-                itemsAbreast(filtered, abreast, key = { it.id }) { item ->
-                    val isOpen = openId == item.id
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = QuietFocus.Row,
-                            ) { openId = if (isOpen) null else item.id }
-                            .opensAndCloses(isOpen) { openId = if (isOpen) null else item.id }
-                            .padding(vertical = 9.dp),
-                    ) {
-                        Text(
-                            text = item.name?.let { stringResource(R.string.eyebrow_with_count, it, item.shortLabel) } ?: item.shortLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isOpen) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        PaletteStrip(
-                            colors = item.colors,
-                            height = if (isOpen) 168.dp else 32.dp,
-                            cornerRadius = HuedRadius.small,
-                            colorNames = item.colorNames,
-                            bandLabels = if (isOpen) item.colorNames else emptyList(),
-                        )
-                    }
+                itemsAbreast(filtered, abreast, key = { it.palette.id }) { item ->
+                    val id = item.palette.id
+                    HistoryRow(
+                        palette = item.palette,
+                        isExpanded = openId == id,
+                        useWeightedBands = useWeightedBands,
+                        onToggle = { openId = if (openId == id) null else id },
+                        onOpenColor = { index -> onOpenColor(id, index) },
+                        onShare = { onShare(id) },
+                    )
                 }
             }
             }
@@ -396,8 +375,11 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     val faint = LocalHuedTextFaint.current
     var focused by remember { mutableStateOf(false) }
 
+    val focus = LocalFocusManager.current
+
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // As tall empty as with the clear button in it, so nothing moves at the first letter.
+        Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -405,6 +387,8 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink),
                 cursorBrush = SolidColor(ink),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                // The list follows each letter, so searching only puts the keyboard away.
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 modifier = Modifier
                     .weight(1f)
                     .onFocusChanged { focused = it.isFocused }

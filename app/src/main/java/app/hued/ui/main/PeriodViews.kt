@@ -107,7 +107,7 @@ internal fun Hero(
         onLongClick = {
             copyToClipboard(
                 context,
-                PaletteMath.asText(palette.periodLabel, palette.colorNames, palette.hexCodes),
+                PaletteMath.asText(palette.periodLabel, palette.colorNames),
                 copied,
             )
         },
@@ -168,19 +168,18 @@ private fun PeriodActions(
     named: Boolean,
     color: Color,
     onShare: () -> Unit,
-    onName: () -> Unit,
+    onName: (() -> Unit)?,
     onCollect: (() -> Unit)?,
     onRecap: RecapLink?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PillButton(text = stringResource(R.string.share), onClick = onShare, color = color)
-        MoreMenu(
-            listOfNotNull(
-                MenuAction(stringResource(if (named) R.string.rename else R.string.name), onName),
-                onCollect?.let { MenuAction(stringResource(R.string.save_as_collection), it) },
-                onRecap?.let { MenuAction(stringResource(R.string.recap_open, it.year), it.open) },
-            ),
+        val more = listOfNotNull(
+            onName?.let { MenuAction(stringResource(if (named) R.string.rename else R.string.name), it) },
+            onCollect?.let { MenuAction(stringResource(R.string.save_as_collection), it) },
+            onRecap?.let { MenuAction(stringResource(R.string.recap_open, it.year), it.open) },
         )
+        if (more.isNotEmpty()) MoreMenu(more)
     }
 }
 
@@ -279,9 +278,10 @@ internal fun HistoryRow(
     onToggle: () -> Unit,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
-    onName: () -> Unit,
-    onCollect: (() -> Unit)?,
-    onRecap: RecapLink?,
+    // What sits behind the dots. Without any of it there are no dots.
+    onName: (() -> Unit)? = null,
+    onCollect: (() -> Unit)? = null,
+    onRecap: RecapLink? = null,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
 
@@ -342,6 +342,7 @@ internal fun HistoryRow(
         ) {
             LineWithActions(
                 modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                endInMenu = onName != null || onCollect != null || onRecap != null,
                 words = {
                     Text(
                         text = palette.poeticDescription,

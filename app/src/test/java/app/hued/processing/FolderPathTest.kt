@@ -23,6 +23,15 @@ class FolderPathTest {
     }
 
     @Test
+    fun `only the folder of saved cards is the app's own`() {
+        assertTrue(FolderPath.isOwnCards("/storage/emulated/0/Pictures/hued"))
+        assertTrue(FolderPath.isOwnCards("Pictures/hued"))
+        assertFalse(FolderPath.isOwnCards("Pictures/hued trip"))
+        assertFalse(FolderPath.isOwnCards("DCIM/hued"))
+        assertFalse(FolderPath.isOwnCards("Pictures"))
+    }
+
+    @Test
     fun `the storage itself is never shortened to nothing, which would cover everything`() {
         assertFalse(FolderPath.covers("/storage/emulated/0/", "DCIM/Camera"))
         assertFalse(FolderPath.covers("/storage/emulated/0", "DCIM/Camera"))

@@ -8,6 +8,12 @@ package app.hued.processing
 object FolderPath {
     private val volume = Regex("^/storage/(?:emulated/\\d+|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})/(?=.)")
 
+    /** Where share cards are saved to. */
+    const val OWN_CARDS = "Pictures/hued"
+
+    /** Whether [path] is the folder share cards are saved to, rather than one of the user's. */
+    fun isOwnCards(path: String): Boolean = relative(path).equals(OWN_CARDS, ignoreCase = true)
+
     /** The path within its storage, the way the folder picker spells it. */
     fun relative(path: String): String = path.replace(volume, "")
 

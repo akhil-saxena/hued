@@ -90,15 +90,15 @@ object ShareCardRenderer {
         format: ShareFormat = ShareFormat.STORY,
         options: ShareOptions = ShareOptions(),
         wallpaperStyle: WallpaperStyle = WallpaperStyle.STRIPES,
-        weightedWallpaper: Boolean = false,
+        weightedBands: Boolean = false,
     ): Bitmap = when (format) {
-        ShareFormat.STORY -> renderCard(context, palette, period, isCurrent, dark, W, H_STORY, options)
-        ShareFormat.SQUARE -> renderCard(context, palette, period, isCurrent, dark, W, W, options)
+        ShareFormat.STORY -> renderCard(context, palette, period, isCurrent, dark, W, H_STORY, options, weightedBands)
+        ShareFormat.SQUARE -> renderCard(context, palette, period, isCurrent, dark, W, W, options, weightedBands)
         // The wallpaper as settings would apply it: the chosen style, weighted when bands are.
         ShareFormat.WALLPAPER -> renderWallpaper(
             context,
             palette.colors,
-            if (weightedWallpaper) palette.colorWeights else emptyList(),
+            if (weightedBands) palette.colorWeights else emptyList(),
             wallpaperStyle,
         )
     }
@@ -165,6 +165,7 @@ object ShareCardRenderer {
         width: Int,
         height: Int,
         options: ShareOptions,
+        weightedBands: Boolean,
     ): Bitmap {
         val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
@@ -211,7 +212,7 @@ object ShareCardRenderer {
             else -> STRIP_H
         }
         blocks += Block(height = stripH, gapAbove = if (isYear) 24f * S else 14f * S) { top ->
-            drawStrip(canvas, palette.colors, MARGIN, top, contentW, stripH, STRIP_RADIUS)
+            drawStrip(canvas, palette.colors, MARGIN, top, contentW, stripH, STRIP_RADIUS, if (weightedBands) palette.colorWeights else emptyList())
         }
 
         val line = options.lineFor(palette.poeticDescription)
@@ -320,7 +321,7 @@ object ShareCardRenderer {
         // The year's palette
         val stripTop = stripesTop + stripesH + 14f * S
         val stripH = 56f * S
-        drawStrip(canvas, recap.yearColors, MARGIN, stripTop, contentW, stripH, STRIP_RADIUS)
+        drawStrip(canvas, recap.yearColors, MARGIN, stripTop, contentW, stripH, STRIP_RADIUS, recap.yearColorWeights)
 
         // Caption
         paint.typeface = fonts.italic
@@ -436,10 +437,14 @@ object ShareCardRenderer {
         width: Float,
         height: Float,
         cornerRadius: Float,
+        // How much of the strip each colour takes; equal parts when there is not one for each.
+        weights: List<Float> = emptyList(),
     ) {
         if (colors.isEmpty()) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val bandWidth = width / colors.size
+        val shares = weights.takeIf { it.size == colors.size && it.all { share -> share > 0f } } ?: colors.map { 1f }
+        val unit = width / shares.sum()
+        var left = x
 
         // withSave restores the clip in a finally block, so a throw mid-draw can't leak the
         // clip onto whatever is painted next.
@@ -452,17 +457,14 @@ object ShareCardRenderer {
             )
             clipPath(path)
 
-            colors.forEachIndexed { index, color ->
+            colors.zip(shares).forEach { (color, share) ->
                 paint.color = android.graphics.Color.rgb(
                     (color.red * 255).roundToInt(),
                     (color.green * 255).roundToInt(),
                     (color.blue * 255).roundToInt(),
                 )
-                drawRect(
-                    x + index * bandWidth, y,
-                    x + (index + 1) * bandWidth, y + height,
-                    paint,
-                )
+                drawRect(left, y, left + share * unit, y + height, paint)
+                left += share * unit
             }
         }
     }

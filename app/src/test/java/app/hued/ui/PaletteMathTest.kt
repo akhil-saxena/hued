@@ -65,10 +65,10 @@ class PaletteMathTest {
     }
 
     @Test
-    fun `a palette copies as a title and one name-and-code line per colour`() {
+    fun `a palette copies as a title and one name per line`() {
         assertEquals(
-            "10–16 August 2026\nToad King  #3E6B52\nOctober  #CB712D",
-            PaletteMath.asText("10–16 August 2026", listOf("Toad King", "October"), listOf("#3E6B52", "#CB712D")),
+            "10–16 August 2026\nToad King\nOctober",
+            PaletteMath.asText("10–16 August 2026", listOf("Toad King", "October")),
         )
     }
 

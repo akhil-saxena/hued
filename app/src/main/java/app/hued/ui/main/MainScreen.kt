@@ -183,11 +183,20 @@ fun MainScreen(
                 onOpenRecap = openRecap,
             )
             Screen.BROWSE -> BrowseScreen(
-                onClose = {
-                    browseColor = null
-                    up()
+                weeks = state.pages[TimePeriod.WEEK]?.let { listOfNotNull(it.current) + it.history },
+                monthNames = state.pages[TimePeriod.MONTH].let { page ->
+                    remember(page) {
+                        (listOfNotNull(page?.current) + page?.history.orEmpty())
+                            .mapNotNull { month -> month.name?.let { month.startEpochDay to it } }
+                            .toMap()
+                    }
                 },
+                useWeightedBands = state.useWeightedBands,
+                onOpenColor = { id, index -> viewModel.onEvent(MainEvent.OpenColor(id, index)) },
+                onShare = { id -> viewModel.onEvent(MainEvent.SharePalette(id)) },
+                onClose = up,
                 initialColorHex = browseColor,
+                onColorTaken = { browseColor = null },
             )
             Screen.NEW_COLLECTION -> NewCollectionScreen(
                 startWith = newCollection?.first ?: CollectionQuery(),

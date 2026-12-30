@@ -44,7 +44,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Share cards are throwaway files handed to other apps. Clearing them is housekeeping, not
+     * Share cards are throwaway files handed to other apps. Only old ones go: another app may still
+     * be reading the one just shared. Clearing them is housekeeping, not
      * startup work — doing the listFiles()/delete() walk inline on the main thread delayed the
      * first frame for as long as the directory took to enumerate.
      */
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
         val dir = java.io.File(cacheDir, "share_cards")
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                if (dir.exists()) dir.listFiles()?.forEach { it.delete() }
+                if (dir.exists()) dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 60 * 60 * 1000L }?.forEach { it.delete() }
             }.onFailure {
                 android.util.Log.w("MainActivity", "Failed to clean share cache", it)
             }

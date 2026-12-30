@@ -52,7 +52,7 @@ interface PhotoSource {
     /** What may be read right now, re-checked against the system. */
     fun access(): PhotoAccess
 
-    /** Every photo within that access, before any folder is left out. */
+    /** Every photo within that access, before any folder is left out. The app's own cards are not photos. */
     fun scan(): PhotoScan
 
     /** The capture time recorded inside the file, or null when there is none. */
@@ -71,7 +71,12 @@ class GalleryScanner @Inject constructor(
 
     override fun access(): PhotoAccess = accessManager.refresh()
 
-    override fun scan(): PhotoScan = when (accessManager.refresh()) {
+    override fun scan(): PhotoScan = found().run {
+        // A card made from a week and then counted in it would feed the week its own colours.
+        copy(images = images.filterNot { FolderPath.isOwnCards(it.folderPath) })
+    }
+
+    private fun found(): PhotoScan = when (accessManager.refresh()) {
         PhotoAccess.ALL, PhotoAccess.SELECTED -> scanMediaStore()
         PhotoAccess.FOLDERS -> {
             val scans = accessManager.folders().map { scanFolder(it.treeUri.toUri()) }

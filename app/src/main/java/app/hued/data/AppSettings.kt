@@ -68,6 +68,7 @@ val SHARE_SHOW_DATE = booleanPreferencesKey("share_show_date")
 val SHARE_SHOW_LINE = booleanPreferencesKey("share_show_line")
 val SHARE_SHOW_NAMES = booleanPreferencesKey("share_show_names")
 val SHARE_SHOW_WORDMARK = booleanPreferencesKey("share_show_wordmark")
+// No longer kept: a line of one's own belongs to one card. Named so that old ones are cleared.
 val SHARE_NOTE = stringPreferencesKey("share_note")
 // How far back palettes were last built (see PeriodPlanner.everything). Raised when that reaches
 // further, so that palettes made by an earlier version are filled in, once.
@@ -184,7 +185,6 @@ class SettingsStore @Inject constructor(
             showLine = prefs[SHARE_SHOW_LINE] ?: true,
             showNames = prefs[SHARE_SHOW_NAMES] ?: true,
             showWordmark = prefs[SHARE_SHOW_WORDMARK] ?: true,
-            note = prefs[SHARE_NOTE].orEmpty(),
         )
     }
 
@@ -194,7 +194,7 @@ class SettingsStore @Inject constructor(
             it[SHARE_SHOW_LINE] = options.showLine
             it[SHARE_SHOW_NAMES] = options.showNames
             it[SHARE_SHOW_WORDMARK] = options.showWordmark
-            it[SHARE_NOTE] = options.note
+            it.remove(SHARE_NOTE)
         }
     }
 

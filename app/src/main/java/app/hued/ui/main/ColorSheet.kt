@@ -59,8 +59,7 @@ fun copyToClipboard(context: Context, text: String, confirmation: String) {
 }
 
 /**
- * One colour up close: a block of it with its name and hex code, a way to copy the code, and the
- * photos from that period it was found in.
+ * One colour up close: a block of it with its name, and the photos from that period it was found in.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,8 +71,6 @@ fun ColorSheet(
 ) {
     val context = LocalContext.current
     val ink = inkOn(sheet.color)
-    val copied = stringResource(R.string.copied_hex, sheet.hex)
-    val copyLabel = stringResource(R.string.copy_hex)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -89,16 +86,14 @@ fun ColorSheet(
                     .heightIn(min = 132.dp)
                     .clip(RoundedCornerShape(HuedRadius.medium))
                     .background(sheet.color)
-                    // The block is the colour: tapping it copies the code written on it.
-                    .clickable(onClickLabel = copyLabel, role = Role.Button) {
-                        copyToClipboard(context, sheet.hex, copied)
-                    }
                     .padding(16.dp),
             ) {
-                Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                    Text(sheet.name, style = MaterialTheme.typography.headlineMedium, color = ink)
-                    Text(sheet.hex, style = MaterialTheme.typography.labelSmall, color = ink)
-                }
+                Text(
+                    text = sheet.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = ink,
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
                 if (onFind != null) {
                     PillButton(
                         text = stringResource(R.string.find_color),

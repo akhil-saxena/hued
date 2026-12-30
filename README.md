@@ -15,7 +15,7 @@ All processing happens on-device. Your photos never leave your phone.
 - **Names and collections** — name a week; make a palette for any dates or one folder, such as a trip
 - **Browse by color** — find weeks by hue, by text, or by picking any color
 - **Insights and a year recap** — month by month, warm and cool, brightest and quietest weeks
-- **Share** — story or square cards you can pare down; copy the colors as text
+- **Share** — story or square cards you can pare down; copy the color names as text
 - **Wallpaper** — follows your week, on home, lock or both, in five hard-edged styles
 - **Widgets** — week, month, year so far, one color; each can be set up
 - **Notes** — optional, when a week, a month or a year is ready

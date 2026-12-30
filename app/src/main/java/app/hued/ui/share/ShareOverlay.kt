@@ -37,7 +37,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.BackHandler
+import android.Manifest
+import android.content.ClipData
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
@@ -77,6 +83,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import app.hued.R
+import app.hued.processing.FolderPath
 import app.hued.ui.settings.SettingsEntryPoint
 import app.hued.wallpaper.WallpaperOutcome
 import app.hued.wallpaper.WallpaperTarget
@@ -112,7 +119,7 @@ fun ShareOverlay(
             ShareCardRenderer.renderBitmap(
                 context, palette, period, isCurrent, dark, format, options,
                 wallpaperStyle = settings.wallpaperStyle,
-                weightedWallpaper = settings.weightedBands,
+                weightedBands = settings.weightedBands,
             )
         },
         withOptions = true,
@@ -126,7 +133,7 @@ fun ShareOverlay(
  * @param key re-renders when it changes.
  * @param formats the shapes on offer; with more than one, a row of choices appears under the preview.
  * @param withOptions offer the switches for what the card carries (date, line, names, mark, the
- * user's own line). They are remembered between shares, and the preview is the image that is saved.
+ * user's own line). The switches are remembered between shares, and the preview is the image that is saved.
  */
 @Composable
 fun ShareOverlay(
@@ -143,7 +150,7 @@ fun ShareOverlay(
     val scope = rememberCoroutineScope()
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var stage by remember { mutableIntStateOf(0) }
-    var format by remember { mutableStateOf(formats.first()) }
+    var format by rememberSaveable { mutableStateOf(formats.first()) }
 
     // The card follows the app: a dark canvas when the app is dark.
     val dark = isSystemInDarkTheme()
@@ -153,11 +160,17 @@ fun ShareOverlay(
     }
     // Null until the remembered choices are read, so the card is not drawn twice.
     val savedOptions by store.shareOptionsFlow.collectAsState(initial = null)
-    val options = if (withOptions) savedOptions else ShareOptions()
+    // The user's own words are about this palette: they go with the card, not on to the next one.
+    var note by rememberSaveable { mutableStateOf("") }
+    val options = if (withOptions) savedOptions?.copy(note = note) else ShareOptions()
     // The switches for what the card carries stay out of the way until "edit" is tapped.
     var editing by rememberSaveable { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf(false) }
-    val setOptions = { changed: ShareOptions -> scope.launch { store.setShareOptions(changed) }; Unit }
+    val setOptions = { changed: ShareOptions ->
+        note = changed.note
+        scope.launch { store.setShareOptions(changed) }
+        Unit
+    }
 
     LaunchedEffect(key, dark, format, options) {
         val current = options ?: return@LaunchedEffect
@@ -188,6 +201,11 @@ fun ShareOverlay(
         animationSpec = tween(300),
         label = "cardAlpha",
     )
+
+    val save = { bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }; Unit }
+    val askToSave = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) save() else scope.launch { toast(context, R.string.save_failed) }
+    }
 
     val closeLabel = stringResource(R.string.close)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -317,7 +335,7 @@ fun ShareOverlay(
                 // Everything else is quiet, and wraps onto a second line when it has to.
                 FlowRow(horizontalArrangement = Arrangement.Center) {
                     QuietLink(stringResource(R.string.save)) {
-                        bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
+                        if (canSave(context)) save() else askToSave.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     }
                     // Offered for an image in the shape of one, not for a square or a story.
                     if (format == ShareFormat.WALLPAPER || formats.size == 1) {
@@ -468,11 +486,13 @@ private suspend fun shareBitmap(context: Context, bitmap: Bitmap) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
+            // What Android's own share sheet draws its preview from.
+            clipData = ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(Intent.createChooser(intent, null).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
     } catch (e: Exception) {
         android.util.Log.e("ShareOverlay", "Failed to share", e)
@@ -496,6 +516,10 @@ private suspend fun setAsWallpaper(context: Context, bitmap: Bitmap) {
     toast(context, message)
 }
 
+/** Up to Android 9, adding a picture needs a permission. From 10 on an app may always add its own. */
+private fun canSave(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
 private suspend fun saveBitmapToGallery(context: Context, bitmap: Bitmap) {
     val ok = withContext(Dispatchers.IO) {
         try {
@@ -517,7 +541,7 @@ private fun saveViaMediaStore(context: Context, bitmap: Bitmap): Boolean {
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, shareFileName())
         put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/hued")
+        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, FolderPath.OWN_CARDS)
         put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
     }
     val uri = context.contentResolver.insert(
