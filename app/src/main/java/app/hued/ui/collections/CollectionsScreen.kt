@@ -62,6 +62,7 @@ import app.hued.ui.theme.LocalHuedTextMuted
 @Composable
 fun CollectionsScreen(
     onClose: () -> Unit,
+    onFindColor: (hex: String) -> Unit = {},
     viewModel: CollectionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -120,7 +121,14 @@ fun CollectionsScreen(
         }
 
         state.colorSheet?.let { sheet ->
-            ColorSheet(sheet = sheet, onDismiss = viewModel::closeColor)
+            ColorSheet(
+                sheet = sheet,
+                onDismiss = viewModel::closeColor,
+                onFind = {
+                    viewModel.closeColor()
+                    onFindColor(sheet.hex)
+                },
+            )
         }
         sharing?.let { palette ->
             ShareOverlay(palette = palette, period = TimePeriod.MONTH, isCurrent = false, onDismiss = { sharing = null })

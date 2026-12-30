@@ -64,7 +64,12 @@ fun copyToClipboard(context: Context, text: String, confirmation: String) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
+fun ColorSheet(
+    sheet: ColorSheetUi,
+    onDismiss: () -> Unit,
+    // When given, a "find weeks" button looks for this colour across every week.
+    onFind: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val ink = inkOn(sheet.color)
     val copied = stringResource(R.string.copied_hex, sheet.hex)
@@ -89,12 +94,19 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
                     Text(sheet.name, style = MaterialTheme.typography.headlineMedium, color = ink)
                     Text(sheet.hex, style = MaterialTheme.typography.labelSmall, color = ink)
                 }
-                PillButton(
-                    text = stringResource(R.string.copy_hex),
-                    onClick = { copyToClipboard(context, sheet.hex, copied) },
-                    color = ink,
+                Row(
                     modifier = Modifier.align(Alignment.TopEnd),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onFind != null) {
+                        PillButton(text = stringResource(R.string.find_color), onClick = onFind, color = ink)
+                    }
+                    PillButton(
+                        text = stringResource(R.string.copy_hex),
+                        onClick = { copyToClipboard(context, sheet.hex, copied) },
+                        color = ink,
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(20.dp))
 

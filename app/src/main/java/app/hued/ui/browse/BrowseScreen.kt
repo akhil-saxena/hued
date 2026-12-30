@@ -1,5 +1,12 @@
 package app.hued.ui.browse
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import app.hued.ui.components.PillButton
+import app.hued.ui.components.SectionHeading
+import app.hued.util.toHexString
+import androidx.compose.foundation.shape.RoundedCornerShape
 import app.hued.ui.components.ValueRow
 import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PeriodKey
@@ -97,7 +104,12 @@ private val browseJson = Json { ignoreUnknownKeys = true }
  * both. Tap a week to read its colour names.
  */
 @Composable
-fun BrowseScreen(onClose: () -> Unit, onOpenCollections: () -> Unit = {}) {
+fun BrowseScreen(
+    onClose: () -> Unit,
+    onOpenCollections: () -> Unit = {},
+    // A colour to look for straight away ("find weeks" on a colour sheet), as "#RRGGBB".
+    initialColorHex: String? = null,
+) {
     BackHandler(onBack = onClose)
 
     val context = LocalContext.current
@@ -110,6 +122,10 @@ fun BrowseScreen(onClose: () -> Unit, onOpenCollections: () -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
     var family by rememberSaveable { mutableStateOf<HueFamily?>(null) }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The one colour being looked for, as hex; null when not searching by colour.
+    var pickedHex by rememberSaveable { mutableStateOf(initialColorHex) }
+    var picking by remember { mutableStateOf(false) }
+    val picked = pickedHex?.toComposeColor()
     var items by remember { mutableStateOf<List<BrowseItem>?>(null) }
 
     LaunchedEffect(Unit) {
@@ -132,15 +148,27 @@ fun BrowseScreen(onClose: () -> Unit, onOpenCollections: () -> Unit = {}) {
     }
 
     val all = items
-    val filtered = remember(all, query, family) {
+    val filtered = remember(all, query, family, picked) {
         val q = query.trim().lowercase()
-        all.orEmpty().filter { item ->
+        // A picked colour orders the weeks by how near they come to it, nearest first.
+        val pool = if (picked != null) ColorSearch.nearest(all.orEmpty(), picked) { it.colors } else all.orEmpty()
+        pool.filter { item ->
             (family == null || family in item.families) &&
                 (q.isEmpty() || item.label.lowercase().contains(q) || item.name?.lowercase()?.contains(q) == true ||
                     item.colorNames.any { it.lowercase().contains(q) })
         }
     }
-    val isFiltering = family != null || query.isNotBlank()
+    val isFiltering = family != null || query.isNotBlank() || picked != null
+
+    if (picking) {
+        ColorPicker(
+            onPick = { color ->
+                pickedHex = color.toHexString()
+                picking = false
+            },
+            onDismiss = { picking = false },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -162,7 +190,32 @@ fun BrowseScreen(onClose: () -> Unit, onOpenCollections: () -> Unit = {}) {
             Spacer(modifier = Modifier.height(12.dp))
 
             HueChips(selected = family, onSelect = { family = if (family == it) null else it })
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Any colour at all: pick one, and the weeks that hold it come nearest first.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (picked != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(picked),
+                    )
+                }
+                PillButton(
+                    text = stringResource(if (picked == null) R.string.pick_color else R.string.pick_another_color),
+                    onClick = { picking = true },
+                    color = LocalHuedTextMuted.current,
+                )
+                if (picked != null) {
+                    PillButton(
+                        text = stringResource(R.string.clear),
+                        onClick = { pickedHex = null },
+                        color = LocalHuedTextMuted.current,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
 
             SearchField(query = query, onQueryChange = { query = it })
             Spacer(modifier = Modifier.height(10.dp))
@@ -218,6 +271,42 @@ fun BrowseScreen(onClose: () -> Unit, onOpenCollections: () -> Unit = {}) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** A sheet of flat swatches, a row per tone and a column per hue. Tapping one picks it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ColorPicker(onPick: (Color) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = HuedRadius.large, topEnd = HuedRadius.large),
+        dragHandle = null,
+    ) {
+        Column(modifier = Modifier.padding(HuedSpacing.screen)) {
+            SectionHeading(stringResource(R.string.pick_color))
+            val pickLabel = stringResource(R.string.pick_color)
+            Column(
+                modifier = Modifier.clip(RoundedCornerShape(HuedRadius.medium)),
+            ) {
+                ColorSearch.swatches.forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { color ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .background(color)
+                                    .clickable(onClickLabel = pickLabel) { onPick(color) },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }

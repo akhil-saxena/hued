@@ -117,6 +117,12 @@ fun MainScreen(
         accessFrom = screen
         screen = Screen.PHOTO_ACCESS
     }
+    // A colour handed to browse by "find weeks" on a colour sheet.
+    var browseColor by rememberSaveable { mutableStateOf<String?>(null) }
+    val findColor = { hex: String ->
+        browseColor = hex
+        screen = Screen.BROWSE
+    }
     val openRecap = { year: Int ->
         recapYear = year
         recapFrom = screen
@@ -170,10 +176,17 @@ fun MainScreen(
                 },
             )
             Screen.BROWSE -> BrowseScreen(
-                onClose = { screen = Screen.HOME },
+                onClose = {
+                    browseColor = null
+                    screen = Screen.HOME
+                },
                 onOpenCollections = { screen = Screen.COLLECTIONS },
+                initialColorHex = browseColor,
             )
-            Screen.COLLECTIONS -> CollectionsScreen(onClose = { screen = Screen.BROWSE })
+            Screen.COLLECTIONS -> CollectionsScreen(
+                onClose = { screen = Screen.BROWSE },
+                onFindColor = findColor,
+            )
             Screen.INSIGHTS -> InsightsScreen(onClose = { screen = Screen.HOME }, onOpenRecap = openRecap)
             Screen.RECAP -> Unit // drawn full-bleed below
             Screen.PHOTO_ACCESS -> PhotoAccessScreen(
@@ -220,7 +233,14 @@ fun MainScreen(
     }
 
     state.colorSheet?.let { sheet ->
-        ColorSheet(sheet = sheet, onDismiss = { viewModel.onEvent(MainEvent.CloseColor) })
+        ColorSheet(
+            sheet = sheet,
+            onDismiss = { viewModel.onEvent(MainEvent.CloseColor) },
+            onFind = {
+                viewModel.onEvent(MainEvent.CloseColor)
+                findColor(sheet.hex)
+            },
+        )
     }
 }
 

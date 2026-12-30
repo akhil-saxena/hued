@@ -168,6 +168,10 @@
     <string name="search_hint">a color, a month or a name</string>
     <string name="no_results">No weeks like that.</string>
     <string name="cd_filter_by_hue">show weeks with %s</string>
+    <string name="pick_color">pick a color</string>
+    <string name="pick_another_color">another</string>
+    <string name="clear">clear</string>
+    <string name="find_color">find weeks</string>
     <string name="hue_red">red</string>
     <string name="hue_orange">orange</string>
     <string name="hue_yellow">yellow</string>
