@@ -1,5 +1,8 @@
 package app.hued.ui.components
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,8 +33,12 @@ fun HuedTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     maxLength: Int = 40,
+    // Put the cursor in the field as soon as it appears, so typing works straight away.
+    focusOnOpen: Boolean = false,
 ) {
     val ink = MaterialTheme.colorScheme.onBackground
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focusOnOpen) { if (focusOnOpen) focus.requestFocus() }
     BasicTextField(
         value = value,
         onValueChange = { onValueChange(it.replace('\n', ' ').take(maxLength)) },
@@ -40,6 +47,7 @@ fun HuedTextField(
         cursorBrush = SolidColor(ink),
         modifier = modifier
             .fillMaxWidth()
+            .focusRequester(focus)
             .border(0.75.dp, LocalHuedTextMuted.current.copy(alpha = 0.35f), RoundedCornerShape(HuedRadius.pill))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         decorationBox = { field ->
@@ -74,7 +82,7 @@ fun TextEntryDialog(
         title = {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         },
-        text = { HuedTextField(value = text, onValueChange = { text = it }, placeholder = placeholder) },
+        text = { HuedTextField(value = text, onValueChange = { text = it }, placeholder = placeholder, focusOnOpen = true) },
         confirmButton = {
             PillButton(text = confirmLabel, onClick = { onConfirm(text.trim().ifEmpty { null }) }, filled = true)
         },

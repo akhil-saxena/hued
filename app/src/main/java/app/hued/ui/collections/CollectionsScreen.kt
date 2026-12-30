@@ -1,5 +1,7 @@
 package app.hued.ui.collections
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -101,6 +103,7 @@ fun CollectionsScreen(
                     state = state,
                     onChange = viewModel::setDraft,
                     initialName = startName,
+                    focusName = startName.isEmpty() && (startWith == null || startWith == CollectionQuery()),
                     onSave = { name ->
                         viewModel.saveDraft(name)
                         onSaved()
@@ -290,6 +293,7 @@ private fun NewCollection(
     onSave: (name: String) -> Unit,
     onCancel: () -> Unit,
     initialName: String = "",
+    focusName: Boolean = false,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var pickingDates by remember { mutableStateOf(false) }
@@ -343,7 +347,13 @@ private fun NewCollection(
         onAction = onCancel,
     )
     Spacer(modifier = Modifier.height(16.dp))
-    HuedTextField(value = name, onValueChange = { name = it }, placeholder = stringResource(R.string.name_placeholder))
+    HuedTextField(
+        value = name,
+        onValueChange = { name = it },
+        placeholder = stringResource(R.string.name_placeholder),
+        // Opened empty, the name is the first thing to do; opened from a week, it may be done.
+        focusOnOpen = focusName,
+    )
     Spacer(modifier = Modifier.height(8.dp))
 
     ValueRow(
@@ -384,8 +394,15 @@ private fun NewCollection(
         )
     }
     Spacer(modifier = Modifier.height(20.dp))
-    if (palette != null && name.isNotBlank()) {
-        PillButton(text = stringResource(R.string.save), onClick = { onSave(name) }, filled = true)
-    }
+    // Always there; greyed until there is a name and at least one photo to make a palette from.
+    val canSave = palette != null && name.isNotBlank()
+    val needsName = stringResource(R.string.collection_needs_name)
+    PillButton(
+        text = stringResource(R.string.save),
+        onClick = { onSave(name) },
+        filled = true,
+        enabled = canSave,
+        modifier = Modifier.semantics { if (!canSave && name.isBlank()) stateDescription = needsName },
+    )
     Spacer(modifier = Modifier.height(32.dp))
 }

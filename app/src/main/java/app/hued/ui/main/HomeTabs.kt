@@ -24,15 +24,42 @@ object HomeTabs {
     fun current(onCollections: Boolean, period: TimePeriod, collectionCount: Int): HomeTab =
         if (onCollections && collectionCount > 0) HomeTab.COLLECTIONS else HomeTab.entries.first { it.period == period }
 
-    /**
-     * True when the collections tab was showing and the last collection has gone, so the screen
-     * should fall back to the year. Not before the collections have been read from storage:
-     * "none yet" then only means "not loaded yet".
-     */
-    fun lostCollections(onCollections: Boolean, loaded: Boolean, collectionCount: Int): Boolean =
-        onCollections && loaded && collectionCount == 0
-
     /** The tab a swipe lands on, or null at either end. [step] is +1 for the next tab, -1 for the one before. */
     fun neighbour(tabs: List<HomeTab>, current: HomeTab, step: Int): HomeTab? =
         tabs.getOrNull(tabs.indexOf(current) + step)?.takeIf { current in tabs }
+}
+
+/**
+ * Whether the collections tab is the one the user is on, kept right as collections come and go.
+ *
+ * @param chosen the collections tab is the one to show.
+ * @param awaitingSaved a collection has just been saved and the tab should be shown as soon as
+ * it appears in the list. Saving is not instant: for a moment after "save" the list still holds
+ * what it held before, which for the first collection is nothing.
+ */
+data class CollectionsTabChoice(val chosen: Boolean = false, val awaitingSaved: Boolean = false) {
+
+    /** The user tapped a tab, or swiped to one. */
+    fun select(collections: Boolean): CollectionsTabChoice = CollectionsTabChoice(chosen = collections)
+
+    /** A collection was saved; go to its tab once it is there to be shown. */
+    fun saved(): CollectionsTabChoice = copy(awaitingSaved = true)
+
+    /**
+     * Brings the choice in line with the collections that exist now.
+     * - A saved collection has appeared: show the tab.
+     * - The tab was showing and there are none left (the last one was deleted, or the place that
+     *   was saved no longer exists): leave it. See [fellBack].
+     * Nothing is decided before the list has been read from storage.
+     */
+    fun given(loaded: Boolean, collectionCount: Int): CollectionsTabChoice = when {
+        !loaded -> this
+        awaitingSaved && collectionCount > 0 -> CollectionsTabChoice(chosen = true)
+        awaitingSaved -> this
+        chosen && collectionCount == 0 -> CollectionsTabChoice()
+        else -> this
+    }
+
+    /** True when [after] has just left the collections tab because there is nothing on it. */
+    fun fellBack(after: CollectionsTabChoice): Boolean = chosen && !after.chosen
 }

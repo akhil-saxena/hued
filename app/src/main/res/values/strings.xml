@@ -63,7 +63,8 @@
     <string name="name">name</string>
     <string name="rename">rename</string>
     <string name="name_period_title">name this %s</string>
-    <string name="name_placeholder">lisbon</string>
+    <string name="name_placeholder">name it</string>
+    <string name="collection_needs_name">needs a name</string>
 
     <!-- Collections -->
     <string name="collections">collections</string>

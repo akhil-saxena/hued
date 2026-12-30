@@ -65,7 +65,24 @@ fun MainScreen(
     // Collections: shown on home as a fourth tab, and made from several places.
     val collectionsViewModel: CollectionsViewModel = hiltViewModel()
     val collections by collectionsViewModel.state.collectAsStateWithLifecycle()
-    var onCollectionsTab by rememberSaveable { mutableStateOf(false) }
+    // Whether home is on the collections tab. Saved as two flags; the rules are in
+    // CollectionsTabChoice.
+    var tabChosen by rememberSaveable { mutableStateOf(false) }
+    var tabAwaitingSaved by rememberSaveable { mutableStateOf(false) }
+    val tabChoice = CollectionsTabChoice(tabChosen, tabAwaitingSaved)
+    val setTabChoice = { choice: CollectionsTabChoice ->
+        tabChosen = choice.chosen
+        tabAwaitingSaved = choice.awaitingSaved
+    }
+    // Collections come and go: go to the tab once a saved one appears, and fall back to the
+    // year when the last one is deleted while its tab is showing.
+    LaunchedEffect(tabChoice, collections.loaded, collections.collections.size) {
+        val next = tabChoice.given(collections.loaded, collections.collections.size)
+        if (next != tabChoice) {
+            if (tabChoice.fellBack(next)) viewModel.onEvent(MainEvent.SelectPeriod(TimePeriod.YEAR))
+            setTabChoice(next)
+        }
+    }
     // The form for a new collection, opened straight from home or browse: what it starts with,
     // and the screen to go back to.
     var newCollection by remember { mutableStateOf<Pair<CollectionQuery, String>?>(null) }
@@ -137,8 +154,8 @@ fun MainScreen(
                 onOpenSettings = { screen = Screen.SETTINGS },
                 onOpenPhotoAccess = openPhotoAccess,
                 collections = collections,
-                onCollectionsTab = onCollectionsTab,
-                onShowCollectionsTab = { onCollectionsTab = it },
+                onCollectionsTab = tabChosen,
+                onShowCollectionsTab = { setTabChoice(tabChoice.select(it)) },
                 onNewCollection = startCollection,
                 onOpenCollectionColor = collectionsViewModel::openColor,
                 onShareCollection = { sharingCollection = it },
@@ -173,7 +190,7 @@ fun MainScreen(
                 // A collection just made is the thing to look at next: home, on its tab.
                 onSaved = {
                     if (newCollection != null) {
-                        onCollectionsTab = true
+                        setTabChoice(tabChoice.saved())
                         collectionsFrom = Screen.HOME
                     }
                 },

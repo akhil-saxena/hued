@@ -119,10 +119,6 @@ internal fun HomeContent(
         chosen.period?.let { onEvent(MainEvent.SelectPeriod(it)) }
         Unit
     }
-    // The last collection was deleted while its tab was showing: fall back to the year.
-    LaunchedEffect(onCollectionsTab, collections.loaded, collectionCount) {
-        if (HomeTabs.lostCollections(onCollectionsTab, collections.loaded, collectionCount)) selectTab(HomeTab.YEAR)
-    }
     // Which collection leads the tab: the one last tapped, otherwise the newest.
     var leadingId by rememberSaveable { mutableStateOf<Long?>(null) }
 

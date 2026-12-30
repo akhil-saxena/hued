@@ -1,6 +1,7 @@
 package app.hued.ui
 
 import app.hued.data.model.TimePeriod
+import app.hued.ui.main.CollectionsTabChoice
 import app.hued.ui.main.HomeTab
 import app.hued.ui.main.HomeTabs
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -29,12 +30,54 @@ class HomeTabsTest {
     }
 
     @Test
-    fun `deleting the last collection while on its tab falls back, once loading is done`() {
-        assertTrue(HomeTabs.lostCollections(onCollections = true, loaded = true, collectionCount = 0))
-        assertFalse(HomeTabs.lostCollections(onCollections = true, loaded = true, collectionCount = 1))
-        assertFalse(HomeTabs.lostCollections(onCollections = false, loaded = true, collectionCount = 0))
-        // Still reading them from storage: an empty list is not yet "none".
-        assertFalse(HomeTabs.lostCollections(onCollections = true, loaded = false, collectionCount = 0))
+    fun `saving the first collection lands on its tab, not on year`() {
+        // The list has been read and is empty; a collection is saved; the insert shows a moment later.
+        var choice = CollectionsTabChoice().given(loaded = true, collectionCount = 0)
+        choice = choice.saved()
+        val stillEmpty = choice.given(loaded = true, collectionCount = 0)
+        assertFalse(choice.fellBack(stillEmpty))
+        assertFalse(stillEmpty.chosen)
+        val appeared = stillEmpty.given(loaded = true, collectionCount = 1)
+        assertEquals(CollectionsTabChoice(chosen = true), appeared)
+        assertEquals(HomeTab.COLLECTIONS, HomeTabs.current(appeared.chosen, TimePeriod.WEEK, collectionCount = 1))
+    }
+
+    @Test
+    fun `saving another collection goes to the tab straight away`() {
+        assertEquals(
+            CollectionsTabChoice(chosen = true),
+            CollectionsTabChoice().saved().given(loaded = true, collectionCount = 3),
+        )
+    }
+
+    @Test
+    fun `deleting the last collection while on its tab falls back`() {
+        val onTab = CollectionsTabChoice().select(collections = true).given(loaded = true, collectionCount = 1)
+        assertTrue(onTab.chosen)
+        val after = onTab.given(loaded = true, collectionCount = 0)
+        assertTrue(onTab.fellBack(after))
+        assertEquals(CollectionsTabChoice(), after)
+    }
+
+    @Test
+    fun `deleting one of several stays on the tab`() {
+        val onTab = CollectionsTabChoice(chosen = true)
+        assertEquals(onTab, onTab.given(loaded = true, collectionCount = 1))
+    }
+
+    @Test
+    fun `nothing is decided before the collections have been read`() {
+        // Restored after the app was killed: the tab was showing, the list is not loaded yet.
+        val restored = CollectionsTabChoice(chosen = true)
+        assertEquals(restored, restored.given(loaded = false, collectionCount = 0))
+        // Once read: still there, stay; all gone meanwhile, fall back.
+        assertEquals(restored, restored.given(loaded = true, collectionCount = 2))
+        assertTrue(restored.fellBack(restored.given(loaded = true, collectionCount = 0)))
+    }
+
+    @Test
+    fun `tapping a period tab leaves collections`() {
+        assertEquals(CollectionsTabChoice(), CollectionsTabChoice(chosen = true).select(collections = false))
     }
 
     @Test

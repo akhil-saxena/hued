@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,8 +53,11 @@ fun PillButton(
     color: Color = MaterialTheme.colorScheme.onBackground,
     modifier: Modifier = Modifier,
     filled: Boolean = false,
+    // A button that cannot be used yet stays where it is, greyed, so it is clear there is one.
+    enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(HuedRadius.pill)
+    val color = if (enabled) color else LocalHuedTextFaint.current.copy(alpha = 0.4f)
 
     Box(
         modifier = modifier
@@ -66,6 +70,7 @@ fun PillButton(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = color),
                 role = Role.Button,
+                enabled = enabled,
             ) { onClick() }
             .defaultMinSize(minHeight = 36.dp)
             .padding(horizontal = 16.dp, vertical = 6.dp),
