@@ -1,5 +1,6 @@
 package app.hued.ui.share
 
+import app.hued.data.AppSettings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.border
@@ -94,11 +95,20 @@ fun ShareOverlay(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    // The wallpaper format is drawn the way settings would apply it.
+    val settings by remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java)
+            .settingsStore().settingsFlow
+    }.collectAsState(initial = AppSettings())
     ShareOverlay(
-        key = palette,
+        key = Triple(palette, settings.wallpaperStyle, settings.weightedBands),
         formats = ShareFormat.entries,
         render = { format, dark, options ->
-            ShareCardRenderer.renderBitmap(context, palette, period, isCurrent, dark, format, options)
+            ShareCardRenderer.renderBitmap(
+                context, palette, period, isCurrent, dark, format, options,
+                wallpaperStyle = settings.wallpaperStyle,
+                weightedWallpaper = settings.weightedBands,
+            )
         },
         withOptions = true,
         copyText = PaletteMath.asText(palette.title, palette.colorNames, palette.hexCodes),

@@ -1,5 +1,7 @@
 package app.hued.ui.share
 
+import app.hued.wallpaper.WallpaperLayout
+import app.hued.wallpaper.WallpaperStyle
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -87,11 +89,18 @@ object ShareCardRenderer {
         dark: Boolean = false,
         format: ShareFormat = ShareFormat.STORY,
         options: ShareOptions = ShareOptions(),
+        wallpaperStyle: WallpaperStyle = WallpaperStyle.STRIPES,
+        weightedWallpaper: Boolean = false,
     ): Bitmap = when (format) {
         ShareFormat.STORY -> renderCard(context, palette, period, isCurrent, dark, W, H_STORY, options)
         ShareFormat.SQUARE -> renderCard(context, palette, period, isCurrent, dark, W, W, options)
-        // Even bands, like the strip on the cards; the automatic wallpaper follows the bands setting.
-        ShareFormat.WALLPAPER -> renderWallpaper(context, palette.colors, emptyList())
+        // The wallpaper as settings would apply it: the chosen style, weighted when bands are.
+        ShareFormat.WALLPAPER -> renderWallpaper(
+            context,
+            palette.colors,
+            if (weightedWallpaper) palette.colorWeights else emptyList(),
+            wallpaperStyle,
+        )
     }
 
     /**
@@ -111,36 +120,30 @@ object ShareCardRenderer {
 
     /**
      * Nothing but the palette, edge to edge, at the size of this device's screen — made to sit
-     * behind a lock-screen clock or a row of app icons. Bands follow [weights] when they are valid.
+     * behind a lock-screen clock or a row of app icons. [style] decides how the colours are laid
+     * out; [weights], when valid, how much of the screen each one takes.
      */
     fun renderWallpaper(
         context: Context,
         colors: List<androidx.compose.ui.graphics.Color>,
         weights: List<Float>,
+        style: WallpaperStyle = WallpaperStyle.STRIPES,
     ): Bitmap {
         val metrics = context.resources.displayMetrics
         val width = minOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(720)
         val height = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1280)
         val bitmap = createBitmap(width, height)
-        if (colors.isEmpty()) return bitmap
         val canvas = Canvas(bitmap)
+        // No anti-aliasing: every edge is a hard edge between two flat colours.
         val paint = Paint()
-        val shares = if (weights.size == colors.size && weights.all { it > 0f }) {
-            weights.map { it / weights.sum() }
-        } else {
-            List(colors.size) { 1f / colors.size }
-        }
-        var x = 0f
-        colors.forEachIndexed { index, color ->
+        WallpaperLayout.tiles(style, colors.size, weights, width.toFloat(), height.toFloat()).forEach { tile ->
+            val color = colors[tile.colorIndex]
             paint.color = android.graphics.Color.rgb(
                 (color.red * 255).roundToInt(),
                 (color.green * 255).roundToInt(),
                 (color.blue * 255).roundToInt(),
             )
-            // The last band runs to the edge so rounding never leaves a sliver uncovered.
-            val right = if (index == colors.lastIndex) width.toFloat() else x + width * shares[index]
-            canvas.drawRect(x, 0f, right, height.toFloat(), paint)
-            x = right
+            canvas.drawRect(tile.left, tile.top, tile.right, tile.bottom, paint)
         }
         return bitmap
     }

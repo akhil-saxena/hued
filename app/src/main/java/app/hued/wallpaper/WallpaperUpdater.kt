@@ -50,7 +50,7 @@ class WallpaperUpdater @Inject constructor(
             // applied — new photos shifted a colour or how much of the week it took up, a new
             // week began, a setting changed — the wallpaper is set again.
             val shares = if (settings.weightedBands) palette.colorWeights.orEmpty() else ""
-            val key = "${settings.wallpaperTarget.name}|${palette.startDate}|${palette.colors}|$shares"
+            val key = "${settings.wallpaperTarget.name}|${settings.wallpaperStyle.name}|${palette.startDate}|${palette.colors}|$shares"
             if (key == settingsProvider.lastAppliedWallpaper()) return@withContext false
 
             val colors = json.decodeFromString<List<String>>(palette.colors).map { it.toComposeColor() }
@@ -61,7 +61,7 @@ class WallpaperUpdater @Inject constructor(
                 emptyList()
             }
 
-            val bitmap = ShareCardRenderer.renderWallpaper(context, colors, weights)
+            val bitmap = ShareCardRenderer.renderWallpaper(context, colors, weights, settings.wallpaperStyle)
             val outcome = set(bitmap, settings.wallpaperTarget)
             bitmap.recycle()
             if (outcome == WallpaperOutcome.FAILED) return@withContext false

@@ -230,6 +230,12 @@
     <string name="cd_more_colors">more colors</string>
     <string name="developer_tools">developer tools</string>
     <string name="auto_wallpaper">follows your week</string>
+    <string name="wallpaper_style">style</string>
+    <string name="wallpaper_style_stripes">stripes</string>
+    <string name="wallpaper_style_bands">bands</string>
+    <string name="wallpaper_style_blocks">blocks</string>
+    <string name="wallpaper_style_tiles">tiles</string>
+    <string name="wallpaper_style_frames">frames</string>
     <string name="wallpaper_target">goes on</string>
     <string name="wallpaper_target_unsupported">this phone sets both together</string>
     <string name="wallpaper_target_home">home screen</string>

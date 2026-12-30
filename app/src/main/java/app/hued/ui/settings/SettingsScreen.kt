@@ -1,5 +1,6 @@
 package app.hued.ui.settings
 
+import app.hued.wallpaper.WallpaperStyle
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -196,6 +197,18 @@ fun SettingsScreen(
             ) {
                 HuedSwitch(checked = settings.wallpaperFollowsWeek)
             }
+            val styles = WallpaperStyle.entries
+            ChoiceRow(
+                title = stringResource(R.string.wallpaper_style),
+                options = styles.map { stringResource(it.labelRes()) },
+                selectedIndex = styles.indexOf(settings.wallpaperStyle),
+                onSelect = { index ->
+                    scope.launch {
+                        settingsProvider.setWallpaperStyle(styles[index])
+                        entryPoint.wallpaperUpdater().refresh()
+                    }
+                },
+            )
             // Where a wallpaper goes — the weekly one, and "use as wallpaper" on a share card.
             val targets = WallpaperTarget.entries
             ChoiceRow(
@@ -256,6 +269,14 @@ private fun WallpaperTarget.labelRes(): Int = when (this) {
     WallpaperTarget.HOME -> R.string.wallpaper_target_home
     WallpaperTarget.LOCK -> R.string.wallpaper_target_lock
     WallpaperTarget.BOTH -> R.string.wallpaper_target_both
+}
+
+internal fun WallpaperStyle.labelRes(): Int = when (this) {
+    WallpaperStyle.STRIPES -> R.string.wallpaper_style_stripes
+    WallpaperStyle.BANDS -> R.string.wallpaper_style_bands
+    WallpaperStyle.BLOCKS -> R.string.wallpaper_style_blocks
+    WallpaperStyle.TILES -> R.string.wallpaper_style_tiles
+    WallpaperStyle.FRAMES -> R.string.wallpaper_style_frames
 }
 
 /** A labelled group of rows, closed by a hairline. */

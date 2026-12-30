@@ -1,5 +1,6 @@
 package app.hued.data
 
+import app.hued.wallpaper.WallpaperStyle
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -24,6 +25,8 @@ data class AppSettings(
     val wallpaperFollowsWeek: Boolean = false,
     // …and which screen a wallpaper goes on, for that and for "use as wallpaper".
     val wallpaperTarget: WallpaperTarget = WallpaperTarget.BOTH,
+    // How the palette is laid out as a wallpaper.
+    val wallpaperStyle: WallpaperStyle = WallpaperStyle.STRIPES,
     // This phone refused to set one screen on its own, so wallpapers go on both.
     val singleScreenWallpaperUnsupported: Boolean = false,
 )
@@ -38,6 +41,7 @@ val WEIGHTED_BANDS = booleanPreferencesKey("weighted_bands")
 val LEGACY_AUTO_WALLPAPER = intPreferencesKey("auto_wallpaper")
 val WALLPAPER_FOLLOWS_WEEK = booleanPreferencesKey("wallpaper_follows_week")
 val WALLPAPER_TARGET = stringPreferencesKey("wallpaper_target")
+val WALLPAPER_STYLE = stringPreferencesKey("wallpaper_style")
 val WALLPAPER_SINGLE_SCREEN_UNSUPPORTED = booleanPreferencesKey("wallpaper_single_screen_unsupported")
 // What the wallpaper was last set from, so the same palette is never applied twice.
 val WALLPAPER_APPLIED = stringPreferencesKey("wallpaper_applied")
@@ -68,6 +72,8 @@ class SettingsStore @Inject constructor(
             wallpaperFollowsWeek = prefs[WALLPAPER_FOLLOWS_WEEK] ?: ((prefs[LEGACY_AUTO_WALLPAPER] ?: 0) != 0),
             wallpaperTarget = WallpaperTarget.entries.firstOrNull { it.name == prefs[WALLPAPER_TARGET] }
                 ?: WallpaperTarget.defaultFor(prefs[LEGACY_AUTO_WALLPAPER]),
+            wallpaperStyle = WallpaperStyle.entries.firstOrNull { it.name == prefs[WALLPAPER_STYLE] }
+                ?: WallpaperStyle.STRIPES,
             singleScreenWallpaperUnsupported = prefs[WALLPAPER_SINGLE_SCREEN_UNSUPPORTED] ?: false,
         )
     }
@@ -89,6 +95,10 @@ class SettingsStore @Inject constructor(
 
     suspend fun setWallpaperTarget(target: WallpaperTarget) {
         context.settingsDataStore.edit { it[WALLPAPER_TARGET] = target.name }
+    }
+
+    suspend fun setWallpaperStyle(style: WallpaperStyle) {
+        context.settingsDataStore.edit { it[WALLPAPER_STYLE] = style.name }
     }
 
     suspend fun setSingleScreenWallpaperUnsupported(unsupported: Boolean) {
