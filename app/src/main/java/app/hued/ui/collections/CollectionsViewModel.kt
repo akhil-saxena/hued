@@ -83,11 +83,6 @@ class CollectionsViewModel @Inject constructor(
         }
     }
 
-    fun startDraft() {
-        _state.update { it.copy(draft = CollectionQuery(), draftPalette = null) }
-        setDraft(CollectionQuery())
-    }
-
     fun setDraft(query: CollectionQuery) {
         _state.update { it.copy(draft = query) }
         viewModelScope.launch {

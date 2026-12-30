@@ -117,6 +117,10 @@ fun PhotoAccessScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // With nothing given yet, the same two in the same order as the first run.
+            if (access == PhotoAccess.NONE) {
+                PillButton(text = stringResource(R.string.use_all_photos), onClick = actions.allowPhotos, filled = true)
+            }
             PillButton(
                 text = stringResource(
                     when (access) {
@@ -126,17 +130,15 @@ fun PhotoAccessScreen(
                     },
                 ),
                 onClick = actions.chooseFolder,
-                filled = access == PhotoAccess.NONE || access == PhotoAccess.FOLDERS,
+                filled = access == PhotoAccess.FOLDERS,
             )
             // Android 14+ lets the selection be changed from the same dialog.
             if (access == PhotoAccess.SELECTED) {
                 PillButton(text = stringResource(R.string.change_selected_photos), onClick = actions.allowPhotos)
             }
-            if (access == PhotoAccess.FOLDERS || access == PhotoAccess.NONE) {
+            if (access == PhotoAccess.FOLDERS) {
                 PillButton(
-                    text = stringResource(
-                        if (access == PhotoAccess.NONE) R.string.use_all_photos else R.string.use_all_photos_instead,
-                    ),
+                    text = stringResource(R.string.use_all_photos_instead),
                     onClick = actions.allowPhotos,
                     color = LocalHuedTextMuted.current,
                 )

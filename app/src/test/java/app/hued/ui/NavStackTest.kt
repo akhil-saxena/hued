@@ -34,13 +34,12 @@ class NavStackTest {
     }
 
     @Test
-    fun `browse, collections and a colour found from a collection unwind in order`() {
-        val collections = opened(Screen.BROWSE, Screen.COLLECTIONS)
-        assertEquals(Screen.BROWSE, NavStack.current(NavStack.back(collections)!!))
-        // "find weeks" from a collection goes to browse, which is already on the path.
-        assertEquals(path(Screen.HOME, Screen.BROWSE), NavStack.open(collections, Screen.BROWSE))
+    fun `a screen already on the path is returned to, not opened twice`() {
+        val access = opened(Screen.SETTINGS, Screen.PHOTO_ACCESS)
+        assertEquals(path(Screen.HOME, Screen.SETTINGS), NavStack.open(access, Screen.SETTINGS))
         // The recap opened from insights returns to insights.
         assertEquals(Screen.INSIGHTS, NavStack.current(NavStack.back(opened(Screen.INSIGHTS, Screen.RECAP))!!))
+        assertEquals(Screen.HOME, NavStack.current(NavStack.back(opened(Screen.NEW_COLLECTION))!!))
     }
 
     @Test
@@ -53,8 +52,8 @@ class NavStackTest {
         assertEquals(NavStack.start, NavStack.restore(emptyList()))
         assertEquals(path(Screen.HOME, Screen.SETTINGS), NavStack.restore(path(Screen.SETTINGS)))
         assertEquals(
-            path(Screen.HOME, Screen.BROWSE, Screen.COLLECTIONS),
-            NavStack.restore(path(Screen.HOME, Screen.BROWSE, Screen.HOME, Screen.BROWSE, Screen.COLLECTIONS)),
+            path(Screen.HOME, Screen.SETTINGS, Screen.PHOTO_ACCESS),
+            NavStack.restore(path(Screen.HOME, Screen.SETTINGS, Screen.HOME, Screen.SETTINGS, Screen.PHOTO_ACCESS)),
         )
         assertEquals(
             path(Screen.HOME, Screen.SETTINGS),

@@ -10,7 +10,6 @@
 
     <!-- Permission -->
     <string name="dcim_hint">Pick where your camera saves, usually DCIM.</string>
-    <string name="use_all_photos_link">use all photos</string>
 
     <!-- Photo access -->
     <string name="photo_access">photo access</string>
@@ -68,7 +67,6 @@
 
     <!-- Collections -->
     <string name="collections">collections</string>
-    <string name="collections_empty">A palette for any dates or folder, like a trip.</string>
     <string name="collection_new">new collection</string>
     <string name="save_as_collection">save as collection</string>
     <string name="collections_others">others</string>

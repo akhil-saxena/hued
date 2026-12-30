@@ -204,7 +204,7 @@ In detail:
   - *photo access*: what hued may read. *folder*: a place photos are kept. A folder is
     "left out", never excluded.
   - *collection*: a palette made for chosen dates or a folder. Made from a week or month
-    ("save as collection"), from its tab, or from browse. *name*: what the user calls a
+    ("save as collection") or from its tab. *name*: what the user calls a
     period or a collection.
   - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
 - **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,

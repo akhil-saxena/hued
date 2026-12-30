@@ -6,7 +6,7 @@ import app.hued.ui.collections.CollectionQuery
 import app.hued.ui.collections.CollectionsViewModel
 import app.hued.ui.share.ShareOverlay
 import androidx.compose.runtime.LaunchedEffect
-import app.hued.ui.collections.CollectionsScreen
+import app.hued.ui.collections.NewCollectionScreen
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -103,14 +103,14 @@ fun MainScreen(
             setTabChoice(next)
         }
     }
-    // The form for a new collection, opened straight from home or browse: what it starts with,
+    // The form for a new collection, opened from home: what it starts with,
     // and the screen to go back to.
     var newCollection by rememberSaveable(stateSaver = NewCollectionSaver) {
         mutableStateOf<Pair<CollectionQuery, String>?>(null)
     }
     val startCollection = { query: CollectionQuery, name: String ->
         newCollection = query to name
-        open(Screen.COLLECTIONS)
+        open(Screen.NEW_COLLECTION)
     }
     var sharingCollection by remember { mutableStateOf<PeriodPaletteUi?>(null) }
 
@@ -197,25 +197,16 @@ fun MainScreen(
                     browseColor = null
                     up()
                 },
-                onOpenCollections = {
-                    newCollection = null
-                    open(Screen.COLLECTIONS)
-                },
-                hasCollections = collections.collections.isNotEmpty(),
-                onNewCollection = { startCollection(CollectionQuery(), "") },
                 initialColorHex = browseColor,
             )
-            Screen.COLLECTIONS -> CollectionsScreen(
-                onClose = up,
-                onFindColor = findColor,
-                startWith = newCollection?.first,
+            Screen.NEW_COLLECTION -> NewCollectionScreen(
+                startWith = newCollection?.first ?: CollectionQuery(),
                 startName = newCollection?.second.orEmpty(),
+                onClose = up,
                 // A collection just made is the thing to look at next: home, on its tab.
                 onSaved = {
-                    if (newCollection != null) {
-                        setTabChoice(tabChoice.saved())
-                        stack = NavStack.home()
-                    }
+                    setTabChoice(tabChoice.saved())
+                    stack = NavStack.home()
                 },
                 viewModel = collectionsViewModel,
             )
@@ -266,8 +257,7 @@ fun MainScreen(
         }
     }
 
-    // The colour sheet and the share overlay for a collection shown on the home tab — the same
-    // ones a collection's own screen uses.
+    // The colour sheet and the share overlay for a collection shown on the home tab.
     if (screen == Screen.HOME) {
         collections.colorSheet?.let { sheet ->
             ColorSheet(

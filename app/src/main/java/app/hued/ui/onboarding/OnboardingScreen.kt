@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.sp
 import app.hued.ui.access.PhotoAccessActions
 import app.hued.ui.components.PillButton
 import app.hued.ui.theme.inkOn
@@ -284,14 +283,24 @@ fun OnboardingScreen(
 
             // Access is granted in Android's own screens, and what is granted there is exactly
             // what hued reads: a folder from the folder picker, or all photos from the dialog.
+            // All photos leads: one tap in a dialog people know. A folder takes a few more.
             PillButton(
-                text = stringResource(R.string.choose_folders),
-                onClick = actions.chooseFolder,
+                text = stringResource(R.string.use_all_photos),
+                onClick = actions.allowPhotos,
                 color = MaterialTheme.colorScheme.onBackground,
                 filled = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            PillButton(
+                text = stringResource(R.string.choose_folders),
+                onClick = actions.chooseFolder,
+                color = LocalHuedTextMuted.current,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
             )
             Text(
                 text = stringResource(R.string.dcim_hint),
@@ -299,15 +308,6 @@ fun OnboardingScreen(
                 color = LocalHuedTextFaint.current,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            PillButton(
-                text = stringResource(R.string.use_all_photos_link),
-                onClick = actions.allowPhotos,
-                color = LocalHuedTextMuted.current,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
 

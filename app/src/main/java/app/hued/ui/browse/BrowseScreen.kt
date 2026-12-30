@@ -3,7 +3,6 @@ package app.hued.ui.browse
 import app.hued.ui.theme.LocalHuedRaised
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +13,6 @@ import app.hued.ui.components.PillButton
 import app.hued.ui.components.SectionHeading
 import app.hued.util.toHexString
 import androidx.compose.foundation.shape.RoundedCornerShape
-import app.hued.ui.components.ValueRow
 import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PeriodKey
 import app.hued.ui.theme.HuedSpacing
@@ -113,10 +111,6 @@ private val browseJson = Json { ignoreUnknownKeys = true }
 @Composable
 fun BrowseScreen(
     onClose: () -> Unit,
-    onOpenCollections: () -> Unit = {},
-    // Whether any collection exists. Without one, the row for them is not shown.
-    hasCollections: Boolean = false,
-    onNewCollection: () -> Unit = {},
     // A colour to look for straight away ("find weeks" on a colour sheet), as "#RRGGBB".
     initialColorHex: String? = null,
 ) {
@@ -194,15 +188,6 @@ fun BrowseScreen(
                 actionLabel = stringResource(R.string.close),
                 onAction = onClose,
             )
-            // Palettes made to order — a trip, a folder — live one tap away from the weeks, once
-            // there is one. Until then the top of the screen is not spent on an empty list.
-            if (hasCollections) {
-                ValueRow(
-                    title = stringResource(R.string.collections),
-                    value = "",
-                    onClick = onOpenCollections,
-                )
-            }
             Spacer(modifier = Modifier.height(12.dp))
 
             SearchField(query = query, onQueryChange = { query = it })
@@ -230,13 +215,6 @@ fun BrowseScreen(
                     PillButton(
                         text = stringResource(R.string.clear),
                         onClick = { pickedHex = null },
-                        color = LocalHuedTextMuted.current,
-                    )
-                } else if (!hasCollections) {
-                    // The first collection starts here.
-                    PillButton(
-                        text = stringResource(R.string.collection_new),
-                        onClick = onNewCollection,
                         color = LocalHuedTextMuted.current,
                     )
                 }

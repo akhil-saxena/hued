@@ -147,7 +147,7 @@ fun ValueRow(
             color = LocalHuedTextMuted.current,
             textAlign = TextAlign.End,
             // A long value, or a large font, wraps here instead of squeezing the row's name out.
-            modifier = Modifier.widthIn(max = 168.dp),
+            modifier = Modifier.widthIn(max = 208.dp),
         )
         Text(
             text = "\u203A",
