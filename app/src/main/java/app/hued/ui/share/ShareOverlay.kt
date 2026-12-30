@@ -1,8 +1,6 @@
 package app.hued.ui.share
 
 import app.hued.data.AppSettings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -112,7 +110,6 @@ fun ShareOverlay(
         },
         withOptions = true,
         copyText = PaletteMath.asText(palette.title, palette.colorNames, palette.hexCodes),
-        export = { format -> PaletteExport.text(format, palette.title, palette.colorNames, palette.hexCodes) },
         onDismiss = onDismiss,
     )
 }
@@ -125,8 +122,6 @@ fun ShareOverlay(
  * @param withOptions offer the switches for what the card carries (date, line, names, mark, the
  * user's own line). They are remembered between shares, and the preview is the image that is saved.
  * @param copyText when given, a "copy colors" link puts this text on the clipboard.
- * @param export when given, an "export" link offers the palette as a hex list, CSS or JSON and
- * hands the text to the system share sheet (which can also copy it).
  */
 @Composable
 fun ShareOverlay(
@@ -135,7 +130,6 @@ fun ShareOverlay(
     render: (format: ShareFormat, dark: Boolean, options: ShareOptions) -> Bitmap,
     withOptions: Boolean = false,
     copyText: String? = null,
-    export: ((ExportFormat) -> String)? = null,
     onDismiss: () -> Unit,
 ) {
     // System back closes the overlay instead of leaving the app.
@@ -324,38 +318,6 @@ fun ShareOverlay(
                             copyToClipboard(context, copyText, copied)
                         }
                     }
-                    if (export != null) {
-                        var choosing by remember { mutableStateOf(false) }
-                        Box {
-                            QuietLink(stringResource(R.string.export)) { choosing = true }
-                            DropdownMenu(
-                                expanded = choosing,
-                                onDismissRequest = { choosing = false },
-                                shape = RoundedCornerShape(HuedRadius.medium),
-                                containerColor = MaterialTheme.colorScheme.background,
-                            ) {
-                                listOf(
-                                    ExportFormat.HEX to R.string.export_hex,
-                                    ExportFormat.CSS to R.string.export_css,
-                                    ExportFormat.JSON to R.string.export_json,
-                                ).forEach { (format, label) ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                stringResource(label),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onBackground,
-                                            )
-                                        },
-                                        onClick = {
-                                            choosing = false
-                                            shareText(context, export(format))
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
                     QuietLink(stringResource(R.string.close), onDismiss)
                 }
             }
@@ -491,12 +453,6 @@ private suspend fun shareBitmap(context: Context, bitmap: Bitmap) {
         android.util.Log.e("ShareOverlay", "Failed to share", e)
         toast(context, R.string.save_failed)
     }
-}
-
-/** Hands plain text to the system share sheet, which offers every app that takes text, and "copy". */
-private fun shareText(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** Puts the card on the screen chosen in settings, and says where it went. */

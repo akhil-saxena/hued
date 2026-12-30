@@ -47,7 +47,7 @@ If you allow notifications, hued can tell you when a week, a month or a year of 
 
 ## Share Cards and Wallpaper
 
-When you share a palette, hued makes a PNG image containing only colors and text (no photos), or plain text listing its colors. It is shared through Android’s standard share sheet. Images are held briefly on your device and cleared the next time the app opens.
+When you share a palette, hued makes a PNG image containing only colors and text (no photos). It is shared through Android’s standard share sheet. Images are held briefly on your device and cleared the next time the app opens.
 
 If you switch on the weekly wallpaper, or choose “use as wallpaper”, hued sets your device wallpaper to an image made only of your palette’s colors. Nothing leaves your device.
 

@@ -25,7 +25,7 @@ WHAT YOU CAN DO
 • Give a week a name, and make a collection for any dates or folder, like a trip
 • Compare this week with the same week last year
 • Look back on a whole year, page by page: the color that led it, a stripe for every week, your brightest and quietest weeks
-• Share a palette as a story or a square, choosing what the card carries, or export its colors as a hex list, CSS or JSON
+• Share a palette as a story or a square, choosing what the card carries, or copy its colors as text
 • Let your wallpaper follow your week, on the home screen, the lock screen or both, as stripes, bands, blocks, tiles or frames
 • Put your week, month, year so far or a single color on your home screen with a widget
 • Find past weeks by picking any color

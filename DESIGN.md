@@ -20,8 +20,7 @@ drawn from the photos you take. It is something to glance at and feel, not somet
 - **Readable by everyone.** Quiet never means faint or small. See the rules below; they are not
   negotiable for the sake of looks.
 - **Private, and visibly so.** Access is granted in Android's own screens, and what is granted
-  there is exactly what is read. Nothing leaves the phone unless the user sends it: a share or
-  an export.
+  there is exactly what is read. Nothing leaves the phone unless the user shares it.
 - **No gradients.** Colour meets colour at a hard edge, on screen and on the wallpaper.
 
 ## Type
@@ -181,7 +180,6 @@ In detail:
   - *collection*: a palette made for chosen dates or a folder. *name*: what the user calls a
     period or a collection.
   - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
-  - *export*: colours as text.
 - **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,
   year ("3 Aug 2026", "10–16 August 2026").
 
