@@ -91,6 +91,40 @@
                 android:resource="@xml/hued_widget_month_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.HuedYearBandWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_year_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hued_widget_year_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HuedColorWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_color_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hued_widget_color_info" />
+        </receiver>
+
+        <!-- Opened by the launcher from a widget's "reconfigure" control, so it must be exported. -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Hued">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- FileProvider for share card export -->
         <provider
             android:name="androidx.core.content.FileProvider"

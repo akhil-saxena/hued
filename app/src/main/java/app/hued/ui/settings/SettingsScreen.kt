@@ -1,5 +1,6 @@
 package app.hued.ui.settings
 
+import app.hued.ui.components.SwitchRow
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -328,23 +329,6 @@ fun SettingsScreen(
             }
         }
         Spacer(modifier = Modifier.height(32.dp))
-    }
-}
-
-/** A setting that is simply on or off: the whole row is the switch. */
-@Composable
-private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    SettingRow(
-        title = title,
-        modifier = Modifier.toggleable(
-            value = checked,
-            role = Role.Switch,
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onValueChange = onChange,
-        ),
-    ) {
-        HuedSwitch(checked = checked)
     }
 }
 

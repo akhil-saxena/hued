@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.components.HuedSwitch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,6 +98,23 @@ fun SettingRow(
             }
         }
         control()
+    }
+}
+
+/** A setting that is simply on or off: the whole row is the switch. */
+@Composable
+fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    SettingRow(
+        title = title,
+        modifier = Modifier.toggleable(
+            value = checked,
+            role = Role.Switch,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onValueChange = onChange,
+        ),
+    ) {
+        HuedSwitch(checked = checked)
     }
 }
 
