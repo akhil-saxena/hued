@@ -1,5 +1,7 @@
 package app.hued.ui.browse
 
+import app.hued.data.repository.LibraryRepository
+import app.hued.data.repository.PeriodKey
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
@@ -75,11 +77,13 @@ import java.time.LocalDate
 interface BrowseEntryPoint {
     fun paletteRepository(): PaletteRepository
     fun colorNamer(): ColorNamer
+    fun libraryRepository(): LibraryRepository
 }
 
 private data class BrowseItem(
     val id: Long,
     val label: String,
+    val name: String?,
     val colors: List<Color>,
     val colorNames: List<String>,
     val families: Set<HueFamily>,
@@ -109,6 +113,7 @@ fun BrowseScreen(onClose: () -> Unit) {
 
     LaunchedEffect(Unit) {
         items = withContext(Dispatchers.IO) {
+            val names = entryPoint.libraryRepository().periodNames.first()
             paletteRepository.getAllPalettes(TimePeriod.WEEK).first().map { entity ->
                 val hexes = runCatching { browseJson.decodeFromString<List<String>>(entity.colors) }
                     .getOrDefault(emptyList())
@@ -116,6 +121,7 @@ fun BrowseScreen(onClose: () -> Unit) {
                 BrowseItem(
                     id = entity.id,
                     label = DateUtils.formatWeek(LocalDate.ofEpochDay(entity.startDate)),
+                    name = names[PeriodKey(TimePeriod.WEEK, entity.startDate)],
                     colors = colors,
                     colorNames = hexes.map { colorNamer.getName(it) },
                     families = colors.mapTo(mutableSetOf()) { HueFamily.of(it) },
@@ -129,7 +135,8 @@ fun BrowseScreen(onClose: () -> Unit) {
         val q = query.trim().lowercase()
         all.orEmpty().filter { item ->
             (family == null || family in item.families) &&
-                (q.isEmpty() || item.label.lowercase().contains(q) || item.colorNames.any { it.lowercase().contains(q) })
+                (q.isEmpty() || item.label.lowercase().contains(q) || item.name?.lowercase()?.contains(q) == true ||
+                    item.colorNames.any { it.lowercase().contains(q) })
         }
     }
     val isFiltering = family != null || query.isNotBlank()
@@ -189,7 +196,7 @@ fun BrowseScreen(onClose: () -> Unit) {
                             .padding(vertical = 9.dp),
                     ) {
                         Text(
-                            text = item.label,
+                            text = item.name?.let { stringResource(R.string.eyebrow_with_count, it, item.label) } ?: item.label,
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isOpen) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
                         )

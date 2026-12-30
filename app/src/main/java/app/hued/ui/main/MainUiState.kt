@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.Color
 data class PeriodPaletteUi(
     val id: Long,
     val periodLabel: String,
+    // What the user called this period, if anything ("lisbon").
+    val name: String? = null,
     val colors: List<Color>,
     val colorNames: List<String>,
     // "#RRGGBB" for each colour, same order as colors.
@@ -28,6 +30,9 @@ data class PeriodPaletteUi(
     val endEpochDay: Long = 0,
 ) {
     /** The colour that took up the most of the period, or the first one when weights are missing. */
+    /** What to call it in a list: the name when there is one, otherwise the dates. */
+    val title: String get() = name ?: periodLabel
+
     val heaviestColor: Color?
         get() = if (colorWeights.size == colors.size && colors.isNotEmpty()) {
             colors[colorWeights.indices.maxBy { colorWeights[it] }]
@@ -107,6 +112,9 @@ sealed interface MainEvent {
     data object ClosePhotoAccess : MainEvent
     data class ToggleFolder(val path: String, val include: Boolean) : MainEvent
     data object ReprocessGallery : MainEvent
+
+    /** Give the palette's period a name, or take it away with null. */
+    data class NamePeriod(val paletteId: Long, val name: String?) : MainEvent
     data class OpenColor(val paletteId: Long, val colorIndex: Int) : MainEvent
     data object CloseColor : MainEvent
     data class NotificationNudgeAnswered(val accepted: Boolean) : MainEvent

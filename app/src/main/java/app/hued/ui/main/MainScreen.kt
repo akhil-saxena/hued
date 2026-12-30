@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import app.hued.ui.components.TextEntryDialog
+import androidx.compose.ui.semantics.Role
 import app.hued.ui.theme.Wordmark
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
@@ -228,6 +230,30 @@ private fun HomeContent(
     onOpenRecap: (year: Int) -> Unit,
     onAcceptNotifications: () -> Unit,
 ) {
+    // The palette being named, while the dialog for it is up.
+    var naming by remember { mutableStateOf<PeriodPaletteUi?>(null) }
+    naming?.let { palette ->
+        val word = stringResource(
+            when (state.activePeriod) {
+                TimePeriod.WEEK -> R.string.period_week
+                TimePeriod.MONTH -> R.string.period_month
+                TimePeriod.YEAR -> R.string.period_year
+            },
+        )
+        TextEntryDialog(
+            title = stringResource(R.string.name_period_title, word),
+            initial = palette.name.orEmpty(),
+            placeholder = stringResource(R.string.name_placeholder),
+            confirmLabel = stringResource(R.string.save),
+            dismissLabel = stringResource(R.string.cancel),
+            onConfirm = { name ->
+                onEvent(MainEvent.NamePeriod(palette.id, name))
+                naming = null
+            },
+            onDismiss = { naming = null },
+        )
+    }
+
     // Whether the "a year ago" palette is opened up into a labelled strip.
     var yearAgoOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -312,6 +338,7 @@ private fun HomeContent(
                             state = state,
                             onOpenColor = { index -> onEvent(MainEvent.OpenColor(current.id, index)) },
                             onShare = { onEvent(MainEvent.SharePalette(current.id)) },
+                            onName = { naming = current },
                         )
                     }
 
@@ -382,6 +409,7 @@ private fun HomeContent(
                             onToggle = { onEvent(MainEvent.ToggleExpand(palette.id)) },
                             onOpenColor = { index -> onEvent(MainEvent.OpenColor(palette.id, index)) },
                             onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
+                            onName = { naming = palette },
                         )
                     }
                 }
@@ -429,6 +457,7 @@ private fun Hero(
     state: MainUiState,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
+    onName: () -> Unit,
 ) {
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
     // Otherwise the newest data is older, so say "most recent" instead.
@@ -499,13 +528,25 @@ private fun Hero(
     )
     Spacer(modifier = Modifier.height(18.dp))
 
-    Text(
-        text = palette.periodLabel,
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    // The title is the name when the period has one, with its dates in small under it.
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = palette.title,
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
+    }
+    if (palette.name != null) {
+        Text(
+            text = palette.periodLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalHuedTextMuted.current,
+        )
+    }
     Spacer(modifier = Modifier.height(4.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -663,6 +704,7 @@ private fun HistoryRow(
     onToggle: () -> Unit,
     onOpenColor: (index: Int) -> Unit,
     onShare: () -> Unit,
+    onName: () -> Unit,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
 
@@ -682,9 +724,13 @@ private fun HistoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = palette.periodLabel,
+                text = palette.name?.let { stringResource(R.string.eyebrow_with_count, it, palette.periodLabel) }
+                    ?: palette.periodLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isExpanded) MaterialTheme.colorScheme.onBackground else LocalHuedTextMuted.current,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
             if (palette.photoCount > 0) {
                 Text(
@@ -739,15 +785,30 @@ private fun HistoryRow(
                     color = LocalHuedTextMuted.current,
                     modifier = Modifier.weight(1f),
                 )
+                QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
                 PillButton(
                     text = stringResource(R.string.share),
                     onClick = onShare,
                     color = LocalHuedTextMuted.current,
-                    modifier = Modifier.padding(start = 16.dp),
+                    modifier = Modifier.padding(start = 4.dp),
                 )
             }
         }
     }
+}
+
+/** A small text action that sits beside something bigger without competing with it. */
+@Composable
+private fun QuietAction(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalHuedTextFaint.current,
+        modifier = Modifier
+            .clip(RoundedCornerShape(HuedRadius.pill))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+    )
 }
 
 private const val MIN_WEEKS_FOR_YEAR_BAND = 4

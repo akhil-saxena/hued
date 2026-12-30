@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import app.hued.data.repository.LibraryRepository
+import app.hued.data.repository.PeriodKey
 import app.hued.ui.insights.InsightsMath
 import android.content.Context
 import androidx.compose.ui.graphics.Color
@@ -61,6 +63,7 @@ class MainViewModel @Inject constructor(
     private val accessManager: PhotoAccessManager,
     private val galleryScanner: GalleryScanner,
     private val processor: GalleryProcessor,
+    private val library: LibraryRepository,
     private val photoWatch: app.hued.processing.PhotoWatch,
     private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
@@ -73,9 +76,13 @@ class MainViewModel @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val _localState = MutableStateFlow(MainUiState())
 
+    // The palettes of the period on show, with whatever names the user has given them.
     private val palettesFlow = _localState
         .map { it.activePeriod }
-        .flatMapLatest { period -> paletteRepository.getAllPalettes(period) }
+        .distinctUntilChanged()
+        .flatMapLatest { period ->
+            combine(paletteRepository.getAllPalettes(period), library.periodNames) { palettes, names -> palettes to names }
+        }
 
     // What has been done (the checkpoint) and what is being done right now (the progress).
     private val processingFlow = combine(paletteRepository.observeCheckpoint(), processor.progress) { checkpoint, progress ->
@@ -95,7 +102,7 @@ class MainViewModel @Inject constructor(
         palettesFlow,
         processingFlow,
         settingsFlow,
-    ) { local, (photoAccess, grantedFolderCount), palettes, (checkpoint, progress), settings ->
+    ) { local, (photoAccess, grantedFolderCount), (palettes, periodNames), (checkpoint, progress), settings ->
         val paletteUiList = palettes.map { entity ->
             val hexColors = json.decodeFromString<List<String>>(entity.colors)
             val composeColors = hexColors.map { it.toComposeColor() }
@@ -116,6 +123,7 @@ class MainViewModel @Inject constructor(
             PeriodPaletteUi(
                 id = entity.id,
                 periodLabel = label,
+                name = periodNames[PeriodKey(local.activePeriod, entity.startDate)],
                 colors = composeColors,
                 colorNames = names,
                 hexCodes = hexColors.map { it.uppercase() },
@@ -260,6 +268,14 @@ class MainViewModel @Inject constructor(
                 // "start" let a run that was already going carry on and overwrite the cleared data.
                 _localState.update { it.copy(processingState = ProcessingState.InitialProcessing(0, 0)) }
                 ProcessingService.start(context, ProcessingMode.FRESH)
+            }
+            is MainEvent.NamePeriod -> {
+                val state = uiState.value
+                val palette = listOfNotNull(state.currentPalette).plus(state.history)
+                    .firstOrNull { it.id == event.paletteId } ?: return
+                viewModelScope.launch {
+                    library.namePeriod(PeriodKey(state.activePeriod, palette.startEpochDay), event.name)
+                }
             }
             is MainEvent.OpenColor -> openColor(event.paletteId, event.colorIndex)
             is MainEvent.CloseColor -> _localState.update { it.copy(colorSheet = null) }

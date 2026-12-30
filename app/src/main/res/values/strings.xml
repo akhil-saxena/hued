@@ -58,6 +58,12 @@
     <string name="most_recent">most recent</string>
     <string name="earlier">earlier</string>
 
+    <!-- Naming a period -->
+    <string name="name">name</string>
+    <string name="rename">rename</string>
+    <string name="name_period_title">a name for this %s</string>
+    <string name="name_placeholder">lisbon</string>
+
     <!-- Hero / dashboard -->
     <string name="building_color_history">reading your photos</string>
     <string name="few_photos_note">only a few photos so far</string>
@@ -146,7 +152,7 @@
 
     <!-- Browse / search -->
     <string name="browse">browse</string>
-    <string name="search_hint">a color or a month</string>
+    <string name="search_hint">a color, a month or a name</string>
     <string name="no_results">No weeks like that.</string>
     <string name="cd_filter_by_hue">show weeks with %s</string>
     <string name="hue_red">red</string>
