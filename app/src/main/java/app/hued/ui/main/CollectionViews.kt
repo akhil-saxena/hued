@@ -29,7 +29,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hued.R
-import app.hued.ui.components.ActionLine
+import app.hued.ui.components.MenuAction
+import app.hued.ui.components.MoreMenu
 import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.withText
@@ -46,7 +47,6 @@ internal fun CollectionHero(
     onOpenColor: (Int) -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
-    onNew: () -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
@@ -102,18 +102,16 @@ internal fun CollectionHero(
         color = LocalHuedTextMuted.current,
     )
     Gap(4.dp)
-    // The same line of actions a period has: share first, then the quieter ones.
-    ActionLine {
+    // The same actions a period has: share, and the rest behind the dots.
+    Row(verticalAlignment = Alignment.CenterVertically) {
         if (palette != null) {
             PillButton(
                 text = stringResource(R.string.share),
                 onClick = onShare,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(end = 4.dp),
             )
         }
-        QuietAction(stringResource(R.string.collection_new), onNew)
-        QuietAction(stringResource(R.string.delete)) { confirmDelete = true }
+        MoreMenu(listOf(MenuAction(stringResource(R.string.delete)) { confirmDelete = true }))
     }
     Gap(24.dp)
 }

@@ -5,7 +5,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -14,9 +13,7 @@ import kotlinx.coroutines.delay
 import app.hued.ui.collections.CollectionQuery
 import app.hued.ui.collections.CollectionUi
 import app.hued.ui.collections.CollectionsUiState
-import androidx.compose.runtime.LaunchedEffect
 import app.hued.ui.components.TextEntryDialog
-import androidx.compose.ui.semantics.Role
 import app.hued.ui.theme.Wordmark
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
@@ -90,11 +87,8 @@ import app.hued.data.model.TimePeriod
 import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.Gap
-import app.hued.ui.components.QuietActionPadding
-import app.hued.ui.components.quietAction
 import app.hued.ui.components.ProcessingStatus
 import app.hued.ui.components.PeriodPill
-import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 // The home screen: the header, the tabs, and the list under them.
@@ -342,7 +336,6 @@ internal fun HomeContent(
                                 onOpenColor = { index -> onOpenCollectionColor(leading, index) },
                                 onShare = { leading.palette?.let(onShareCollection) },
                                 onDelete = { onDeleteCollection(leading.id) },
-                                onNew = { onNewCollection(CollectionQuery(), "") },
                             )
                         }
                         val others = collections.collections.filter { it.id != leading.id }
@@ -351,6 +344,15 @@ internal fun HomeContent(
                             items(items = others, key = { "collection-${it.id}" }) { collection ->
                                 CollectionRow(collection) { leadingId = collection.id }
                             }
+                        }
+                        // Making another comes after the ones there are.
+                        item(key = "newCollection") {
+                            Gap(12.dp)
+                            PillButton(
+                                text = stringResource(R.string.collection_new),
+                                onClick = { onNewCollection(CollectionQuery(), "") },
+                                color = LocalHuedTextMuted.current,
+                            )
                         }
                     } else {
                         val page = state.pages[period]
@@ -539,23 +541,6 @@ internal fun EmptyHero(state: MainUiState, onOpenPhotoAccess: () -> Unit) {
         )
     }
     Spacer(modifier = Modifier.height(32.dp))
-}
-
-/** A small text action that sits beside something bigger without competing with it. */
-@Composable
-internal fun QuietAction(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = LocalHuedTextFaint.current,
-        modifier = Modifier
-            .quietAction()
-            .clip(RoundedCornerShape(HuedRadius.pill))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .wrapContentHeight()
-            .padding(horizontal = QuietActionPadding),
-    )
 }
 
 internal const val MIN_WEEKS_FOR_YEAR_BAND = 4

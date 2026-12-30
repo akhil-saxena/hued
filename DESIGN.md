@@ -100,7 +100,7 @@ Tokens live in `ui/theme/Spacing.kt`.
 - Every screen has to work at 200% font size: text wraps or the row scrolls, nothing is clipped,
   and no container that holds text has a fixed height.
 - Gaps open up with the text (`Gap`, `withText`): a little over half as much as the text grows, so
-  what belongs together still looks it. When actions wrap, every line starts on the margin.
+  what belongs together still looks it.
 - The one exception is the pill, whose words stop at 140% so that every tab stays in sight.
 - For a screen reader: section labels and titles are headings; a control says what it is (button,
   tab, switch) and its state; a picture that means something has a short lowercase description,
@@ -123,8 +123,10 @@ Tokens live in `ui/theme/Spacing.kt`.
   (browse, insights, settings) stays in the header, so there is one thing at the foot, not two.
 - **Opening**: the system splash on the canvas colour, then the page with the mark already where
   home has it. No second splash, no tagline, no version.
-- **A period's actions** (`PeriodActions`): one line under the palette's line, from the left margin.
-  Share as a pill, then the quieter ones as words. The same order everywhere a period can be acted on.
+- **A period's actions** (`PeriodActions`): share, as a pill, and three dots (`MoreMenu`) that hold
+  the rest. One action in sight per thing shown; what is wanted now and then waits behind the dots.
+- **Earlier rows** are dates and colours only. The line, the count and the actions are there once a
+  row is opened.
 - **Pill button** (`PillButton`): outline by default; one filled pill per screen for the primary
   action. Lowercase label.
 - **Screen header** (`ScreenHeader`): title on the left, one pill on the right ("done").
@@ -169,6 +171,14 @@ Motion explains a change; it never decorates.
 - Going deeper slides in from the right; coming back reverses it.
 - **Side by side**: week, month, year and collections move with the finger, and the filled part of
   the pill moves with them. A tap takes the same path, in 320ms. Nothing is loaded on arrival.
+
+## Quiet
+
+Before anything is added to a screen, and whenever one is looked at again:
+
+- One thing to do in plain sight; the rest one tap further in.
+- Say a thing once. If the label, the colour or another screen already says it, leave it out.
+- A list is for finding; the detail belongs to what is opened.
 
 ## Voice
 

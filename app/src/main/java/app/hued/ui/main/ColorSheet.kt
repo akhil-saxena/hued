@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.hued.R
@@ -74,6 +72,7 @@ fun ColorSheet(
     val context = LocalContext.current
     val ink = inkOn(sheet.color)
     val copied = stringResource(R.string.copied_hex, sheet.hex)
+    val copyLabel = stringResource(R.string.copy_hex)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -89,23 +88,22 @@ fun ColorSheet(
                     .heightIn(min = 132.dp)
                     .clip(RoundedCornerShape(HuedRadius.medium))
                     .background(sheet.color)
+                    // The block is the colour: tapping it copies the code written on it.
+                    .clickable(onClickLabel = copyLabel, role = Role.Button) {
+                        copyToClipboard(context, sheet.hex, copied)
+                    }
                     .padding(16.dp),
             ) {
                 Column(modifier = Modifier.align(Alignment.BottomStart)) {
                     Text(sheet.name, style = MaterialTheme.typography.headlineMedium, color = ink)
                     Text(sheet.hex, style = MaterialTheme.typography.labelSmall, color = ink)
                 }
-                Row(
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (onFind != null) {
-                        PillButton(text = stringResource(R.string.find_color), onClick = onFind, color = ink)
-                    }
+                if (onFind != null) {
                     PillButton(
-                        text = stringResource(R.string.copy_hex),
-                        onClick = { copyToClipboard(context, sheet.hex, copied) },
+                        text = stringResource(R.string.find_color),
+                        onClick = onFind,
                         color = ink,
+                        modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
             }
@@ -129,23 +127,11 @@ fun ColorSheet(
                     onDismiss = { photoToOpen = null },
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.color_sheet_where, sheet.periodLabel),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LocalHuedTextFaint.current,
-                )
-                if (!photos.isNullOrEmpty()) {
-                    Text(
-                        text = pluralStringResource(R.plurals.images_count, photos.size, photos.size),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LocalHuedTextFaint.current,
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.color_sheet_where),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalHuedTextFaint.current,
+            )
             Spacer(modifier = Modifier.height(12.dp))
 
             when {

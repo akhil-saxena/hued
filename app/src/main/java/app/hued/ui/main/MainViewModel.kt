@@ -188,7 +188,7 @@ class MainViewModel @Inject constructor(
                 _localState.update { it.copy(favoriteColorName = favName) }
             }
         }
-        // Recompute streak + on-this-day whenever a processing run completes (or on open).
+        // Recompute the year so far + a year ago whenever a processing run completes (or on open).
         viewModelScope.launch {
             paletteRepository.observeCheckpoint()
                 .map { it?.isComplete == true }
@@ -401,12 +401,11 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    /** Recompute the streak count and the "a year ago" palettes for the week and the month. */
+    /** Recompute the year so far and the "a year ago" palettes for the week and the month. */
     private suspend fun recomputeExtras() {
         val today = LocalDate.now()
         val weeks = withContext(Dispatchers.IO) { paletteRepository.getAllPalettes(TimePeriod.WEEK).first() }
         val thisWeek = DateUtils.startOfWeek(today)
-        val streak = InsightsMath.currentStreak(weeks.mapTo(HashSet()) { it.startDate }, thisWeek)
         // The year so far, one stripe a week, for the band on the home screen.
         val firstWeek = DateUtils.startOfWeek(LocalDate.of(today.year, 1, 1))
         val yearStripes = InsightsMath.stripes(
@@ -420,7 +419,7 @@ class MainViewModel @Inject constructor(
             yearAgoPalette(TimePeriod.MONTH, DateUtils.startOfMonth(today).minusYears(1))?.let { put(TimePeriod.MONTH, it) }
         }
 
-        _localState.update { it.copy(streakWeeks = streak, yearAgo = yearAgo, yearStripes = yearStripes) }
+        _localState.update { it.copy(yearAgo = yearAgo, yearStripes = yearStripes) }
     }
 
     private suspend fun yearAgoPalette(period: TimePeriod, start: LocalDate): PeriodPaletteUi? {

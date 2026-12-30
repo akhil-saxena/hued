@@ -71,8 +71,6 @@ data class MainUiState(
     val folders: List<FolderUiState> = emptyList(),
     // …and whether the system refused the photos permission without showing its dialog.
     val photosPermissionRefused: Boolean = false,
-    // Streak: consecutive weeks (ending now) that captured color. 0 = no streak to show.
-    val streakWeeks: Int = 0,
     // The same week and month one year back, where a palette exists for it.
     val yearAgo: Map<TimePeriod, PeriodPaletteUi> = emptyMap(),
     // This year so far, one entry per week, oldest first. Null marks a week with no photos.

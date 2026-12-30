@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import app.hued.ui.components.PillButton
 import app.hued.ui.components.SectionHeading
 import app.hued.util.toHexString
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,11 +17,13 @@ import app.hued.data.repository.PeriodKey
 import app.hued.ui.theme.HuedSpacing
 import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -164,6 +166,17 @@ fun BrowseScreen(
                     item.colorNames.any { it.lowercase().contains(q) })
         }
     }
+    // A new search starts at its best match. Left alone, the list would hold on to whichever week
+    // was at the top before and end up somewhere in the middle. Not on the way back to the screen.
+    val listState = rememberLazyListState()
+    var shownFor by rememberSaveable { mutableStateOf("") }
+    val search = "$query|$family|$pickedHex"
+    LaunchedEffect(search, all != null) {
+        if (all != null && search != shownFor) {
+            shownFor = search
+            listState.scrollToItem(0)
+        }
+    }
     val isFiltering = family != null || query.isNotBlank() || picked != null
 
     if (picking) {
@@ -193,33 +206,15 @@ fun BrowseScreen(
             SearchField(query = query, onQueryChange = { query = it })
             Spacer(modifier = Modifier.height(12.dp))
 
-            HueChips(selected = family, onSelect = { family = if (family == it) null else it })
+            HueChips(
+                selected = family,
+                onSelect = { family = if (family == it) null else it },
+                picked = picked,
+                // Any colour at all: pick one, and the weeks that hold it come nearest first. Like
+                // the others, a chosen one is let go with a second tap.
+                onPick = { if (picked == null) picking = true else pickedHex = null },
+            )
             Spacer(modifier = Modifier.height(4.dp))
-
-            // Any colour at all: pick one, and the weeks that hold it come nearest first.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (picked != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(picked),
-                    )
-                }
-                PillButton(
-                    text = stringResource(if (picked == null) R.string.pick_color else R.string.pick_another_color),
-                    onClick = { picking = true },
-                    color = LocalHuedTextMuted.current,
-                )
-                if (picked != null) {
-                    PillButton(
-                        text = stringResource(R.string.clear),
-                        onClick = { pickedHex = null },
-                        color = LocalHuedTextMuted.current,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
 
             // Say how much the filters matched, so an empty or short list is explained.
             Text(
@@ -242,6 +237,7 @@ fun BrowseScreen(
             )
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
             ) {
@@ -321,38 +317,61 @@ private fun ColorPicker(nameOf: (Color) -> String, onPick: (Color) -> Unit, onDi
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HueChips(selected: HueFamily?, onSelect: (HueFamily) -> Unit) {
-    val ink = MaterialTheme.colorScheme.onBackground
-    // Nine dots, each in a 48dp target, on one line that starts at the page margin and scrolls
+private fun HueChips(selected: HueFamily?, onSelect: (HueFamily) -> Unit, picked: Color?, onPick: () -> Unit) {
+    // The dots, each in a 48dp target, on one line that starts at the page margin and scrolls
     // on a narrow screen rather than shrink below what a finger can hit.
     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        // First, a colour of one's own: an open ring with a plus, or the colour that was picked.
+        val pickLabel = stringResource(if (picked == null) R.string.pick_color else R.string.clear)
+        HueDot(color = picked, isSelected = picked != null, description = pickLabel, role = Role.Button, onClick = onPick)
         HueFamily.entries.forEach { hue ->
-            val isSelected = hue == selected
-            val description = stringResource(R.string.cd_filter_by_hue, stringResource(hue.labelRes))
-            // A dot inside a ring that appears when chosen.
+            HueDot(
+                color = hue.swatch,
+                isSelected = hue == selected,
+                description = stringResource(R.string.cd_filter_by_hue, stringResource(hue.labelRes)),
+                role = Role.Checkbox,
+            ) { onSelect(hue) }
+        }
+    }
+}
+
+/** A dot inside a ring that appears when chosen. Without a [color] it is an open ring with a plus. */
+@Composable
+private fun HueDot(color: Color?, isSelected: Boolean, description: String, role: Role, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    val muted = LocalHuedTextMuted.current
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .padding(top = 8.dp, bottom = 8.dp, end = 16.dp)
+            .clip(CircleShape)
+            .border(1.5.dp, if (isSelected) ink else Color.Transparent, CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = role,
+                onClick = onClick,
+            )
+            .semantics {
+                contentDescription = description
+                selected = isSelected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (color != null) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .padding(top = 8.dp, bottom = 8.dp, end = 16.dp)
+                    .size(if (isSelected) 20.dp else 26.dp)
                     .clip(CircleShape)
-                    .border(1.5.dp, if (isSelected) ink else Color.Transparent, CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Checkbox,
-                    ) { onSelect(hue) }
-                    .semantics {
-                        contentDescription = description
-                        this.selected = isSelected
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(if (isSelected) 20.dp else 26.dp)
-                        .clip(CircleShape)
-                        .background(hue.swatch),
-                )
+                    .background(color),
+            )
+        } else {
+            Canvas(modifier = Modifier.size(26.dp)) {
+                val stroke = 1.25.dp.toPx()
+                val arm = 5.dp.toPx()
+                drawCircle(muted, radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
+                drawLine(muted, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), stroke)
+                drawLine(muted, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), stroke)
             }
         }
     }

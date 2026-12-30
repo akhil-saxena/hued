@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
-import app.hued.ui.main.PaletteMath
-import app.hued.ui.main.copyToClipboard
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -114,7 +112,6 @@ fun ShareOverlay(
             )
         },
         withOptions = true,
-        copyText = PaletteMath.asText(palette.title, palette.colorNames, palette.hexCodes),
         onDismiss = onDismiss,
     )
 }
@@ -126,7 +123,6 @@ fun ShareOverlay(
  * @param formats the shapes on offer; with more than one, a row of choices appears under the preview.
  * @param withOptions offer the switches for what the card carries (date, line, names, mark, the
  * user's own line). They are remembered between shares, and the preview is the image that is saved.
- * @param copyText when given, a "copy colors" link puts this text on the clipboard.
  */
 @Composable
 fun ShareOverlay(
@@ -134,7 +130,6 @@ fun ShareOverlay(
     formats: List<ShareFormat> = listOf(ShareFormat.STORY),
     render: (format: ShareFormat, dark: Boolean, options: ShareOptions) -> Bitmap,
     withOptions: Boolean = false,
-    copyText: String? = null,
     onDismiss: () -> Unit,
 ) {
     // System back closes the overlay instead of leaving the app.
@@ -313,13 +308,10 @@ fun ShareOverlay(
                     QuietLink(stringResource(R.string.save)) {
                         bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
                     }
-                    QuietLink(stringResource(R.string.set_wallpaper)) {
-                        bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
-                    }
-                    if (copyText != null) {
-                        val copied = stringResource(R.string.copied_palette)
-                        QuietLink(stringResource(R.string.copy_colors)) {
-                            copyToClipboard(context, copyText, copied)
+                    // Offered for an image in the shape of one, not for a square or a story.
+                    if (format == ShareFormat.WALLPAPER || formats.size == 1) {
+                        QuietLink(stringResource(R.string.set_wallpaper)) {
+                            bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
                         }
                     }
                     QuietLink(stringResource(R.string.close), onDismiss)

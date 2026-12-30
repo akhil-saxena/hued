@@ -107,9 +107,8 @@
     <string name="open_in_gallery_failed">No app on this phone can open it.</string>
     <string name="copy_hex">copy</string>
     <string name="copied_hex">Copied %s.</string>
-    <string name="copy_colors">copy colors</string>
     <string name="copied_palette">Colors copied.</string>
-    <string name="color_sheet_where">where it showed up \u00B7 %s</string>
+    <string name="color_sheet_where">where it showed up</string>
     <string name="color_sheet_empty">These photos have moved or gone.</string>
 
     <!-- Home cards -->
@@ -150,17 +149,14 @@
     <string name="delight_neutral">a quiet %s</string>
 
     <!-- Streak -->
-    <string name="streak_one_week">your first week</string>
 
     <!-- Insights -->
+    <string name="more">more</string>
     <string name="insights">insights</string>
-    <string name="insights_title">your colors</string>
     <string name="favorite_color">your most-seen color</string>
     <string name="total_photos">photos read</string>
-    <string name="weeks_tracked">weeks so far</string>
     <string name="palette_of_the_year">your year in color</string>
     <string name="last_52_weeks">the past year</string>
-    <string name="longest_streak">longest run</string>
     <string name="current_streak">weeks in a row</string>
     <string name="warm_and_cool">warm and cool</string>
     <string name="weeks_leaned_warm">%d%% of your weeks leaned warm.</string>
@@ -175,7 +171,6 @@
     <string name="no_results">No weeks like that. Try another color.</string>
     <string name="cd_filter_by_hue">weeks with %s</string>
     <string name="pick_color">pick a color</string>
-    <string name="pick_another_color">another</string>
     <string name="clear">clear</string>
     <string name="find_color">other weeks</string>
     <string name="hue_red">red</string>
@@ -305,9 +300,5 @@
     <plurals name="palette_depth_value">
         <item quantity="one">%d color</item>
         <item quantity="other">%d colors</item>
-    </plurals>
-    <plurals name="streak_weeks">
-        <item quantity="one">%d week in a row</item>
-        <item quantity="other">%d weeks in a row</item>
     </plurals>
 </resources>

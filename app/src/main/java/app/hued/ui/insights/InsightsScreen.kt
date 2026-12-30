@@ -81,8 +81,6 @@ private data class InsightsData(
     val favoriteColorName: String?,
     val favoriteColorHex: String?,
     val totalPhotos: Int,
-    val weeksTracked: Int,
-    val longestStreak: Int,
     val currentStreak: Int,
     // The last twelve months, oldest first: each month's leading colour, or null without photos.
     val months: List<Pair<LocalDate, Color?>>,
@@ -96,24 +94,9 @@ private data class InsightsData(
     val weeklyColors: List<Color?>,
     val barcodeStart: LocalDate,
     val barcodeEnd: LocalDate,
-    val yearLabel: String,
-    val yearColors: List<Color>,
-    val yearColorNames: List<String>,
-    val yearColorWeights: List<Float>,
+    // The newest year with a palette, whose recap can be opened.
+    val recapYear: Int?,
 )
-
-/** The longest run of back-to-back weeks in [weekStarts] (epoch days of each week's Monday). */
-internal fun longestWeekStreak(weekStarts: Collection<Long>): Int {
-    var longest = 0
-    var run = 0
-    var previous: Long? = null
-    for (start in weekStarts.sorted()) {
-        run = if (previous != null && start - previous == 7L) run + 1 else 1
-        if (run > longest) longest = run
-        previous = start
-    }
-    return longest
-}
 
 /** The hex (from [dominantHexes]) whose near shades lead the most weeks. */
 internal fun mostSeenColor(dominantHexes: List<String>): String? {
@@ -180,20 +163,11 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
             }
 
             val yearPalette = repository.getLatestPalette(TimePeriod.YEAR).first()
-            val yearHexes: List<String> = yearPalette?.colors?.let { raw ->
-                runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
-            } ?: emptyList()
-            val yearWeights: List<Float> = yearPalette?.colorWeights?.let { raw ->
-                runCatching { json.decodeFromString<List<Float>>(raw) }.getOrDefault(emptyList())
-            } ?: emptyList()
-
             InsightsData(
                 favoriteColor = favoriteHex?.toComposeColor(),
                 favoriteColorName = favoriteHex?.let { colorNamer.getName(it) },
                 favoriteColorHex = favoriteHex?.uppercase(),
                 totalPhotos = repository.getTotalPhotoCount(),
-                weeksTracked = weeks.size,
-                longestStreak = longestWeekStreak(weeks.map { it.startDate }),
                 currentStreak = InsightsMath.currentStreak(weeks.mapTo(HashSet()) { it.startDate }, thisWeek),
                 months = months,
                 warmShare = InsightsMath.warmShare(pastYear),
@@ -203,10 +177,7 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
                 weeklyColors = weeklyColors,
                 barcodeStart = barcodeStart,
                 barcodeEnd = thisWeek,
-                yearLabel = yearPalette?.let { LocalDate.ofEpochDay(it.startDate).year.toString() } ?: "",
-                yearColors = yearHexes.map { it.toComposeColor() },
-                yearColorNames = yearHexes.map { colorNamer.getName(it) },
-                yearColorWeights = yearWeights,
+                recapYear = yearPalette?.let { LocalDate.ofEpochDay(it.startDate).year },
             )
         }
         loaded = true
@@ -220,7 +191,7 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
             .verticalScroll(rememberScrollState()),
     ) {
         ScreenHeader(
-            title = stringResource(R.string.insights_title),
+            title = stringResource(R.string.insights),
             actionLabel = stringResource(R.string.close),
             onAction = onClose,
         )
@@ -275,12 +246,7 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
     // ── NUMBERS ──
     Row(modifier = Modifier.fillMaxWidth()) {
         Stat(data.totalPhotos, stringResource(R.string.total_photos), Modifier.weight(1f))
-        Stat(data.weeksTracked, stringResource(R.string.weeks_tracked), Modifier.weight(1f))
-    }
-    Spacer(modifier = Modifier.height(16.dp))
-    Row(modifier = Modifier.fillMaxWidth()) {
         Stat(data.currentStreak, stringResource(R.string.current_streak), Modifier.weight(1f))
-        Stat(data.longestStreak, stringResource(R.string.longest_streak), Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(36.dp))
 
@@ -394,32 +360,13 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
         Spacer(modifier = Modifier.height(36.dp))
     }
 
-    // ── YEAR IN COLOR ──
-    if (data.yearColors.isNotEmpty()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            SectionHeading(stringResource(R.string.palette_of_the_year))
-            Text(data.yearLabel, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextFaint.current)
-        }
-        PaletteStrip(
-            colors = data.yearColors,
-            height = 200.dp,
-            cornerRadius = HuedRadius.medium,
-            colorNames = data.yearColorNames,
-            colorWeights = data.yearColorWeights,
-            useWeightedBands = true,
-            bandLabels = data.yearColorNames,
+    // ── THE RECAP ── the year's own palette is on its tab, and in here.
+    data.recapYear?.let { year ->
+        PillButton(
+            text = stringResource(R.string.recap_open, year),
+            onClick = { onOpenRecap(year) },
+            color = MaterialTheme.colorScheme.onBackground,
         )
-        data.yearLabel.toIntOrNull()?.let { year ->
-            Spacer(modifier = Modifier.height(16.dp))
-            PillButton(
-                text = stringResource(R.string.recap_open, year),
-                onClick = { onOpenRecap(year) },
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
     }
     Spacer(modifier = Modifier.height(48.dp))
 }

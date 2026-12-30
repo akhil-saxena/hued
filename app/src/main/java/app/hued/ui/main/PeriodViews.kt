@@ -36,7 +36,8 @@ import androidx.compose.ui.unit.dp
 import app.hued.R
 import app.hued.data.model.PhotoAccess
 import app.hued.data.model.TimePeriod
-import app.hued.ui.components.ActionLine
+import app.hued.ui.components.MenuAction
+import app.hued.ui.components.MoreMenu
 import app.hued.ui.components.Gap
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.components.withText
@@ -78,29 +79,11 @@ internal fun Hero(
         periodWord
     }
 
-    // At large font sizes the streak drops to its own line instead of running into the count.
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = eyebrow,
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalHuedTextMuted.current,
-            modifier = Modifier.padding(end = 12.dp),
-        )
-        if (state.streakWeeks >= 1 && period == TimePeriod.WEEK) {
-            Text(
-                text = if (state.streakWeeks == 1) {
-                    stringResource(R.string.streak_one_week)
-                } else {
-                    pluralStringResource(R.plurals.streak_weeks, state.streakWeeks, state.streakWeeks)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-            )
-        }
-    }
+    Text(
+        text = eyebrow,
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalHuedTextMuted.current,
+    )
     Gap(10.dp)
 
     // The palette is the screen: a tall strip whose bands name themselves. Tap a band for that
@@ -183,8 +166,8 @@ internal fun Hero(
 }
 
 /**
- * What can be done with a period, on one line from the left margin: share first, then the quieter
- * ones. [onCollect] keeps its dates under a name of their own, so a trip week becomes a collection.
+ * What can be done with a period: share it, and the rest behind the dots. [onCollect] keeps its
+ * dates under a name of their own, so a trip week becomes a collection.
  */
 @Composable
 private fun PeriodActions(
@@ -194,15 +177,14 @@ private fun PeriodActions(
     onName: () -> Unit,
     onCollect: (() -> Unit)?,
 ) {
-    ActionLine {
-        PillButton(
-            text = stringResource(R.string.share),
-            onClick = onShare,
-            color = color,
-            modifier = Modifier.padding(end = 4.dp),
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PillButton(text = stringResource(R.string.share), onClick = onShare, color = color)
+        MoreMenu(
+            listOfNotNull(
+                MenuAction(stringResource(if (named) R.string.rename else R.string.name), onName),
+                onCollect?.let { MenuAction(stringResource(R.string.save_as_collection), it) },
+            ),
         )
-        QuietAction(stringResource(if (named) R.string.rename else R.string.name), onName)
-        if (onCollect != null) QuietAction(stringResource(R.string.save_as_collection), onCollect)
     }
 }
 
@@ -280,7 +262,8 @@ internal fun YearAgo(
                 color = MaterialTheme.colorScheme.onBackground,
             )
         }
-        if (then.poeticDescription.isNotBlank()) {
+        // One line: how it compares, or, with nothing to compare it to, its own.
+        if (now == null && then.poeticDescription.isNotBlank()) {
             Text(
                 text = then.poeticDescription,
                 style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
@@ -328,7 +311,8 @@ internal fun HistoryRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
-            if (palette.photoCount > 0) {
+            // Closed, a row is its dates and its colours; the rest is there once it is opened.
+            if (isExpanded && palette.photoCount > 0) {
                 Text(
                     text = pluralStringResource(R.plurals.images_count, palette.photoCount, palette.photoCount),
                     style = MaterialTheme.typography.labelSmall,
@@ -351,18 +335,6 @@ internal fun HistoryRow(
             onBandClick = if (isExpanded) onOpenColor else null,
             onBandClickLabel = stringResource(R.string.cd_open_color),
         )
-
-        // Closed, the row still says something: the palette's line, in one quiet line.
-        if (!isExpanded && palette.poeticDescription.isNotBlank()) {
-            Gap(6.dp)
-            Text(
-                text = palette.poeticDescription,
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalHuedTextFaint.current,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
         AnimatedVisibility(
             visible = isExpanded,
