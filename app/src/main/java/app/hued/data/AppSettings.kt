@@ -1,5 +1,6 @@
 package app.hued.data
 
+import app.hued.notification.NotePreferences
 import app.hued.wallpaper.WallpaperStyle
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -50,6 +51,12 @@ val WALLPAPER_APPLIED = stringPreferencesKey("wallpaper_applied")
 val UNREADABLE_PHOTOS = stringSetPreferencesKey("unreadable_photos")
 // Set while photos have been read or removed but their palettes not yet rebuilt.
 val PALETTES_STALE = booleanPreferencesKey("palettes_stale")
+// Which notes to send, and the last month and year one was sent for.
+val NOTES_WEEKLY = booleanPreferencesKey("notes_weekly")
+val NOTES_MONTHLY = booleanPreferencesKey("notes_monthly")
+val NOTES_YEARLY = booleanPreferencesKey("notes_yearly")
+val LAST_MONTH_NOTED = stringPreferencesKey("last_month_noted")
+val LAST_YEAR_NOTED = intPreferencesKey("last_year_noted")
 // What a share card carries, remembered from one share to the next.
 val SHARE_SHOW_DATE = booleanPreferencesKey("share_show_date")
 val SHARE_SHOW_LINE = booleanPreferencesKey("share_show_line")
@@ -167,5 +174,35 @@ class SettingsStore @Inject constructor(
             it[SHARE_SHOW_WORDMARK] = options.showWordmark
             it[SHARE_NOTE] = options.note
         }
+    }
+
+    val notePreferencesFlow: Flow<NotePreferences> = context.settingsDataStore.data.map { prefs ->
+        NotePreferences(
+            weekly = prefs[NOTES_WEEKLY] ?: true,
+            monthly = prefs[NOTES_MONTHLY] ?: false,
+            yearly = prefs[NOTES_YEARLY] ?: false,
+        )
+    }
+
+    suspend fun notePreferences(): NotePreferences = notePreferencesFlow.first()
+
+    suspend fun setNotePreferences(preferences: NotePreferences) {
+        context.settingsDataStore.edit {
+            it[NOTES_WEEKLY] = preferences.weekly
+            it[NOTES_MONTHLY] = preferences.monthly
+            it[NOTES_YEARLY] = preferences.yearly
+        }
+    }
+
+    suspend fun lastMonthNoted(): String? = context.settingsDataStore.data.first()[LAST_MONTH_NOTED]
+
+    suspend fun setLastMonthNoted(month: String) {
+        context.settingsDataStore.edit { it[LAST_MONTH_NOTED] = month }
+    }
+
+    suspend fun lastYearNoted(): Int? = context.settingsDataStore.data.first()[LAST_YEAR_NOTED]
+
+    suspend fun setLastYearNoted(year: Int) {
+        context.settingsDataStore.edit { it[LAST_YEAR_NOTED] = year }
     }
 }

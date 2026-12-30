@@ -1,11 +1,10 @@
 package app.hued.notification
 
-import android.app.NotificationChannel
+import app.hued.data.SettingsStore
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -19,7 +18,6 @@ import app.hued.processing.PaletteSurfaces
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
-private const val CHANNEL_ID = "hued_weekly"
 private const val NOTIFICATION_ID = 100
 private const val MIN_PHOTO_THRESHOLD = 5
 
@@ -30,6 +28,7 @@ class MondayNotificationWorker @AssistedInject constructor(
     private val paletteRepository: PaletteRepository,
     private val notificationPermissionHelper: NotificationPermissionHelper,
     private val processor: GalleryProcessor,
+    private val settings: SettingsStore,
     private val surfaces: PaletteSurfaces,
 ) : CoroutineWorker(appContext, workerParams) {
 
@@ -45,6 +44,7 @@ class MondayNotificationWorker @AssistedInject constructor(
         surfaces.refresh()
 
         if (!notificationPermissionHelper.hasNotificationPermission()) return Result.success()
+        if (!settings.notePreferences().weekly) return Result.success()
 
         val startOfWeek = DateUtils.startOfWeek()
         val endOfWeek = DateUtils.endOfWeek()
@@ -64,11 +64,11 @@ class MondayNotificationWorker @AssistedInject constructor(
 
     private fun showNotification() {
         val context = applicationContext
-        createChannel(context)
+        NoteChannel.ensure(context)
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("open_weekly", true)
+            putExtra(MainActivity.EXTRA_OPEN_WEEK, true)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -78,7 +78,7 @@ class MondayNotificationWorker @AssistedInject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, NoteChannel.ID)
             .setSmallIcon(R.drawable.ic_share)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.notification_weekly_title))
@@ -89,19 +89,5 @@ class MondayNotificationWorker @AssistedInject constructor(
 
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.notify(NOTIFICATION_ID, notification)
-    }
-
-    private fun createChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.channel_weekly_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = context.getString(R.string.channel_weekly_description)
-            }
-            val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(channel)
-        }
     }
 }

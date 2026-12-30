@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import androidx.compose.runtime.LaunchedEffect
 import app.hued.ui.collections.CollectionsScreen
 import app.hued.ui.components.TextEntryDialog
 import androidx.compose.ui.semantics.Role
@@ -104,6 +105,8 @@ private enum class Screen { HOME, BROWSE, COLLECTIONS, INSIGHTS, RECAP, SETTINGS
 fun MainScreen(
     accessActions: PhotoAccessActions,
     viewModel: MainViewModel = hiltViewModel(),
+    // The year whose recap a tapped note asked for.
+    openRecapYear: Int? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
@@ -134,6 +137,15 @@ fun MainScreen(
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { /* either answer is fine — the notification is optional */ }
+
+    // Once: turning the phone must not reopen a recap that has been closed.
+    var recapNoteHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRecapYear) {
+        if (openRecapYear != null && !recapNoteHandled) {
+            recapNoteHandled = true
+            openRecap(openRecapYear)
+        }
+    }
 
     AnimatedContent(
         targetState = screen,

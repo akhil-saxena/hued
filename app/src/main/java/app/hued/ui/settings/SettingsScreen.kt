@@ -1,5 +1,6 @@
 package app.hued.ui.settings
 
+import app.hued.notification.NotePreferences
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
@@ -125,6 +126,8 @@ fun SettingsScreen(
     val settingsProvider = remember { entryPoint.settingsStore() }
     val settings by settingsProvider.settingsFlow.collectAsState(initial = AppSettings())
     var section by rememberSaveable { mutableStateOf<Section?>(null) }
+    val notes by settingsProvider.notePreferencesFlow.collectAsState(initial = NotePreferences())
+    val notificationsAllowed = notificationsAllowed(entryPoint.notificationPermissionHelper())
 
     // The palette depth only takes effect once the photos are read again, so a change is held
     // here and saved only when that re-read is confirmed. Nothing has to be put back if it is
@@ -210,7 +213,7 @@ fun SettingsScreen(
                 )
                 ValueRow(
                     title = stringResource(R.string.settings_notifications),
-                    value = notificationsValue(entryPoint.notificationPermissionHelper()),
+                    value = notificationsValue(notes, notificationsAllowed),
                     onClick = { section = Section.NOTIFICATIONS },
                 )
                 if (onOpenDevTools != null) {
@@ -300,7 +303,9 @@ fun SettingsScreen(
                 )
             }
 
-            Section.NOTIFICATIONS -> MondayNoteRow(entryPoint.notificationPermissionHelper())
+            Section.NOTIFICATIONS -> NotesSection(notes, notificationsAllowed) { changed ->
+                scope.launch { settingsProvider.setNotePreferences(changed) }
+            }
         }
         Spacer(modifier = Modifier.height(32.dp))
     }
@@ -323,18 +328,6 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
-/** What the notifications row shows on the top level. */
-@Composable
-private fun notificationsValue(permission: NotificationPermissionHelper): String {
-    var resumes by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        resumes++
-        onPauseOrDispose { }
-    }
-    val allowed = remember(resumes) { permission.hasNotificationPermission() }
-    return stringResource(if (allowed) R.string.on else R.string.off)
-}
-
 internal fun WallpaperTarget.labelRes(): Int = when (this) {
     WallpaperTarget.HOME -> R.string.wallpaper_target_home
     WallpaperTarget.LOCK -> R.string.wallpaper_target_lock
@@ -349,37 +342,52 @@ internal fun WallpaperStyle.labelRes(): Int = when (this) {
     WallpaperStyle.FRAMES -> R.string.wallpaper_style_frames
 }
 
-/**
- * The Monday notification is otherwise only offered once, by a card on the home screen. This row
- * is the way back to it: it shows whether notifications are allowed, asks for them if they have
- * never been refused, and otherwise opens the app's notification settings.
- */
+/** Whether notifications are allowed, re-read whenever the screen comes back from a system one. */
 @Composable
-private fun MondayNoteRow(permission: NotificationPermissionHelper) {
-    val context = LocalContext.current
-    // Re-read whenever the screen comes back, since the answer is given in system screens.
+private fun notificationsAllowed(permission: NotificationPermissionHelper): Boolean {
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         resumes++
         onPauseOrDispose { }
     }
-    val allowed = remember(resumes) { permission.hasNotificationPermission() }
+    return remember(resumes) { permission.hasNotificationPermission() }
+}
+
+/** What the notifications row shows on the top level: the notes that are on, or "off". */
+@Composable
+private fun notificationsValue(preferences: NotePreferences, allowed: Boolean): String {
+    val on = listOfNotNull(
+        stringResource(R.string.note_weekly).takeIf { preferences.weekly },
+        stringResource(R.string.note_monthly).takeIf { preferences.monthly },
+        stringResource(R.string.note_yearly).takeIf { preferences.yearly },
+    )
+    return if (!allowed || on.isEmpty()) stringResource(R.string.off) else on.joinToString(", ")
+}
+
+/**
+ * Which notes to get: when a week, a month or a year is ready. Switching one on asks Android for
+ * permission if it has not been given; if it was refused, the app's notification settings open.
+ */
+@Composable
+private fun NotesSection(
+    preferences: NotePreferences,
+    allowed: Boolean,
+    onChange: (NotePreferences) -> Unit,
+) {
+    val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        resumes++
         // Android stops showing its dialog after a refusal; the settings page still works.
         if (!granted) openNotificationSettings(context)
     }
-    ValueRow(
-        title = stringResource(R.string.monday_note),
-        value = stringResource(if (allowed) R.string.on else R.string.off),
-        onClick = {
-            if (!allowed && Build.VERSION.SDK_INT >= 33) {
-                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                openNotificationSettings(context)
-            }
-        },
-    )
+    val set = { changed: NotePreferences, turnedOn: Boolean ->
+        onChange(changed)
+        if (turnedOn && !allowed) {
+            if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings(context)
+        }
+    }
+    SwitchRow(stringResource(R.string.note_weekly), preferences.weekly && allowed) { set(preferences.copy(weekly = it), it) }
+    SwitchRow(stringResource(R.string.note_monthly), preferences.monthly && allowed) { set(preferences.copy(monthly = it), it) }
+    SwitchRow(stringResource(R.string.note_yearly), preferences.yearly && allowed) { set(preferences.copy(yearly = it), it) }
 }
 
 private fun openNotificationSettings(context: Context) {

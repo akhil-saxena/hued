@@ -1,5 +1,6 @@
 package app.hued.ui
 
+import app.hued.data.model.TimePeriod
 import androidx.compose.ui.unit.sp
 import app.hued.ui.theme.Wordmark
 import app.hued.ui.theme.HuedSpacing
@@ -44,16 +45,14 @@ import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.LocalHuedTextMuted
 
 @Composable
-fun HuedApp(openWeekly: Boolean = false) {
+fun HuedApp(openPeriod: TimePeriod? = null, openRecapYear: Int? = null) {
     val viewModel: MainViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Handle notification intent to open weekly view
-    LaunchedEffect(openWeekly) {
-        if (openWeekly) {
-            viewModel.onEvent(MainEvent.SelectPeriod(app.hued.data.model.TimePeriod.WEEK))
-        }
+    // A tapped note opens on the period it was about.
+    LaunchedEffect(openPeriod) {
+        if (openPeriod != null) viewModel.onEvent(MainEvent.SelectPeriod(openPeriod))
     }
 
     // Skip onboarding if we already have data (e.g. reinstall with existing gallery)
@@ -86,7 +85,7 @@ fun HuedApp(openWeekly: Boolean = false) {
                 )
             }
         } else {
-            MainScreen(viewModel = viewModel, accessActions = accessActions)
+            MainScreen(viewModel = viewModel, accessActions = accessActions, openRecapYear = openRecapYear)
         }
 
         // Share overlay — shown when shareTarget is set

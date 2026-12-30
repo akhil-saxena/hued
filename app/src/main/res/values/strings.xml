@@ -5,6 +5,8 @@
 
     <!-- Notifications -->
     <string name="notification_weekly_title">Last week\u2019s colors are ready</string>
+    <string name="notification_month_ready">%s in color is ready</string>
+    <string name="notification_year_ready">Your %d in color is ready</string>
 
     <!-- Permission -->
     <string name="dcim_hint">Pick where your camera saves, usually DCIM.</string>
@@ -220,7 +222,9 @@
     <string name="settings_palettes">palettes</string>
     <string name="settings_wallpaper">wallpaper</string>
     <string name="settings_notifications">notifications</string>
-    <string name="monday_note">Monday note</string>
+    <string name="note_weekly">weekly</string>
+    <string name="note_monthly">monthly</string>
+    <string name="note_yearly">yearly</string>
     <string name="on">on</string>
     <string name="off">off</string>
     <string name="photos">photos</string>
@@ -253,8 +257,8 @@
     <!-- Notification channels (shown in system settings) -->
     <string name="channel_processing_name">Reading photos</string>
     <string name="channel_processing_description">Shown while hued reads your photos</string>
-    <string name="channel_weekly_name">Weekly palette</string>
-    <string name="channel_weekly_description">One note on Mondays</string>
+    <string name="channel_weekly_name">Notes</string>
+    <string name="channel_weekly_description">When a week, a month or a year is ready</string>
 
     <!-- Widget -->
     <string name="widget_this_week">this week in color</string>

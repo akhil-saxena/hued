@@ -1,5 +1,6 @@
 package app.hued
 
+import app.hued.data.model.TimePeriod
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,10 +25,22 @@ class MainActivity : ComponentActivity() {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         cleanShareCache()
-        val openWeekly = intent?.getBooleanExtra("open_weekly", false) ?: false
-        setContent {
-            HuedApp(openWeekly = openWeekly)
+        // A note that was tapped says where to open: the week, the month, or a year's recap.
+        val recapYear = intent?.getIntExtra(EXTRA_OPEN_RECAP_YEAR, 0)?.takeIf { it > 0 }
+        val openPeriod = when {
+            intent?.getBooleanExtra(EXTRA_OPEN_WEEK, false) == true -> TimePeriod.WEEK
+            intent?.getBooleanExtra(EXTRA_OPEN_MONTH, false) == true -> TimePeriod.MONTH
+            else -> null
         }
+        setContent {
+            HuedApp(openPeriod = openPeriod, openRecapYear = recapYear)
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_WEEK = "open_weekly"
+        const val EXTRA_OPEN_MONTH = "open_month"
+        const val EXTRA_OPEN_RECAP_YEAR = "open_recap_year"
     }
 
     /**
