@@ -273,6 +273,7 @@
     <string name="cd_folder_included">included</string>
     <string name="cd_folder_excluded">excluded</string>
     <string name="cd_share_card">share card</string>
+    <string name="cd_wallpaper_preview">wallpaper preview</string>
     <string name="cd_time_period_selected">time period: %s selected</string>
     <plurals name="images_count">
         <item quantity="one">%d photo</item>

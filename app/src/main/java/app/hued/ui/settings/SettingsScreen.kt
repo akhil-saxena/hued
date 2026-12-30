@@ -1,5 +1,16 @@
 package app.hued.ui.settings
 
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import app.hued.data.model.TimePeriod
+import app.hued.data.repository.PaletteRepository
+import app.hued.ui.components.WallpaperPreview
+import app.hued.util.toComposeColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import app.hued.wallpaper.WallpaperStyle
 import android.Manifest
 import android.content.Context
@@ -71,9 +82,15 @@ interface SettingsEntryPoint {
     fun settingsStore(): SettingsStore
     fun wallpaperUpdater(): WallpaperUpdater
     fun notificationPermissionHelper(): NotificationPermissionHelper
+    fun paletteRepository(): PaletteRepository
 }
 
 private val PALETTE_DEPTH_RANGE = 3..15
+
+// Stands in for a palette in the wallpaper preview until there is one: the colours of the icon.
+private val SamplePalette = listOf(
+    Color(0xFFCB6D51), Color(0xFF3B6B8A), Color(0xFF4A7C59), Color(0xFF7B6897), Color(0xFFC49540),
+)
 
 /** The parts of settings that open from the top level. */
 private enum class Section(val titleRes: Int) {
@@ -234,6 +251,29 @@ fun SettingsScreen(
                     }
                     Unit
                 }
+                // What will be applied: the newest week, in the chosen style. Before there is a
+                // week to show, the app's own five colours stand in.
+                val week by produceState<Pair<List<Color>, List<Float>>?>(initialValue = null) {
+                    value = withContext(Dispatchers.IO) {
+                        entryPoint.paletteRepository().getLatestPalette(TimePeriod.WEEK).first()?.let { palette ->
+                            val json = Json { ignoreUnknownKeys = true }
+                            val colors = runCatching { json.decodeFromString<List<String>>(palette.colors) }
+                                .getOrDefault(emptyList()).map { it.toComposeColor() }
+                            val weights = palette.colorWeights
+                                ?.let { runCatching { json.decodeFromString<List<Float>>(it) }.getOrNull() }.orEmpty()
+                            colors to weights
+                        }
+                    }
+                }
+                val previewColors = week?.first?.takeIf { it.isNotEmpty() } ?: SamplePalette
+                WallpaperPreview(
+                    colors = previewColors,
+                    weights = if (settings.weightedBands) week?.second.orEmpty() else emptyList(),
+                    style = settings.wallpaperStyle,
+                    description = stringResource(R.string.cd_wallpaper_preview),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
                 SwitchRow(stringResource(R.string.auto_wallpaper), settings.wallpaperFollowsWeek) { follows ->
                     apply { settingsProvider.setWallpaperFollowsWeek(follows) }
                 }
