@@ -45,12 +45,6 @@ When you tap a color, hued shows small previews of the photos that color was fou
 
 If you allow notifications, hued can tell you when a week, a month or a year of colors is ready. You choose which of the three you get, and they are created on your device. Nothing is sent to or from a server.
 
-## Backup Files
-
-From settings you can save a backup file and restore one. The file is written and read through Android’s file picker, to wherever you choose. It holds what hued has worked out — each photo’s colors with its reference, folder and date, your palettes, names, collections and settings — and no image data.
-
-The file stays on your device unless you move it or save it somewhere that syncs, such as a cloud drive you picked in the file picker. hued itself never uploads it.
-
 ## Share Cards and Wallpaper
 
 When you share a palette, hued makes a PNG image containing only colors and text (no photos), or plain text listing its colors. It is shared through Android’s standard share sheet. Images are held briefly on your device and cleared the next time the app opens.
@@ -59,7 +53,7 @@ If you switch on the weekly wallpaper, or choose “use as wallpaper”, hued se
 
 ## Data Deletion
 
-Uninstalling hued removes all stored data. Backup files you saved are yours and stay where you put them until you delete them.
+Uninstalling hued removes all stored data.
 
 ## Children's Privacy
 

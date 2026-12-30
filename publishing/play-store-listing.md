@@ -16,7 +16,7 @@ Open the app and this week's palette is already there, filling the screen, with 
 
 YOUR PHOTOS STAY ON YOUR PHONE
 
-hued can't go online. It has no internet permission, no account, no analytics and no ads. It looks at your photos, keeps only the colors, and leaves the photos where they are. A backup is a file you save yourself, wherever you choose.
+hued can't go online. It has no internet permission, no account, no analytics and no ads. It looks at your photos, keeps only the colors, and leaves the photos where they are.
 
 WHAT YOU CAN DO
 
@@ -30,7 +30,6 @@ WHAT YOU CAN DO
 • Put your week, month, year so far or a single color on your home screen with a widget
 • Find past weeks by picking any color
 • Choose which folders hued reads, in Android's own folder picker
-• Save a backup file and restore it on a new phone
 
 A FEW NICE TOUCHES
 

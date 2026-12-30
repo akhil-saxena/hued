@@ -19,7 +19,6 @@ All processing happens on-device. Your photos never leave your phone.
 - **Wallpaper** — follows your week, on home, lock or both, in five hard-edged styles
 - **Widgets** — week, month, year so far, one color; each can be set up
 - **Notes** — optional, when a week, a month or a year is ready
-- **Backup** — everything hued has worked out, in one file you save yourself
 - **Privacy first** — no network permission, no analytics; access is granted in Android's own pickers
 
 ## Tech Stack

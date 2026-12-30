@@ -37,12 +37,6 @@ interface PaletteResultDao {
     )
     suspend fun getResultsIn(startTimestamp: Long, endTimestamp: Long, folderPath: String?): List<PaletteResultEntity>
 
-    @Query("SELECT * FROM PaletteResult")
-    suspend fun getAll(): List<PaletteResultEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(results: List<PaletteResultEntity>)
-
     @Query("SELECT imageUri FROM PaletteResult")
     suspend fun getAllImageUris(): List<String>
 

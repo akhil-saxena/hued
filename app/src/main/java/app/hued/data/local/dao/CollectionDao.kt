@@ -17,10 +17,4 @@ interface CollectionDao {
 
     @Query("SELECT * FROM Collection ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<CollectionEntity>>
-
-    @Query("SELECT * FROM Collection ORDER BY createdAt DESC")
-    suspend fun getAll(): List<CollectionEntity>
-
-    @Query("DELETE FROM Collection")
-    suspend fun deleteAll()
 }

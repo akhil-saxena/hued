@@ -1,6 +1,5 @@
 package app.hued.data
 
-import app.hued.data.backup.BackupSettings
 import app.hued.notification.NotePreferences
 import app.hued.wallpaper.WallpaperStyle
 import android.content.Context
@@ -205,37 +204,5 @@ class SettingsStore @Inject constructor(
 
     suspend fun setLastYearNoted(year: Int) {
         context.settingsDataStore.edit { it[LAST_YEAR_NOTED] = year }
-    }
-
-    /** The settings that go into a backup file. */
-    suspend fun backup(): BackupSettings {
-        val current = getCurrent()
-        val notes = notePreferences()
-        return BackupSettings(
-            paletteDepth = current.paletteDepth,
-            weightedBands = current.weightedBands,
-            wallpaperFollowsWeek = current.wallpaperFollowsWeek,
-            wallpaperTarget = current.wallpaperTarget.name,
-            wallpaperStyle = current.wallpaperStyle.name,
-            notesWeekly = notes.weekly,
-            notesMonthly = notes.monthly,
-            notesYearly = notes.yearly,
-        )
-    }
-
-    /** Takes settings from a backup file. Anything it does not recognise falls back to the default. */
-    suspend fun restore(saved: BackupSettings) {
-        context.settingsDataStore.edit {
-            it[PALETTE_DEPTH] = saved.paletteDepth.coerceIn(3, 15)
-            it[WEIGHTED_BANDS] = saved.weightedBands
-            it[WALLPAPER_FOLLOWS_WEEK] = saved.wallpaperFollowsWeek
-            it[WALLPAPER_TARGET] = (WallpaperTarget.entries.firstOrNull { t -> t.name == saved.wallpaperTarget } ?: WallpaperTarget.BOTH).name
-            it[WALLPAPER_STYLE] = (WallpaperStyle.entries.firstOrNull { s -> s.name == saved.wallpaperStyle } ?: WallpaperStyle.STRIPES).name
-            it[NOTES_WEEKLY] = saved.notesWeekly
-            it[NOTES_MONTHLY] = saved.notesMonthly
-            it[NOTES_YEARLY] = saved.notesYearly
-            // The wallpaper is applied afresh for the restored palettes.
-            it.remove(WALLPAPER_APPLIED)
-        }
     }
 }

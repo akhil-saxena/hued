@@ -19,9 +19,6 @@ interface ExcludedFolderDao {
     @Query("SELECT folderPath FROM ExcludedFolder")
     suspend fun getExcludedPaths(): List<String>
 
-    @Query("DELETE FROM ExcludedFolder")
-    suspend fun deleteAll()
-
     @Query("DELETE FROM ExcludedFolder WHERE folderPath = :path")
     suspend fun delete(path: String)
 }

@@ -18,10 +18,4 @@ interface PeriodNameDao {
 
     @Query("SELECT * FROM PeriodName")
     fun observeAll(): Flow<List<PeriodNameEntity>>
-
-    @Query("SELECT * FROM PeriodName")
-    suspend fun getAll(): List<PeriodNameEntity>
-
-    @Query("DELETE FROM PeriodName")
-    suspend fun deleteAll()
 }

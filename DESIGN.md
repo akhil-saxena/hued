@@ -20,8 +20,8 @@ drawn from the photos you take. It is something to glance at and feel, not somet
 - **Readable by everyone.** Quiet never means faint or small. See the rules below; they are not
   negotiable for the sake of looks.
 - **Private, and visibly so.** Access is granted in Android's own screens, and what is granted
-  there is exactly what is read. Nothing leaves the phone unless the user sends it: a share, an
-  export, a backup file they save themselves.
+  there is exactly what is read. Nothing leaves the phone unless the user sends it: a share or
+  an export.
 - **No gradients.** Colour meets colour at a hard edge, on screen and on the wallpaper.
 
 ## Type
@@ -114,7 +114,7 @@ Tokens live in `ui/theme/Spacing.kt`.
 - **Settings** is a short list of subjects, each row showing where it stands, with a small screen
   behind each. The list never scrolls; a subject with more than one control gets its own screen,
   headed by its name and "back".
-- **Pickers** are Android's own wherever one exists — folders, photos, files, dates — so access
+- **Pickers** are Android's own wherever one exists — folders, photos, dates — so access
   and choices are made in screens people already trust. The app's own picker is the colour
   picker: a sheet of flat swatches, a row per tone and a column per hue. No sliders, no wheels,
   no blends.
@@ -165,11 +165,10 @@ In detail:
   process, reprocess, scan, sync, aggregate, exclude, invalid, failed, error. Instead: "hued
   sees…", "reading your photos", "redo", "leave it out", "couldn't…".
 - **When something goes wrong**: what happened, then what to do, each a short sentence.
-  "That isn't a hued backup. Pick another file." "Couldn't save the image. Try again."
+  "Couldn't save the image. Try again." "No weeks like that. Try another color."
 - **Buttons.**
   - A dialog's pair is the action's own verb and "cancel": open / cancel, delete / cancel,
-    save / cancel, redo / cancel. Where both answers act (restoring: replace / add), tapping
-    outside is the way out.
+    save / cancel, redo / cancel.
   - An invitation on the home screen is a verb and "not now": show me / not now, yes / not now.
   - Leaving a screen: "done" where things were being set, "close" where things were being
     looked at, "back" from a screen one level down, "cancel" from a form.
@@ -182,7 +181,7 @@ In detail:
   - *collection*: a palette made for chosen dates or a folder. *name*: what the user calls a
     period or a collection.
   - *note*: a notification from hued. *wallpaper*: home screen, lock screen, or both.
-  - *backup* and *restore*: the file and bringing it back. *export*: colours as text.
+  - *export*: colours as text.
 - **Numbers and dates.** Digits for every count ("9 weeks", "3 of 10"). Dates as day, month,
   year ("3 Aug 2026", "10–16 August 2026").
 
