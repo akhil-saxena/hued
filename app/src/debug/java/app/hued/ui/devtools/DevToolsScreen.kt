@@ -25,8 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import app.hued.data.DevToolsSettings
-import app.hued.data.DevToolsSettingsProvider
+import app.hued.data.AppSettings
+import app.hued.data.SettingsStore
 import app.hued.data.local.entity.PeriodPaletteEntity
 import app.hued.data.repository.PaletteRepository
 import dagger.hilt.EntryPoint
@@ -48,7 +48,7 @@ import kotlin.random.Random
 @InstallIn(SingletonComponent::class)
 interface DevToolsEntryPoint {
     fun paletteRepository(): PaletteRepository
-    fun devToolsSettingsProvider(): DevToolsSettingsProvider
+    fun settingsStore(): SettingsStore
 }
 
 // Color families that shift by season for realistic test data
@@ -81,9 +81,9 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
     val entryPoint = remember {
         EntryPointAccessors.fromApplication(context, DevToolsEntryPoint::class.java)
     }
-    val settingsProvider = remember { entryPoint.devToolsSettingsProvider() }
+    val settingsProvider = remember { entryPoint.settingsStore() }
 
-    val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
+    val settings by settingsProvider.settingsFlow.collectAsState(initial = AppSettings())
 
     var seedStatus by remember { mutableStateOf<String?>(null) }
     var showSharePreview by remember { mutableStateOf(false) }
@@ -200,7 +200,7 @@ fun DevToolsScreen(onClose: () -> Unit = {}) {
 private suspend fun seedTestData(context: Context) = withContext(Dispatchers.IO) {
     val entryPoint = EntryPointAccessors.fromApplication(context, DevToolsEntryPoint::class.java)
     val repo = entryPoint.paletteRepository()
-    val settings = entryPoint.devToolsSettingsProvider().getCurrent()
+    val settings = entryPoint.settingsStore().getCurrent()
     val depth = settings.paletteDepth
 
     // Clear existing palettes

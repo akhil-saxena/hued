@@ -1,5 +1,9 @@
 package app.hued.ui.insights
 
+import androidx.compose.foundation.layout.heightIn
+import app.hued.ui.components.SectionHeading
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -171,7 +175,7 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = HuedSpacing.screen)
             .verticalScroll(rememberScrollState()),
     ) {
         ScreenHeader(
@@ -200,13 +204,13 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
 private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit) {
     // ── MOST-SEEN COLOR ── a block of the colour itself, carrying its own name.
     if (data.favoriteColor != null) {
-        SectionLabel(stringResource(R.string.favorite_color))
+        SectionHeading(stringResource(R.string.favorite_color))
         val ink = inkOn(data.favoriteColor)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(132.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .heightIn(min = 132.dp)
+                .clip(RoundedCornerShape(HuedRadius.medium))
                 .background(data.favoriteColor)
                 .padding(16.dp),
             contentAlignment = Alignment.BottomStart,
@@ -236,13 +240,13 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
     Spacer(modifier = Modifier.height(36.dp))
 
     // ── THE LAST 52 WEEKS ── one stripe per week.
-    SectionLabel(stringResource(R.string.last_52_weeks))
+    SectionHeading(stringResource(R.string.last_52_weeks))
     val gap = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(HuedRadius.medium))
             .clearAndSetSemantics { },
     ) {
         data.weeklyColors.forEach { color ->
@@ -276,13 +280,13 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            SectionLabel(stringResource(R.string.palette_of_the_year))
+            SectionHeading(stringResource(R.string.palette_of_the_year))
             Text(data.yearLabel, style = MaterialTheme.typography.labelMedium, color = LocalHuedTextFaint.current)
         }
         PaletteStrip(
             colors = data.yearColors,
             height = 200.dp,
-            cornerRadius = 6.dp,
+            cornerRadius = HuedRadius.medium,
             colorNames = data.yearColorNames,
             colorWeights = data.yearColorWeights,
             useWeightedBands = true,
@@ -302,16 +306,6 @@ private fun InsightsContent(data: InsightsData, onOpenRecap: (year: Int) -> Unit
 
 private fun monthYear(date: LocalDate): String =
     "${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${date.year}"
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = LocalHuedTextFaint.current,
-        modifier = Modifier.padding(bottom = 10.dp),
-    )
-}
 
 @Composable
 private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {

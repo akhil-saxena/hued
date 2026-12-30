@@ -2,7 +2,7 @@ package app.hued.di
 
 import android.content.Context
 import android.net.Uri
-import app.hued.data.DevToolsSettingsProvider
+import app.hued.data.SettingsStore
 import app.hued.processing.ColorAggregator
 import app.hued.processing.ColorNamer
 import app.hued.processing.ColorReader
@@ -27,8 +27,8 @@ object ProcessingModule {
 
     @Provides
     @Singleton
-    fun provideDevToolsSettingsProvider(@ApplicationContext context: Context): DevToolsSettingsProvider =
-        DevToolsSettingsProvider(context)
+    fun provideSettingsStore(@ApplicationContext context: Context): SettingsStore =
+        SettingsStore(context)
 
     @Provides
     @Singleton
@@ -45,7 +45,7 @@ object ProcessingModule {
         ColorReader { uri, maxColors -> extractor.extract(Uri.parse(uri), maxColors)?.hexColors }
 
     @Provides
-    fun provideProcessingNotes(settings: DevToolsSettingsProvider): ProcessingNotes = settings
+    fun provideProcessingNotes(settings: SettingsStore): ProcessingNotes = settings
 
     @Provides
     fun providePaletteSurfaces(updater: SurfaceUpdater): PaletteSurfaces = updater

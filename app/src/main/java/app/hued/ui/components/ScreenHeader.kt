@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +26,7 @@ fun ScreenHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
-            .height(56.dp),
+            .heightIn(min = 56.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

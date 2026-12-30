@@ -1,5 +1,9 @@
 package app.hued.ui.recap
 
+import androidx.compose.foundation.layout.heightIn
+import app.hued.ui.components.SectionHeading
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -37,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -193,7 +196,7 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 12.dp, top = 12.dp),
+                .padding(start = HuedSpacing.screen, end = 12.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -232,7 +235,7 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
                 text = stringResource(R.string.recap_empty, year),
                 style = MaterialTheme.typography.bodyLarge,
                 color = LocalHuedTextMuted.current,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 96.dp),
+                modifier = Modifier.padding(horizontal = HuedSpacing.screen, vertical = 96.dp),
             )
             else -> HorizontalPager(
                 state = pagerState,
@@ -255,7 +258,7 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = HuedSpacing.screen),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     when (page) {
@@ -281,14 +284,8 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Eyebrow(text: String, color: Color = LocalHuedTextFaint.current) {
-    Text(text = text, style = MaterialTheme.typography.labelMedium, color = color)
-    Spacer(modifier = Modifier.height(10.dp))
-}
-
-@Composable
 private fun TitlePage(recap: RecapData) {
-    Eyebrow(stringResource(R.string.palette_of_the_year))
+    SectionHeading(stringResource(R.string.palette_of_the_year))
     Text(
         text = recap.year.toString(),
         style = MaterialTheme.typography.displaySmall.copy(fontSize = 88.sp, lineHeight = 92.sp, letterSpacing = (-2).sp),
@@ -299,7 +296,7 @@ private fun TitlePage(recap: RecapData) {
         PaletteStrip(
             colors = recap.yearColors,
             height = 300.dp,
-            cornerRadius = 6.dp,
+            cornerRadius = HuedRadius.medium,
             colorNames = recap.yearColorNames,
             colorWeights = recap.yearColorWeights,
             useWeightedBands = true,
@@ -327,7 +324,7 @@ private fun TitlePage(recap: RecapData) {
 @Composable
 private fun TopColorPage(recap: RecapData) {
     val ink = inkOn(recap.topColor)
-    Eyebrow(stringResource(R.string.favorite_color), ink)
+    SectionHeading(stringResource(R.string.favorite_color), ink)
     Text(
         text = recap.topColorName,
         style = MaterialTheme.typography.displaySmall.copy(fontSize = 56.sp, lineHeight = 60.sp, letterSpacing = (-1).sp),
@@ -345,13 +342,13 @@ private fun TopColorPage(recap: RecapData) {
 
 @Composable
 private fun StripesPage(recap: RecapData) {
-    Eyebrow(stringResource(R.string.recap_week_by_week))
+    SectionHeading(stringResource(R.string.recap_week_by_week))
     val gap = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight(0.62f)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(HuedRadius.medium))
             .clearAndSetSemantics { },
     ) {
         recap.weeklyStripes.forEach { color ->
@@ -399,7 +396,7 @@ private fun ExtremeWeek(title: String, week: RecapPeriod) {
     PaletteStrip(
         colors = week.colors,
         height = 190.dp,
-        cornerRadius = 6.dp,
+        cornerRadius = HuedRadius.medium,
         colorNames = week.colorNames,
         bandLabels = week.colorNames,
     )
@@ -415,7 +412,7 @@ private fun ExtremeWeek(title: String, week: RecapPeriod) {
 
 @Composable
 private fun MonthsPage(recap: RecapData, onShare: () -> Unit) {
-    Eyebrow(stringResource(R.string.recap_month_by_month))
+    SectionHeading(stringResource(R.string.recap_month_by_month))
     recap.months.forEach { month ->
         Row(
             modifier = Modifier.padding(vertical = 4.dp),
@@ -430,7 +427,7 @@ private fun MonthsPage(recap: RecapData, onShare: () -> Unit) {
             PaletteStrip(
                 colors = month.colors,
                 height = 30.dp,
-                cornerRadius = 4.dp,
+                cornerRadius = HuedRadius.small,
                 colorNames = month.colorNames,
             )
         }
@@ -443,6 +440,6 @@ private fun MonthsPage(recap: RecapData, onShare: () -> Unit) {
         filled = true,
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .heightIn(min = 52.dp),
     )
 }

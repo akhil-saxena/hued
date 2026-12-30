@@ -1,5 +1,9 @@
 package app.hued.ui.main
 
+import androidx.compose.foundation.layout.heightIn
+import app.hued.ui.components.SectionHeading
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -38,7 +42,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -249,8 +252,8 @@ private fun HomeContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 12.dp, top = 8.dp)
-                .height(56.dp),
+                .padding(start = HuedSpacing.screen, end = 12.dp, top = 8.dp)
+                .heightIn(min = 56.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -285,7 +288,7 @@ private fun HomeContent(
                             },
                         )
                     },
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 48.dp),
+                contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
             ) {
                 item(key = "selector") {
                     TimePeriodSelector(
@@ -366,7 +369,7 @@ private fun HomeContent(
                 }
 
                 if (state.history.isNotEmpty()) {
-                    item(key = "earlier") { SectionLabel(stringResource(R.string.earlier)) }
+                    item(key = "earlier") { SectionHeading(stringResource(R.string.earlier)) }
 
                     items(items = state.history, key = { it.id }) { palette ->
                         HistoryRow(
@@ -476,7 +479,7 @@ private fun Hero(
     PaletteStrip(
         colors = palette.colors,
         height = 248.dp,
-        cornerRadius = 6.dp,
+        cornerRadius = HuedRadius.medium,
         colorNames = palette.colorNames,
         colorWeights = palette.colorWeights,
         useWeightedBands = state.useWeightedBands,
@@ -620,7 +623,7 @@ private fun YearAgo(
             colors = then.colors,
             height = stripHeight,
             colorNames = then.colorNames,
-            cornerRadius = 4.dp,
+            cornerRadius = HuedRadius.small,
             bandLabels = if (isOpen) then.colorNames else emptyList(),
             onBandClick = if (isOpen) onOpenColor else null,
             onBandClickLabel = stringResource(R.string.cd_open_color),
@@ -697,7 +700,7 @@ private fun HistoryRow(
             colorNames = palette.colorNames,
             colorWeights = palette.colorWeights,
             useWeightedBands = useWeightedBands && isExpanded,
-            cornerRadius = 4.dp,
+            cornerRadius = HuedRadius.small,
             // Opening a row turns it into a small version of the hero.
             bandLabels = if (isExpanded) palette.colorNames else emptyList(),
             // Closed, a tap anywhere opens the row; open, each band is its own button.
@@ -760,14 +763,14 @@ private fun FirstRunProcessing(processing: ProcessingState.InitialProcessing) {
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = HuedSpacing.screen),
         verticalArrangement = Arrangement.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(HuedRadius.medium))
                 .drawWithContent {
                     // The whole strip, with the part not read yet veiled by the canvas colour.
                     drawContent()
@@ -811,16 +814,6 @@ private fun FirstRunProcessing(processing: ProcessingState.InitialProcessing) {
             color = LocalHuedTextFaint.current,
         )
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = LocalHuedTextFaint.current,
-    )
-    Spacer(modifier = Modifier.height(10.dp))
 }
 
 @Composable

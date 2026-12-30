@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -44,13 +45,20 @@ import app.hued.ui.theme.LocalHuedTextMuted
 
 /** The quiet label that opens a group of rows or a block of content. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalHuedTextFaint.current) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = LocalHuedTextFaint.current,
+        color = color,
         modifier = modifier,
     )
+}
+
+/** A section label followed by the standard gap, for a block of content rather than rows. */
+@Composable
+fun SectionHeading(text: String, color: Color = LocalHuedTextFaint.current) {
+    SectionLabel(text, color = color)
+    Spacer(modifier = Modifier.height(HuedSpacing.labelGap))
 }
 
 /** The hairline between groups. */

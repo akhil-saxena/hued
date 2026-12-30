@@ -5,7 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.util.Log
-import app.hued.data.DevToolsSettingsProvider
+import app.hued.data.SettingsStore
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
 import app.hued.ui.share.ShareCardRenderer
@@ -27,7 +27,7 @@ import javax.inject.Singleton
 class WallpaperUpdater @Inject constructor(
     @ApplicationContext private val context: Context,
     private val paletteRepository: PaletteRepository,
-    private val settingsProvider: DevToolsSettingsProvider,
+    private val settingsProvider: SettingsStore,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 

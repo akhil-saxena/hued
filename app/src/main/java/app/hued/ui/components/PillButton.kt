@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +53,7 @@ fun PillButton(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(HuedRadius.pill)
 
     Box(
         modifier = modifier

@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -64,15 +66,15 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = RoundedCornerShape(topStart = HuedRadius.large, topEnd = HuedRadius.large),
         dragHandle = null,
     ) {
-        Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
+        Column(modifier = Modifier.padding(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 24.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(132.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .heightIn(min = 132.dp)
+                    .clip(RoundedCornerShape(HuedRadius.medium))
                     .background(sheet.color)
                     .padding(16.dp),
             ) {
@@ -132,7 +134,7 @@ fun ColorSheet(sheet: ColorSheetUi, onDismiss: () -> Unit) {
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(HuedRadius.small))
                                 .background(sheet.color.copy(alpha = 0.25f)),
                         )
                     }

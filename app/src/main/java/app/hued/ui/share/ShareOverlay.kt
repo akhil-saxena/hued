@@ -1,5 +1,8 @@
 package app.hued.ui.share
 
+import app.hued.ui.theme.HuedTextMutedDark
+import app.hued.ui.theme.HuedTextPrimaryDark
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
@@ -193,14 +196,14 @@ fun ShareOverlay(
                                     // Taller than the box (a long phone screen): fit by height.
                                     matchHeightConstraintsFirst = currentBitmap.width * 16 < currentBitmap.height * 9,
                                 )
-                                .clip(RoundedCornerShape(12.dp)),
+                                .clip(RoundedCornerShape(HuedRadius.large)),
                             contentScale = ContentScale.Fit,
                         )
                     } else {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(HuedRadius.large))
                                 .background(HuedCanvasResting.copy(alpha = 0.3f)),
                         )
                     }
@@ -214,10 +217,10 @@ fun ShareOverlay(
                             Text(
                                 text = stringResource(option.labelRes),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = if (selected) 1f else 0.55f),
+                                color = if (selected) HuedTextPrimaryDark else HuedTextMutedDark,
                                 textDecoration = if (selected) TextDecoration.Underline else null,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(HuedRadius.pill))
                                     .selectable(selected = selected, role = Role.Tab) { format = option }
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                             )
@@ -233,7 +236,8 @@ fun ShareOverlay(
                 // PNG-encoding a 1080×1920 bitmap and writing it to disk takes well over a frame
                 // budget. Doing that in onClick froze the UI on every save/share/wallpaper tap.
                 // One primary action, two secondary ones, and a quiet way out underneath.
-                val onScrim = Color.White
+                // The scrim is near-black in either theme, so the card's controls use the dark theme's inks.
+                val onScrim = HuedTextPrimaryDark
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -243,14 +247,14 @@ fun ShareOverlay(
                         onClick = {
                             bitmap?.let { bmp -> scope.launch { saveBitmapToGallery(context, bmp) } }
                         },
-                        color = onScrim.copy(alpha = 0.85f),
+                        color = onScrim,
                     )
                     PillButton(
                         text = stringResource(R.string.set_wallpaper),
                         onClick = {
                             bitmap?.let { bmp -> scope.launch { setAsWallpaper(context, bmp) } }
                         },
-                        color = onScrim.copy(alpha = 0.85f),
+                        color = onScrim,
                     )
                     PillButton(
                         text = stringResource(R.string.share),
@@ -281,9 +285,9 @@ private fun QuietLink(text: String, onClick: () -> Unit) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.7f),
+        color = HuedTextMutedDark,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(HuedRadius.pill))
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
     )
@@ -322,7 +326,7 @@ private suspend fun shareBitmap(context: Context, bitmap: Bitmap) {
 /** Puts the card on the screen chosen in settings, and says where it went. */
 private suspend fun setAsWallpaper(context: Context, bitmap: Bitmap) {
     val entryPoint = EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java)
-    val target = entryPoint.devToolsSettingsProvider().getCurrent().wallpaperTarget
+    val target = entryPoint.settingsStore().getCurrent().wallpaperTarget
     val message = when (entryPoint.wallpaperUpdater().apply(bitmap)) {
         WallpaperOutcome.APPLIED -> when (target) {
             WallpaperTarget.HOME -> R.string.wallpaper_set_home

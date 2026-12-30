@@ -10,7 +10,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import app.hued.data.DevToolsSettingsProvider
+import app.hued.data.SettingsStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -32,7 +32,7 @@ import javax.inject.Singleton
 class PhotoWatch @Inject constructor(
     @ApplicationContext private val context: Context,
     private val accessManager: PhotoAccessManager,
-    private val settings: DevToolsSettingsProvider,
+    private val settings: SettingsStore,
 ) {
 
     /**

@@ -44,8 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.hued.BuildConfig
 import app.hued.R
-import app.hued.data.DevToolsSettings
-import app.hued.data.DevToolsSettingsProvider
+import app.hued.data.AppSettings
+import app.hued.data.SettingsStore
 import app.hued.data.model.PhotoAccess
 import app.hued.notification.NotificationPermissionHelper
 import app.hued.ui.components.ChoiceRow
@@ -71,7 +71,7 @@ import kotlinx.coroutines.launch
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface SettingsEntryPoint {
-    fun devToolsSettingsProvider(): DevToolsSettingsProvider
+    fun settingsStore(): SettingsStore
     fun wallpaperUpdater(): WallpaperUpdater
     fun notificationPermissionHelper(): NotificationPermissionHelper
 }
@@ -101,8 +101,8 @@ fun SettingsScreen(
     val entryPoint = remember {
         EntryPointAccessors.fromApplication(context, SettingsEntryPoint::class.java)
     }
-    val settingsProvider = remember { entryPoint.devToolsSettingsProvider() }
-    val settings by settingsProvider.settingsFlow.collectAsState(initial = DevToolsSettings())
+    val settingsProvider = remember { entryPoint.settingsStore() }
+    val settings by settingsProvider.settingsFlow.collectAsState(initial = AppSettings())
 
     // The palette depth only takes effect once the photos are read again, so a change is held
     // here and saved only when that re-read is confirmed. Nothing has to be put back if it is

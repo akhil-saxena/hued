@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,7 @@ fun NudgeCard(
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(HuedRadius.medium)
     Column(
         modifier = modifier
             .fillMaxWidth()

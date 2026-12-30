@@ -1,5 +1,7 @@
 package app.hued.ui.onboarding
 
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -54,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.hued.R
@@ -94,7 +94,7 @@ private val SWATCH_COUNT = 5
 private val SWATCH_SIZE = 56.dp
 private val INNER_GAP = 3.dp
 private val INNER_RADIUS = 3.dp
-private val OUTER_RADIUS = 6.dp
+private val OUTER_RADIUS = HuedRadius.medium
 
 private val resultNames = listOf("Terracotta", "Harbour Blue", "Fern", "Dusk Violet", "Amber")
 
@@ -186,7 +186,7 @@ fun OnboardingScreen(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) { skipped = true }
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = HuedSpacing.screen),
     ) {
         Text(
             text = stringResource(R.string.app_name),

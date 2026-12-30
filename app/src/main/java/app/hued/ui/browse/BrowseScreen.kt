@@ -1,5 +1,7 @@
 package app.hued.ui.browse
 
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,7 +139,7 @@ fun BrowseScreen(onClose: () -> Unit) {
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Column(modifier = Modifier.padding(horizontal = HuedSpacing.screen)) {
             ScreenHeader(
                 title = stringResource(R.string.browse),
                 actionLabel = stringResource(R.string.close),
@@ -168,12 +170,12 @@ fun BrowseScreen(onClose: () -> Unit) {
                 text = stringResource(R.string.no_results),
                 style = MaterialTheme.typography.bodyLarge,
                 color = LocalHuedTextMuted.current,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 48.dp),
+                modifier = Modifier.padding(horizontal = HuedSpacing.screen, vertical = 48.dp),
             )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 48.dp),
+                contentPadding = PaddingValues(start = HuedSpacing.screen, end = HuedSpacing.screen, top = 8.dp, bottom = 48.dp),
             ) {
                 items(items = filtered, key = { it.id }) { item ->
                     val isOpen = openId == item.id
@@ -195,7 +197,7 @@ fun BrowseScreen(onClose: () -> Unit) {
                         PaletteStrip(
                             colors = item.colors,
                             height = if (isOpen) 168.dp else 32.dp,
-                            cornerRadius = 4.dp,
+                            cornerRadius = HuedRadius.small,
                             colorNames = item.colorNames,
                             bandLabels = if (isOpen) item.colorNames else emptyList(),
                         )

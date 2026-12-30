@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class DevToolsSettings(
+data class AppSettings(
     val paletteDepth: Int = 5,
     val weightedBands: Boolean = false,
     // Whether the device wallpaper follows the newest weekly palette…
@@ -27,7 +27,9 @@ data class DevToolsSettings(
     val singleScreenWallpaperUnsupported: Boolean = false,
 )
 
-val Context.devToolsDataStore by preferencesDataStore(name = "dev_tools")
+// The file keeps its first name, from when these were developer options: renaming it would
+// lose everyone's settings.
+val Context.settingsDataStore by preferencesDataStore(name = "dev_tools")
 val PALETTE_DEPTH = intPreferencesKey("palette_depth")
 val WEIGHTED_BANDS = booleanPreferencesKey("weighted_bands")
 // The old three-way wallpaper setting (0 off, 1 lock screen, 2 both). Still read, so people who
@@ -49,11 +51,11 @@ val LIBRARY_GENERATION = longPreferencesKey("library_generation")
 val DEFAULT_EXCLUSIONS_ADDED = booleanPreferencesKey("default_exclusions_added")
 
 @Singleton
-class DevToolsSettingsProvider @Inject constructor(
+class SettingsStore @Inject constructor(
     private val context: Context,
 ) : ProcessingNotes {
-    val settingsFlow: Flow<DevToolsSettings> = context.devToolsDataStore.data.map { prefs ->
-        DevToolsSettings(
+    val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
+        AppSettings(
             paletteDepth = prefs[PALETTE_DEPTH] ?: 5,
             weightedBands = prefs[WEIGHTED_BANDS] ?: false,
             wallpaperFollowsWeek = prefs[WALLPAPER_FOLLOWS_WEEK] ?: ((prefs[LEGACY_AUTO_WALLPAPER] ?: 0) != 0),
@@ -63,14 +65,14 @@ class DevToolsSettingsProvider @Inject constructor(
         )
     }
 
-    suspend fun getCurrent(): DevToolsSettings = settingsFlow.first()
+    suspend fun getCurrent(): AppSettings = settingsFlow.first()
 
     suspend fun setPaletteDepth(value: Int) {
-        context.devToolsDataStore.edit { it[PALETTE_DEPTH] = value }
+        context.settingsDataStore.edit { it[PALETTE_DEPTH] = value }
     }
 
     suspend fun setWallpaperFollowsWeek(follows: Boolean) {
-        context.devToolsDataStore.edit {
+        context.settingsDataStore.edit {
             it[WALLPAPER_FOLLOWS_WEEK] = follows
             // Forget what was applied when switching off: the wallpaper may be changed by hand
             // meanwhile, and switching back on should always put the palette up again.
@@ -79,54 +81,54 @@ class DevToolsSettingsProvider @Inject constructor(
     }
 
     suspend fun setWallpaperTarget(target: WallpaperTarget) {
-        context.devToolsDataStore.edit { it[WALLPAPER_TARGET] = target.name }
+        context.settingsDataStore.edit { it[WALLPAPER_TARGET] = target.name }
     }
 
     suspend fun setSingleScreenWallpaperUnsupported(unsupported: Boolean) {
-        context.devToolsDataStore.edit { it[WALLPAPER_SINGLE_SCREEN_UNSUPPORTED] = unsupported }
+        context.settingsDataStore.edit { it[WALLPAPER_SINGLE_SCREEN_UNSUPPORTED] = unsupported }
     }
 
-    suspend fun lastAppliedWallpaper(): String? = context.devToolsDataStore.data.first()[WALLPAPER_APPLIED]
+    suspend fun lastAppliedWallpaper(): String? = context.settingsDataStore.data.first()[WALLPAPER_APPLIED]
 
     suspend fun setLastAppliedWallpaper(key: String) {
-        context.devToolsDataStore.edit { it[WALLPAPER_APPLIED] = key }
+        context.settingsDataStore.edit { it[WALLPAPER_APPLIED] = key }
     }
 
     suspend fun setWeightedBands(value: Boolean) {
-        context.devToolsDataStore.edit { it[WEIGHTED_BANDS] = value }
+        context.settingsDataStore.edit { it[WEIGHTED_BANDS] = value }
     }
 
     override suspend fun paletteDepth(): Int = getCurrent().paletteDepth
 
     override suspend fun unreadablePhotos(): Set<String> =
-        context.devToolsDataStore.data.first()[UNREADABLE_PHOTOS].orEmpty()
+        context.settingsDataStore.data.first()[UNREADABLE_PHOTOS].orEmpty()
 
     override suspend fun addUnreadablePhotos(uris: Set<String>) {
         if (uris.isEmpty()) return
-        context.devToolsDataStore.edit { it[UNREADABLE_PHOTOS] = it[UNREADABLE_PHOTOS].orEmpty() + uris }
+        context.settingsDataStore.edit { it[UNREADABLE_PHOTOS] = it[UNREADABLE_PHOTOS].orEmpty() + uris }
     }
 
     override suspend fun clearUnreadablePhotos() {
-        context.devToolsDataStore.edit { it.remove(UNREADABLE_PHOTOS) }
+        context.settingsDataStore.edit { it.remove(UNREADABLE_PHOTOS) }
     }
 
     override suspend fun palettesStale(): Boolean =
-        context.devToolsDataStore.data.first()[PALETTES_STALE] ?: false
+        context.settingsDataStore.data.first()[PALETTES_STALE] ?: false
 
     override suspend fun setPalettesStale(stale: Boolean) {
-        context.devToolsDataStore.edit { it[PALETTES_STALE] = stale }
+        context.settingsDataStore.edit { it[PALETTES_STALE] = stale }
     }
 
     override suspend fun defaultExclusionsAdded(): Boolean =
-        context.devToolsDataStore.data.first()[DEFAULT_EXCLUSIONS_ADDED] ?: false
+        context.settingsDataStore.data.first()[DEFAULT_EXCLUSIONS_ADDED] ?: false
 
     override suspend fun setDefaultExclusionsAdded() {
-        context.devToolsDataStore.edit { it[DEFAULT_EXCLUSIONS_ADDED] = true }
+        context.settingsDataStore.edit { it[DEFAULT_EXCLUSIONS_ADDED] = true }
     }
 
-    suspend fun lastLibraryGeneration(): Long? = context.devToolsDataStore.data.first()[LIBRARY_GENERATION]
+    suspend fun lastLibraryGeneration(): Long? = context.settingsDataStore.data.first()[LIBRARY_GENERATION]
 
     suspend fun setLastLibraryGeneration(generation: Long) {
-        context.devToolsDataStore.edit { it[LIBRARY_GENERATION] = generation }
+        context.settingsDataStore.edit { it[LIBRARY_GENERATION] = generation }
     }
 }

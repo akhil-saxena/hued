@@ -11,8 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hued.R
-import app.hued.data.DevToolsSettingsProvider
-import app.hued.data.model.PhotoAccess
+import app.hued.data.SettingsStore
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
 import app.hued.data.repository.PaletteRepository
@@ -64,7 +63,7 @@ class MainViewModel @Inject constructor(
     private val photoWatch: app.hued.processing.PhotoWatch,
     private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
-    private val devToolsSettingsProvider: DevToolsSettingsProvider,
+    private val settingsStore: SettingsStore,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
     private val notificationPermissionHelper: app.hued.notification.NotificationPermissionHelper,
     private val colorAggregator: app.hued.processing.ColorAggregator,
@@ -81,15 +80,15 @@ class MainViewModel @Inject constructor(
     private val processingFlow = combine(paletteRepository.observeCheckpoint(), processor.progress) { checkpoint, progress ->
         checkpoint to progress
     }
-    private val devToolsFlow = devToolsSettingsProvider.settingsFlow
+    private val settingsFlow = settingsStore.settingsFlow
 
     val uiState: StateFlow<MainUiState> = combine(
         _localState,
         accessManager.state,
         palettesFlow,
         processingFlow,
-        devToolsFlow,
-    ) { local, photoAccess, palettes, (checkpoint, progress), devSettings ->
+        settingsFlow,
+    ) { local, photoAccess, palettes, (checkpoint, progress), settings ->
         val paletteUiList = palettes.map { entity ->
             val hexColors = json.decodeFromString<List<String>>(entity.colors)
             val composeColors = hexColors.map { it.toComposeColor() }
@@ -137,7 +136,7 @@ class MainViewModel @Inject constructor(
         local.copy(
             photoAccess = photoAccess,
             processingState = processingState,
-            useWeightedBands = devSettings.weightedBands,
+            useWeightedBands = settings.weightedBands,
             currentPalette = current,
             history = paletteUiList.drop(1),
             delightMessage = delight,
@@ -380,7 +379,7 @@ class MainViewModel @Inject constructor(
             if (paletteRepository.getAllPalettes(TimePeriod.SEASON).first().isNotEmpty()) return@withContext
             val oldestMonth = paletteRepository.getAllPalettes(TimePeriod.MONTH).first()
                 .minOfOrNull { it.startDate } ?: return@withContext
-            val depth = devToolsSettingsProvider.getCurrent().paletteDepth
+            val depth = settingsStore.getCurrent().paletteDepth
             val zone = java.time.ZoneId.systemDefault()
             val last = DateUtils.startOfSeason(LocalDate.now())
             var start = DateUtils.startOfSeason(LocalDate.ofEpochDay(oldestMonth))

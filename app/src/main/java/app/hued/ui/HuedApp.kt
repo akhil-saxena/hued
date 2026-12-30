@@ -1,5 +1,7 @@
 package app.hued.ui
 
+import app.hued.ui.theme.HuedSpacing
+import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,7 +119,7 @@ private fun SplashScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = HuedSpacing.screen),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -125,7 +127,7 @@ private fun SplashScreen() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(72.dp)
-                    .clip(RoundedCornerShape(6.dp)),
+                    .clip(RoundedCornerShape(HuedRadius.medium)),
             ) {
                 splashPalette.forEach { color ->
                     Box(
@@ -154,12 +156,12 @@ private fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "hued",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleSmall,
                 color = LocalHuedTextMuted.current,
             )
             Text(
-                text = "v${app.hued.BuildConfig.VERSION_NAME}",
+                text = stringResource(R.string.version_short, app.hued.BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalHuedTextFaint.current,
             )

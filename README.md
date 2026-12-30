@@ -26,13 +26,16 @@ All processing happens on-device. Your photos never leave your phone.
 - Material 3 (heavily customized — the palette IS the theme)
 - Room (local palette cache)
 - Hilt (dependency injection)
-- WorkManager (weekly processing + notifications)
+- WorkManager (new-photo watch + weekly notification)
 - Android Palette API (on-device color extraction)
 - Glance (home screen widget)
 
 ## Design
 
-- **Font:** Outfit (Light, Regular, Bold)
+The design language — type scale, colour roles and contrast rules, spacing, components, motion
+and voice — is written down in [DESIGN.md](DESIGN.md).
+
+- **Font:** Outfit (Light for display sizes, Regular for everything read)
 - **Canvas:** Neutral off-white `#F8F7F5`, dynamically tinted by palette
 - **Philosophy:** design-first app, not an app with design. The palette strip is the interface.
 
