@@ -48,6 +48,7 @@ import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorNamer
 import app.hued.ui.components.PaletteStrip
 import app.hued.ui.main.PaletteMath
+import app.hued.ui.main.recapYears
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.ScreenHeader
 import app.hued.ui.theme.LocalHuedTextFaint
@@ -94,7 +95,7 @@ private data class InsightsData(
     val weeklyColors: List<Color?>,
     val barcodeStart: LocalDate,
     val barcodeEnd: LocalDate,
-    // The newest year with a palette, whose recap can be opened.
+    // The newest year with enough in it to look back on.
     val recapYear: Int?,
 )
 
@@ -162,7 +163,6 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
                 month to monthColors[month.toEpochDay()]
             }
 
-            val yearPalette = repository.getLatestPalette(TimePeriod.YEAR).first()
             InsightsData(
                 favoriteColor = favoriteHex?.toComposeColor(),
                 favoriteColorName = favoriteHex?.let { colorNamer.getName(it) },
@@ -177,7 +177,7 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
                 weeklyColors = weeklyColors,
                 barcodeStart = barcodeStart,
                 barcodeEnd = thisWeek,
-                recapYear = yearPalette?.let { LocalDate.ofEpochDay(it.startDate).year },
+                recapYear = recapYears(weeks.map { it.startDate }).maxOrNull(),
             )
         }
         loaded = true

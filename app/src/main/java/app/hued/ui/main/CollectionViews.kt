@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hued.R
+import app.hued.ui.components.LineWithActions
 import app.hued.ui.components.MenuAction
 import app.hued.ui.components.MoreMenu
 import app.hued.ui.components.Gap
@@ -96,23 +96,26 @@ internal fun CollectionHero(
         modifier = Modifier.semantics { heading() },
     )
     Gap(4.dp)
-    Text(
-        text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
-        style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
-        color = LocalHuedTextMuted.current,
-    )
-    Gap(4.dp)
-    // The same actions a period has: share, and the rest behind the dots.
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (palette != null) {
-            PillButton(
-                text = stringResource(R.string.share),
-                onClick = onShare,
-                color = MaterialTheme.colorScheme.onBackground,
+    LineWithActions(
+        words = {
+            Text(
+                text = palette?.poeticDescription ?: stringResource(R.string.collection_no_photos),
+                style = MaterialTheme.typography.bodySmall.copy(fontStyle = if (palette != null) FontStyle.Italic else FontStyle.Normal),
+                color = LocalHuedTextMuted.current,
             )
-        }
-        MoreMenu(listOf(MenuAction(stringResource(R.string.delete)) { confirmDelete = true }))
-    }
+        },
+        // The same actions a period has: share, and the rest behind the dots.
+        actions = {
+            if (palette != null) {
+                PillButton(
+                    text = stringResource(R.string.share),
+                    onClick = onShare,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            MoreMenu(listOf(MenuAction(stringResource(R.string.delete)) { confirmDelete = true }))
+        },
+    )
     Gap(24.dp)
 }
 

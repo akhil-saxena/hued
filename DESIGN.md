@@ -125,6 +125,7 @@ Tokens live in `ui/theme/Spacing.kt`.
   home has it. No second splash, no tagline, no version.
 - **A period's actions** (`PeriodActions`): share, as a pill, and three dots (`MoreMenu`) that hold
   the rest. One action in sight per thing shown; what is wanted now and then waits behind the dots.
+  They sit at the right of the palette's line (`LineWithActions`), and under it from 1.5× text.
 - **Earlier rows** are dates and colours only. The line, the count and the actions are there once a
   row is opened.
 - **Pill button** (`PillButton`): outline by default; one filled pill per screen for the primary
@@ -138,8 +139,6 @@ Tokens live in `ui/theme/Spacing.kt`.
   - `ChoiceRow`: the current value on the right; opens a short menu in place. A choice between
     a few options never takes a screen, a dialog, or a block of buttons.
   - `CheckRow`: in or out. Out is struck through, not faded.
-- **Nudge card** (`NudgeCard`): an outlined invitation with two answers. One at a time, asked once, and
-  only when it would be worth saying yes to: the year recap waits for eight weeks of that year.
 - **Progress** (`ProcessingStatus`): one line and a 2dp bar. The first read is the exception: it
   takes the screen, as a palette strip that fills in.
 - **Settings** is a short list of subjects, each row showing where it stands, with a small screen
@@ -178,6 +177,9 @@ Before anything is added to a screen, and whenever one is looked at again:
 
 - One thing to do in plain sight; the rest one tap further in.
 - Say a thing once. If the label, the colour or another screen already says it, leave it out.
+- Home is palettes. It does not invite, ask or remind: notifications are in settings, and a year's
+  recap is in that year's menu and in insights. The one thing it says is that photos can't be seen.
+- The year so far is on the year tab, not on every tab.
 - A list is for finding; the detail belongs to what is opened.
 
 ## Voice
@@ -211,7 +213,6 @@ In detail:
 - **Buttons.**
   - A dialog's pair is the action's own verb and "cancel": open / cancel, delete / cancel,
     save / cancel, redo / cancel.
-  - An invitation on the home screen is a verb and "not now": show me / not now, yes / not now.
   - Leaving a screen: "done" where things were being set, "close" where things were being
     looked at, "back" from a screen one level down, "cancel" from a form.
 - **Names for things**, always these:

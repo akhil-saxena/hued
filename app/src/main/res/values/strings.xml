@@ -39,7 +39,6 @@
     <string name="onboarding_point_rhythm">A new palette every week.</string>
     <string name="open_app_settings">open app settings</string>
     <string name="permission_denied_message">hued can\u2019t see your photos yet.</string>
-    <string name="partial_access_note">from the photos you selected</string>
 
     <!-- Empty states -->
     <string name="no_photos_message">Nothing here yet. Take a few photos.</string>
@@ -112,14 +111,7 @@
     <string name="color_sheet_empty">These photos have moved or gone.</string>
 
     <!-- Home cards -->
-    <string name="notify_card_title">a note on Mondays?</string>
-    <string name="notify_card_body">One note when last week\u2019s colors are ready.</string>
     <string name="access_lost">hued can\u2019t see new photos.</string>
-    <string name="notify_card_yes">yes</string>
-    <string name="not_now">not now</string>
-    <string name="recap_card_title">your %d in color</string>
-    <string name="recap_card_body">A stripe for every week.</string>
-    <string name="recap_card_open">show me</string>
 
     <!-- Year recap -->
     <string name="recap_open">see your %d</string>

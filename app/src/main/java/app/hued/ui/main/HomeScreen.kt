@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -84,7 +86,6 @@ import app.hued.R
 import app.hued.data.model.PhotoAccess
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
-import app.hued.ui.components.NudgeCard
 import app.hued.ui.components.PillButton
 import app.hued.ui.components.Gap
 import app.hued.ui.components.ProcessingStatus
@@ -109,7 +110,6 @@ internal fun HomeContent(
     onShareCollection: (PeriodPaletteUi) -> Unit,
     onDeleteCollection: (Long) -> Unit,
     onOpenRecap: (year: Int) -> Unit,
-    onAcceptNotifications: () -> Unit,
 ) {
     // The palette being named, while the dialog for it is up.
     var naming by remember { mutableStateOf<Pair<TimePeriod, PeriodPaletteUi>?>(null) }
@@ -308,19 +308,19 @@ internal fun HomeContent(
                         // The palettes stay when access is taken away, but nothing new can join them.
                         if (state.photoAccess == PhotoAccess.NONE && state.currentPalette != null) {
                             item(key = "accessLost") {
-                                FlowRow(modifier = Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stringResource(R.string.access_lost),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = LocalHuedTextMuted.current,
-                                        modifier = Modifier.padding(end = 12.dp),
-                                    )
-                                    PillButton(
-                                        text = stringResource(R.string.photo_access),
-                                        onClick = onOpenPhotoAccess,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                    )
-                                }
+                                Text(
+                                    text = stringResource(R.string.access_lost) + " \u203A",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LocalHuedTextMuted.current,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(
+                                            onClickLabel = stringResource(R.string.photo_access),
+                                            onClick = onOpenPhotoAccess,
+                                        )
+                                        .heightIn(min = 48.dp)
+                                        .wrapContentHeight(),
+                                )
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                         }
@@ -357,6 +357,11 @@ internal fun HomeContent(
                     } else {
                         val page = state.pages[period]
                         val current = page?.current
+                        // A year with enough in it can be looked back on, from its own menu.
+                        val recapOf = { palette: PeriodPaletteUi ->
+                            val year = LocalDate.ofEpochDay(palette.startEpochDay).year
+                            if (period == TimePeriod.YEAR && year in state.recapYears) RecapLink(year) { onOpenRecap(year) } else null
+                        }
 
                         if (current != null) {
                             item(key = "hero") {
@@ -370,47 +375,15 @@ internal fun HomeContent(
                                     onName = { naming = period to current },
                                     // A year is too wide a net to be worth saving as a collection.
                                     onCollect = if (period == TimePeriod.YEAR) null else ({ collect(current) }),
+                                    onRecap = recapOf(current),
                                 )
-                            }
-
-                            // Around the turn of the year: the recap of the year that is ending.
-                            val recapYear = state.recapYear
-                            if (recapYear != null) {
-                                item(key = "recap") {
-                                    NudgeCard(
-                                        title = stringResource(R.string.recap_card_title, recapYear),
-                                        body = stringResource(R.string.recap_card_body),
-                                        acceptLabel = stringResource(R.string.recap_card_open),
-                                        onAccept = { onOpenRecap(recapYear) },
-                                        declineLabel = stringResource(R.string.not_now),
-                                        onDecline = { onEvent(MainEvent.DismissRecapCard) },
-                                    )
-                                    Gap(28.dp)
-                                }
-                            }
-
-                            // Asked once, here, with a reason — not by a system dialog out of nowhere.
-                            // One invitation at a time: this one waits until the recap card is gone.
-                            if (state.showNotificationNudge && recapYear == null) {
-                                item(key = "notify") {
-                                    NudgeCard(
-                                        title = stringResource(R.string.notify_card_title),
-                                        body = stringResource(R.string.notify_card_body),
-                                        acceptLabel = stringResource(R.string.notify_card_yes),
-                                        onAccept = onAcceptNotifications,
-                                        declineLabel = stringResource(R.string.not_now),
-                                        onDecline = { onEvent(MainEvent.NotificationNudgeAnswered(accepted = false)) },
-                                    )
-                                    Gap(28.dp)
-                                }
                             }
                         } else if (page != null) {
                             item(key = "empty") { EmptyHero(state, onOpenPhotoAccess) }
                         }
 
-                        // The year so far, a stripe a week. It gives the screen a second thing to look at
-                        // and leads on to the insights.
-                        if (state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
+                        // The year so far, a stripe a week, on the year's own page. It leads on to the insights.
+                        if (period == TimePeriod.YEAR && state.yearStripes.count { it != null } >= MIN_WEEKS_FOR_YEAR_BAND) {
                             item(key = "yearBand") { YearBand(state.yearStripes, onOpenInsights) }
                         }
 
@@ -442,6 +415,7 @@ internal fun HomeContent(
                                     onShare = { onEvent(MainEvent.SharePalette(palette.id)) },
                                     onName = { naming = period to palette },
                                     onCollect = if (period == TimePeriod.YEAR) null else ({ collect(palette) }),
+                                    onRecap = recapOf(palette),
                                 )
                             }
                         }

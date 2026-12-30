@@ -34,8 +34,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hued.R
-import app.hued.data.model.PhotoAccess
 import app.hued.data.model.TimePeriod
+import app.hued.ui.components.LineWithActions
 import app.hued.ui.components.MenuAction
 import app.hued.ui.components.MoreMenu
 import app.hued.ui.components.Gap
@@ -57,6 +57,7 @@ internal fun Hero(
     onShare: () -> Unit,
     onName: () -> Unit,
     onCollect: (() -> Unit)?,
+    onRecap: RecapLink?,
 ) {
     // Only claim "this week/month/year" when the hero palette actually covers the live period.
     // Otherwise the newest data is older, so say "most recent" instead.
@@ -130,8 +131,8 @@ internal fun Hero(
         )
     }
     Gap(4.dp)
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.weight(1f)) {
+    LineWithActions(
+        words = {
             Text(
                 text = palette.poeticDescription,
                 style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
@@ -141,7 +142,6 @@ internal fun Hero(
             val note = when {
                 delightMessage != null -> delightMessage
                 palette.photoCount in 1..4 -> stringResource(R.string.few_photos_note)
-                state.photoAccess == PhotoAccess.SELECTED -> stringResource(R.string.partial_access_note)
                 else -> null
             }
             if (note != null) {
@@ -152,18 +152,23 @@ internal fun Hero(
                     color = LocalHuedTextFaint.current,
                 )
             }
-        }
-    }
-    Gap(4.dp)
-    PeriodActions(
-        named = palette.name != null,
-        color = MaterialTheme.colorScheme.onBackground,
-        onShare = onShare,
-        onName = onName,
-        onCollect = onCollect,
+        },
+        actions = {
+            PeriodActions(
+                named = palette.name != null,
+                color = MaterialTheme.colorScheme.onBackground,
+                onShare = onShare,
+                onName = onName,
+                onCollect = onCollect,
+                onRecap = onRecap,
+            )
+        },
     )
     Gap(24.dp)
 }
+
+/** The recap of a year, and how to open it. */
+internal class RecapLink(val year: Int, val open: () -> Unit)
 
 /**
  * What can be done with a period: share it, and the rest behind the dots. [onCollect] keeps its
@@ -176,6 +181,7 @@ private fun PeriodActions(
     onShare: () -> Unit,
     onName: () -> Unit,
     onCollect: (() -> Unit)?,
+    onRecap: RecapLink?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PillButton(text = stringResource(R.string.share), onClick = onShare, color = color)
@@ -183,6 +189,7 @@ private fun PeriodActions(
             listOfNotNull(
                 MenuAction(stringResource(if (named) R.string.rename else R.string.name), onName),
                 onCollect?.let { MenuAction(stringResource(R.string.save_as_collection), it) },
+                onRecap?.let { MenuAction(stringResource(R.string.recap_open, it.year), it.open) },
             ),
         )
     }
@@ -284,6 +291,7 @@ internal fun HistoryRow(
     onShare: () -> Unit,
     onName: () -> Unit,
     onCollect: (() -> Unit)?,
+    onRecap: RecapLink?,
 ) {
     val stripHeight by animateDpAsState(if (isExpanded) 168.dp else 32.dp, tween(280), label = "strip")
 
@@ -341,21 +349,26 @@ internal fun HistoryRow(
             enter = expandVertically(tween(280)) + fadeIn(tween(280, delayMillis = 80)),
             exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
         ) {
-            // The line, then the row's actions on a line of their own so none is squeezed.
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
-                Text(
-                    text = palette.poeticDescription,
-                    style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                    color = LocalHuedTextMuted.current,
-                )
-                PeriodActions(
-                    named = palette.name != null,
-                    color = LocalHuedTextMuted.current,
-                    onShare = onShare,
-                    onName = onName,
-                    onCollect = onCollect,
-                )
-            }
+            LineWithActions(
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                words = {
+                    Text(
+                        text = palette.poeticDescription,
+                        style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                        color = LocalHuedTextMuted.current,
+                    )
+                },
+                actions = {
+                    PeriodActions(
+                        named = palette.name != null,
+                        color = LocalHuedTextMuted.current,
+                        onShare = onShare,
+                        onName = onName,
+                        onCollect = onCollect,
+                        onRecap = onRecap,
+                    )
+                },
+            )
         }
     }
 }

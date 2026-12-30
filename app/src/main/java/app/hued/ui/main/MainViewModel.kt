@@ -7,7 +7,6 @@ import app.hued.ui.insights.InsightsMath
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -46,9 +45,6 @@ import javax.inject.Inject
 
 private val Context.dataStore by preferencesDataStore(name = "hued_prefs")
 private val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
-private val NOTIFICATION_NUDGE_DONE = booleanPreferencesKey("notification_nudge_done")
-private val RECAP_DISMISSED_YEAR = intPreferencesKey("recap_dismissed_year")
-
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -67,7 +63,6 @@ class MainViewModel @Inject constructor(
     private val photoFinder: ColorPhotoFinder,
     private val settingsStore: SettingsStore,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
-    private val notificationPermissionHelper: app.hued.notification.NotificationPermissionHelper,
     private val colorAggregator: app.hued.processing.ColorAggregator,
 ) : ViewModel() {
 
@@ -164,18 +159,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             val prefs = context.dataStore.data.first()
             val onboarded = prefs[ONBOARDING_COMPLETE] ?: false
-            val recapYear = recapYearOnOffer(LocalDate.now())
-                ?.takeIf { year -> prefs[RECAP_DISMISSED_YEAR] != year }
-                ?.takeIf { year ->
-                    enoughForRecap(year, paletteRepository.getAllPalettes(TimePeriod.WEEK).first().map { it.startDate })
-                }
             _localState.update {
                 it.copy(
                     hasCompletedOnboarding = onboarded,
                     isInitialized = true,
-                    showNotificationNudge = prefs[NOTIFICATION_NUDGE_DONE] != true &&
-                        notificationPermissionHelper.shouldRequestPermission(),
-                    recapYear = recapYear,
                 )
             }
 
@@ -284,16 +271,6 @@ class MainViewModel @Inject constructor(
             }
             is MainEvent.OpenColor -> openColor(event.paletteId, event.colorIndex)
             is MainEvent.CloseColor -> _localState.update { it.copy(colorSheet = null) }
-            is MainEvent.NotificationNudgeAnswered -> {
-                // Asked once. Whatever the answer, the card does not come back.
-                _localState.update { it.copy(showNotificationNudge = false) }
-                viewModelScope.launch { context.dataStore.edit { it[NOTIFICATION_NUDGE_DONE] = true } }
-            }
-            is MainEvent.DismissRecapCard -> {
-                val year = _localState.value.recapYear ?: return
-                _localState.update { it.copy(recapYear = null) }
-                viewModelScope.launch { context.dataStore.edit { it[RECAP_DISMISSED_YEAR] = year } }
-            }
         }
     }
 
@@ -419,7 +396,7 @@ class MainViewModel @Inject constructor(
             yearAgoPalette(TimePeriod.MONTH, DateUtils.startOfMonth(today).minusYears(1))?.let { put(TimePeriod.MONTH, it) }
         }
 
-        _localState.update { it.copy(yearAgo = yearAgo, yearStripes = yearStripes) }
+        _localState.update { it.copy(yearAgo = yearAgo, yearStripes = yearStripes, recapYears = recapYears(weeks.map { w -> w.startDate })) }
     }
 
     private suspend fun yearAgoPalette(period: TimePeriod, start: LocalDate): PeriodPaletteUi? {

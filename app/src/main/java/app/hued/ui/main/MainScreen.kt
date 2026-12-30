@@ -7,11 +7,7 @@ import app.hued.ui.collections.CollectionsViewModel
 import app.hued.ui.share.ShareOverlay
 import androidx.compose.runtime.LaunchedEffect
 import app.hued.ui.collections.NewCollectionScreen
-import android.Manifest
-import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -125,12 +121,6 @@ fun MainScreen(
         open(Screen.RECAP)
     }
 
-    // The Monday notification is offered by a card on the home screen; only a "yes" there
-    // brings up the system's own permission dialog.
-    val notificationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { /* either answer is fine — the notification is optional */ }
-
     // Once: turning the phone must not reopen a recap that has been closed.
     var recapNoteHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openRecapYear) {
@@ -185,12 +175,6 @@ fun MainScreen(
                 onShareCollection = { sharingCollection = it },
                 onDeleteCollection = collectionsViewModel::delete,
                 onOpenRecap = openRecap,
-                onAcceptNotifications = {
-                    viewModel.onEvent(MainEvent.NotificationNudgeAnswered(accepted = true))
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                },
             )
             Screen.BROWSE -> BrowseScreen(
                 onClose = {

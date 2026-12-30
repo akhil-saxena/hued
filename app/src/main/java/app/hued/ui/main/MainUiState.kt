@@ -77,10 +77,8 @@ data class MainUiState(
     val yearStripes: List<Color?> = emptyList(),
     // The colour sheet: one colour of one palette, and the photos it came from. Null = closed.
     val colorSheet: ColorSheetUi? = null,
-    // Offer the Monday notification, once, after the first palette exists.
-    val showNotificationNudge: Boolean = false,
-    // The year whose recap is on offer on the home screen (around the turn of the year). Null = none.
-    val recapYear: Int? = null,
+    // The years with enough in them to look back on.
+    val recapYears: Set<Int> = emptySet(),
 ) {
     /** The newest palette of the period on show. */
     val currentPalette: PeriodPaletteUi? get() = pages[activePeriod]?.current
@@ -130,8 +128,6 @@ sealed interface MainEvent {
     data class NamePeriod(val paletteId: Long, val name: String?) : MainEvent
     data class OpenColor(val paletteId: Long, val colorIndex: Int) : MainEvent
     data object CloseColor : MainEvent
-    data class NotificationNudgeAnswered(val accepted: Boolean) : MainEvent
-    data object DismissRecapCard : MainEvent
 }
 
 /**

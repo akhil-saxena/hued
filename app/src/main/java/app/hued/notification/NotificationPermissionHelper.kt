@@ -24,8 +24,4 @@ class NotificationPermissionHelper @Inject constructor(
             true // pre-33, notifications always allowed
         }
     }
-
-    fun shouldRequestPermission(): Boolean {
-        return Build.VERSION.SDK_INT >= 33 && !hasNotificationPermission()
-    }
 }
