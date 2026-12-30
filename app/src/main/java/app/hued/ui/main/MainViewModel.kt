@@ -4,16 +4,12 @@ import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PeriodKey
 import app.hued.ui.insights.InsightsMath
 import android.content.Context
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.hued.R
 import app.hued.data.SettingsStore
 import app.hued.data.model.ProcessingState
 import app.hued.data.model.TimePeriod
@@ -52,8 +48,6 @@ private val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
 private val NOTIFICATION_NUDGE_DONE = booleanPreferencesKey("notification_nudge_done")
 private val RECAP_DISMISSED_YEAR = intPreferencesKey("recap_dismissed_year")
 
-// How many matching photos the colour sheet shows at most.
-private const val COLOR_SHEET_LIMIT = 60
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -67,6 +61,9 @@ class MainViewModel @Inject constructor(
     private val photoWatch: app.hued.processing.PhotoWatch,
     private val surfaces: app.hued.processing.PaletteSurfaces,
     private val colorNamer: ColorNamer,
+    private val mapper: PaletteUiMapper,
+    private val delights: DelightDetector,
+    private val photoFinder: ColorPhotoFinder,
     private val settingsStore: SettingsStore,
     private val notificationScheduler: app.hued.notification.NotificationScheduler,
     private val notificationPermissionHelper: app.hued.notification.NotificationPermissionHelper,
@@ -103,39 +100,9 @@ class MainViewModel @Inject constructor(
         processingFlow,
         settingsFlow,
     ) { local, (photoAccess, grantedFolderCount), (palettes, periodNames), (checkpoint, progress), settings ->
+        val today = LocalDate.now()
         val paletteUiList = palettes.map { entity ->
-            val hexColors = json.decodeFromString<List<String>>(entity.colors)
-            val composeColors = hexColors.map { it.toComposeColor() }
-            val names = hexColors.map { colorNamer.getName(it) }
-            val date = LocalDate.ofEpochDay(entity.startDate)
-            val today = LocalDate.now()
-            val label = DateUtils.formatPeriod(local.activePeriod, date)
-            val isCurrentPeriod = entity.startDate == DateUtils.startOf(local.activePeriod, today).toEpochDay()
-            val weights = entity.colorWeights?.let {
-                try {
-                    json.decodeFromString<List<Float>>(it)
-                } catch (e: Exception) {
-                    android.util.Log.w("MainViewModel", "Failed to decode colorWeights for palette ${entity.id}", e)
-                    emptyList()
-                }
-            } ?: emptyList()
-
-            PeriodPaletteUi(
-                id = entity.id,
-                periodLabel = label,
-                name = periodNames[PeriodKey(local.activePeriod, entity.startDate)],
-                colors = composeColors,
-                colorNames = names,
-                hexCodes = hexColors.map { it.uppercase() },
-                colorWeights = weights,
-                poeticDescription = entity.poeticDescription,
-                photoCount = entity.photoCount,
-                dominantColorName = colorNamer.getName(entity.dominantColor),
-                favoriteColor = colorNamer.getName(entity.dominantColor),
-                isCurrentPeriod = isCurrentPeriod,
-                startEpochDay = entity.startDate,
-                endEpochDay = entity.endDate,
-            )
+            mapper.toUi(entity, local.activePeriod, periodNames[PeriodKey(local.activePeriod, entity.startDate)], today)
         }
 
         val processingState = resolveProcessingState(progress, checkpoint, requested = local.processingState)
@@ -143,7 +110,7 @@ class MainViewModel @Inject constructor(
         val current = paletteUiList.firstOrNull()
         val currentEntity = palettes.firstOrNull()
         val delight = if (current != null && currentEntity != null) {
-            detectDelight(current.colors, LocalDate.ofEpochDay(currentEntity.startDate), local.activePeriod)
+            delights.detect(current.colors, LocalDate.ofEpochDay(currentEntity.startDate), local.activePeriod)
         } else {
             null
         }
@@ -419,33 +386,7 @@ class MainViewModel @Inject constructor(
         val entity = withContext(Dispatchers.IO) {
             paletteRepository.getPaletteByStart(period, start.toEpochDay())
         } ?: return null
-        val hex = try {
-            json.decodeFromString<List<String>>(entity.colors)
-        } catch (e: Exception) {
-            emptyList()
-        }
-        return PeriodPaletteUi(
-            id = entity.id,
-            periodLabel = DateUtils.formatPeriod(period, start),
-            colors = hex.map { it.toComposeColor() },
-            colorNames = hex.map { colorNamer.getName(it) },
-            hexCodes = hex.map { it.uppercase() },
-            poeticDescription = entity.poeticDescription,
-            photoCount = entity.photoCount,
-            dominantColorName = colorNamer.getName(entity.dominantColor),
-            startEpochDay = entity.startDate,
-            endEpochDay = entity.endDate,
-        )
-    }
-
-    /**
-     * The recap is offered from mid-December (for the year ending) through January (for the year
-     * just ended). Outside that window it lives only on the insights screen.
-     */
-    private fun recapYearOnOffer(today: LocalDate): Int? = when {
-        today.monthValue == 12 && today.dayOfMonth >= 15 -> today.year
-        today.monthValue == 1 -> today.year - 1
-        else -> null
+        return mapper.toUi(entity, period, name = null, today = LocalDate.now())
     }
 
     /** Opens the colour sheet for one band, then finds the photos of that period that contain it. */
@@ -469,24 +410,12 @@ class MainViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val uris = withContext(Dispatchers.Default) {
-                val zone = java.time.ZoneId.systemDefault()
-                val start = LocalDate.ofEpochDay(palette.startEpochDay).atStartOfDay(zone).toInstant().toEpochMilli()
-                val end = LocalDate.ofEpochDay(palette.endEpochDay).atStartOfDay(zone).toInstant().toEpochMilli()
-                paletteRepository.getResultsForPeriod(start, end)
-                    .asSequence()
-                    .filter { result ->
-                        val photoColors = try {
-                            json.decodeFromString<List<String>>(result.colors).map { it.toComposeColor() }
-                        } catch (e: Exception) {
-                            emptyList()
-                        }
-                        PaletteMath.containsColor(photoColors, color)
-                    }
-                    .take(COLOR_SHEET_LIMIT)
-                    .map { it.imageUri }
-                    .toList()
-            }
+            val zone = java.time.ZoneId.systemDefault()
+            val uris = photoFinder.photosWith(
+                color = color,
+                startMillis = LocalDate.ofEpochDay(palette.startEpochDay).atStartOfDay(zone).toInstant().toEpochMilli(),
+                endMillis = LocalDate.ofEpochDay(palette.endEpochDay).atStartOfDay(zone).toInstant().toEpochMilli(),
+            )
             // Only fill in the sheet that asked: the user may have closed it or opened another.
             _localState.update { current ->
                 val sheet = current.colorSheet
@@ -497,45 +426,5 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    /** A gentle, optional observation about the current palette. Returns null when nothing stands out. */
-    private fun detectDelight(colors: List<Color>, startDate: LocalDate, period: TimePeriod): String? {
-        if (period == TimePeriod.WEEK && startDate.monthValue == 1 && startDate.dayOfMonth <= 7) {
-            return context.getString(R.string.delight_new_year)
-        }
-        if (colors.size < 3) return null
-        val word = periodWord(period)
-        return try {
-            val hsls = colors.map { c ->
-                FloatArray(3).also { ColorUtils.colorToHSL(c.toArgb(), it) }
-            }
-            val saturated = hsls.filter { it[1] >= 0.15f && it[2] in 0.12f..0.90f }
-            when {
-                saturated.size <= 1 -> context.getString(R.string.delight_neutral, word)
-                saturated.size >= 3 -> {
-                    val hues = saturated.map { it[0] }.sorted()
-                    var maxGap = 360f - (hues.last() - hues.first())
-                    for (i in 1 until hues.size) {
-                        maxGap = maxOf(maxGap, hues[i] - hues[i - 1])
-                    }
-                    val arc = 360f - maxGap // angular span the hues occupy
-                    when {
-                        arc <= 45f -> context.getString(R.string.delight_monochrome, word)
-                        arc >= 300f -> context.getString(R.string.delight_rainbow, word)
-                        else -> null
-                    }
-                }
-                else -> null
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun periodWord(period: TimePeriod): String = when (period) {
-        TimePeriod.WEEK -> context.getString(R.string.period_week)
-        TimePeriod.MONTH -> context.getString(R.string.period_month)
-        TimePeriod.YEAR -> context.getString(R.string.period_year)
     }
 }

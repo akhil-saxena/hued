@@ -9,8 +9,8 @@ import app.hued.data.repository.LibraryRepository
 import app.hued.data.repository.PaletteRepository
 import app.hued.processing.ColorAggregator
 import app.hued.processing.ColorNamer
+import app.hued.ui.main.ColorPhotoFinder
 import app.hued.ui.main.ColorSheetUi
-import app.hued.ui.main.PaletteMath
 import app.hued.ui.main.PeriodPaletteUi
 import app.hued.util.toComposeColor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,8 +45,6 @@ data class CollectionsUiState(
     val colorSheet: ColorSheetUi? = null,
 )
 
-private const val COLOR_SHEET_LIMIT = 60
-
 /**
  * Collections are built from the colours already read out of each photo — no photo is opened
  * again — so making or opening one is quick, and it stays right as photos arrive or go.
@@ -58,6 +56,7 @@ class CollectionsViewModel @Inject constructor(
     private val aggregator: ColorAggregator,
     private val colorNamer: ColorNamer,
     private val settings: SettingsStore,
+    private val photoFinder: ColorPhotoFinder,
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -128,19 +127,8 @@ class CollectionsViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val uris = withContext(Dispatchers.Default) {
-                val (start, end) = CollectionMath.millisRange(collection.query, ZoneId.systemDefault())
-                library.results(start, end, collection.query.folderPath)
-                    .asSequence()
-                    .filter { result ->
-                        val colors = runCatching { json.decodeFromString<List<String>>(result.colors) }
-                            .getOrDefault(emptyList()).map { it.toComposeColor() }
-                        PaletteMath.containsColor(colors, color)
-                    }
-                    .take(COLOR_SHEET_LIMIT)
-                    .map { it.imageUri }
-                    .toList()
-            }
+            val (start, end) = CollectionMath.millisRange(collection.query, ZoneId.systemDefault())
+            val uris = photoFinder.photosWith(color, start, end, collection.query.folderPath)
             _state.update { current ->
                 val sheet = current.colorSheet
                 if (sheet != null && sheet.color == color) current.copy(colorSheet = sheet.copy(photoUris = uris)) else current
