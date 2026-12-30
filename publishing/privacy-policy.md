@@ -64,4 +64,4 @@ Updates to this privacy policy will be reflected in the app and on this page wit
 
 ## Contact
 
-If you have questions about this privacy policy, contact: saxena.akhil42@gmail.com
+If you have questions about this privacy policy, contact: akhilssaxena@gmail.com

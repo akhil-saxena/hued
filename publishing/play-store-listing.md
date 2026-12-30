@@ -56,7 +56,7 @@ color palette, photo gallery, color extraction, visual diary, photography, palet
 Everyone
 
 ## Contact Email
-saxena.akhil42@gmail.com
+akhilssaxena@gmail.com
 
 ## Graphics
 
