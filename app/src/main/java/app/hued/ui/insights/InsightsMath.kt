@@ -16,9 +16,15 @@ data class WeekColors(
 /** Observations drawn from the weekly palettes already stored. Pure, so they can be unit tested. */
 object InsightsMath {
 
-    /** The share of weeks, 0 to 1, whose palette leans warm rather than cool. Null with no weeks. */
+    // Fewer weeks than this say little about a year.
+    private const val MIN_WEEKS_TO_LEAN = 8
+
+    /**
+     * The share of weeks, 0 to 1, whose palette leans warm rather than cool. Null until there are
+     * enough of them to mean something.
+     */
     fun warmShare(weeks: List<WeekColors>): Float? {
-        if (weeks.isEmpty()) return null
+        if (weeks.size < MIN_WEEKS_TO_LEAN) return null
         return weeks.count { PaletteMath.warmth(it.colors) > 0f }.toFloat() / weeks.size
     }
 

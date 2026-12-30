@@ -54,4 +54,12 @@ class PeriodPlannerTest {
         assertEquals(24, all.count { it.type == TimePeriod.MONTH })
         assertTrue(all.count { it.type == TimePeriod.WEEK } >= 52)
     }
+
+    @Test
+    fun `all of last year's weeks are kept, for its recap`() {
+        for (day in listOf(LocalDate.of(2026, 1, 1), today, LocalDate.of(2026, 12, 31))) {
+            val weeks = PeriodPlanner.everything(day).filter { it.type == TimePeriod.WEEK }.map { it.start }
+            assertTrue(weeks.containsAll(app.hued.ui.recap.RecapMath.mondaysOf(2025, day)), "from $day")
+        }
+    }
 }

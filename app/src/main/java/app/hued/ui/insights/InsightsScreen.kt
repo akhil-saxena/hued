@@ -81,7 +81,6 @@ private const val PAST_WEEKS = 52
 private data class InsightsData(
     val favoriteColor: Color?,
     val favoriteColorName: String?,
-    val favoriteColorHex: String?,
     val totalPhotos: Int,
     val currentStreak: Int,
     // The share of the past year's weeks that leaned warm, 0 to 1.
@@ -145,7 +144,6 @@ fun InsightsScreen(onClose: () -> Unit, onOpenRecap: (year: Int) -> Unit = {}) {
             InsightsData(
                 favoriteColor = favoriteHex?.toComposeColor(),
                 favoriteColorName = favoriteHex?.let { colorNamer.getName(it) },
-                favoriteColorHex = favoriteHex?.uppercase(),
                 totalPhotos = repository.getTotalPhotoCount(),
                 currentStreak = InsightsMath.currentStreak(weeks.mapTo(HashSet()) { it.startDate }, thisWeek),
                 warmShare = InsightsMath.warmShare(pastYear),
@@ -218,18 +216,11 @@ private fun MostSeen(data: InsightsData, height: Dp) {
                 .padding(16.dp),
             contentAlignment = Alignment.BottomStart,
         ) {
-            Column {
-                Text(
-                    text = data.favoriteColorName.orEmpty(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = ink,
-                )
-                Text(
-                    text = data.favoriteColorHex.orEmpty(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ink,
-                )
-            }
+            Text(
+                text = data.favoriteColorName.orEmpty(),
+                style = MaterialTheme.typography.headlineMedium,
+                color = ink,
+            )
         }
         Spacer(modifier = Modifier.height(28.dp))
     }
@@ -241,7 +232,8 @@ private fun Observations(data: InsightsData, onOpenRecap: (year: Int) -> Unit) {
     // ── NUMBERS ──
     Row(modifier = Modifier.fillMaxWidth()) {
         Stat(data.totalPhotos, stringResource(R.string.total_photos), Modifier.weight(1f))
-        Stat(data.currentStreak, stringResource(R.string.current_streak), Modifier.weight(1f))
+        // One week is not in a row with anything, and none is not worth pointing out.
+        if (data.currentStreak > 1) Stat(data.currentStreak, stringResource(R.string.current_streak), Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(36.dp))
 

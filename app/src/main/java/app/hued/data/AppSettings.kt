@@ -69,6 +69,10 @@ val SHARE_SHOW_LINE = booleanPreferencesKey("share_show_line")
 val SHARE_SHOW_NAMES = booleanPreferencesKey("share_show_names")
 val SHARE_SHOW_WORDMARK = booleanPreferencesKey("share_show_wordmark")
 val SHARE_NOTE = stringPreferencesKey("share_note")
+// How far back palettes were last built (see PeriodPlanner.everything). Raised when that reaches
+// further, so that palettes made by an earlier version are filled in, once.
+val PALETTES_REACH = intPreferencesKey("palettes_reach")
+private const val CURRENT_PALETTES_REACH = 1
 // The photo library's change counter when it was last looked through.
 val LIBRARY_GENERATION = longPreferencesKey("library_generation")
 // The junk-folder defaults are added once, not every time the list happens to be empty.
@@ -143,10 +147,15 @@ class SettingsStore @Inject constructor(
     }
 
     override suspend fun palettesStale(): Boolean =
-        context.settingsDataStore.data.first()[PALETTES_STALE] ?: false
+        context.settingsDataStore.data.first().let { prefs ->
+            prefs[PALETTES_STALE] ?: false || (prefs[PALETTES_REACH] ?: 0) < CURRENT_PALETTES_REACH
+        }
 
     override suspend fun setPalettesStale(stale: Boolean) {
-        context.settingsDataStore.edit { it[PALETTES_STALE] = stale }
+        context.settingsDataStore.edit {
+            it[PALETTES_STALE] = stale
+            if (!stale) it[PALETTES_REACH] = CURRENT_PALETTES_REACH
+        }
     }
 
     override suspend fun knownVolumes(): Set<String> =

@@ -41,13 +41,17 @@ object PeriodPlanner {
         return spans
     }
 
-    /** Everything the app keeps palettes for: 52 weeks, 24 months and 3 years back. */
+    /**
+     * Everything the app keeps palettes for: the weeks of this year and all of last year, so that
+     * a look back at last year is whole; 24 months; and 3 years.
+     */
     fun everything(today: LocalDate): Set<PeriodSpan> {
         val spans = linkedSetOf<PeriodSpan>()
         spans += currentYear(today)
 
         var week = DateUtils.startOfWeek(today)
-        repeat(52) {
+        val firstWeek = DateUtils.startOfWeek(LocalDate.of(today.year - 1, 1, 1))
+        while (!week.isBefore(firstWeek)) {
             spans += span(TimePeriod.WEEK, week)
             week = week.minusWeeks(1)
         }

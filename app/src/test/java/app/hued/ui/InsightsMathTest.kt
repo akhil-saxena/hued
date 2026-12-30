@@ -22,8 +22,10 @@ class InsightsMathTest {
 
     @Test
     fun `warm share counts the weeks that lean warm`() {
-        val weeks = listOf(week(0, orange), week(1, orange), week(2, orange), week(3, blue))
+        val weeks = List(6) { week(it.toLong(), orange) } + week(6, blue) + week(7, blue)
         assertEquals(0.75f, InsightsMath.warmShare(weeks))
+        // Too few to say which way a year leans.
+        assertNull(InsightsMath.warmShare(weeks.take(7)))
         assertNull(InsightsMath.warmShare(emptyList()))
     }
 
