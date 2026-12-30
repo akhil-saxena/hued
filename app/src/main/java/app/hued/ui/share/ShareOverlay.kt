@@ -1,5 +1,6 @@
 package app.hued.ui.share
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -421,6 +422,7 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
         style = MaterialTheme.typography.labelSmall,
         color = if (on) HuedCanvasDark else HuedTextMutedDark,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(shape)
             .then(
                 if (on) Modifier.background(HuedTextPrimaryDark)

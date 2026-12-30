@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,7 @@ fun TimePeriodSelector(
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp)
                     .selectable(
                         selected = isSelected,
                         role = Role.Tab,

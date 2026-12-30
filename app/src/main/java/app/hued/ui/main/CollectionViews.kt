@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.hued.ui.collections.CollectionMath
 import app.hued.ui.collections.CollectionUi
 import app.hued.ui.components.HuedDialog
@@ -87,8 +89,9 @@ internal fun CollectionHero(
         text = collection.name,
         style = MaterialTheme.typography.displaySmall,
         color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() },
     )
     Spacer(modifier = Modifier.height(4.dp))
     Row(

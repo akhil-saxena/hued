@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import app.hued.ui.theme.LocalHuedTextFaint
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.foundation.background
@@ -61,6 +62,8 @@ fun PillButton(
 
     Box(
         modifier = modifier
+            // The pill looks 36dp tall; what can be touched is never less than 48dp.
+            .minimumInteractiveComponentSize()
             .clip(shape)
             .then(
                 if (filled) Modifier.background(color)

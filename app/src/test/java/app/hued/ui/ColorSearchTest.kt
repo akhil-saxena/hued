@@ -44,8 +44,10 @@ class ColorSearchTest {
 
     @Test
     fun `the picker offers a full grid of distinct colours`() {
-        assertEquals(6, ColorSearch.swatches.size)
-        assertTrue(ColorSearch.swatches.all { it.size == 12 })
+        // Six across: on a 360dp phone each swatch is 52dp wide, a full touch target.
+        assertEquals(12, ColorSearch.swatches.size)
+        assertTrue(ColorSearch.swatches.all { it.size == ColorSearch.SWATCH_COLUMNS })
+        assertTrue((360 - 48) / ColorSearch.SWATCH_COLUMNS >= 48)
         assertEquals(72, ColorSearch.swatches.flatten().toSet().size)
     }
 }

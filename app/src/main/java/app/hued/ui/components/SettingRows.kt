@@ -1,5 +1,7 @@
 package app.hued.ui.components
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.widthIn
 import app.hued.ui.components.HuedSwitch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -51,7 +53,8 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Loc
         text = text,
         style = MaterialTheme.typography.labelMedium,
         color = color,
-        modifier = modifier,
+        // A screen reader can jump from one section to the next.
+        modifier = modifier.semantics { heading() },
     )
 }
 
@@ -142,6 +145,8 @@ fun ValueRow(
             style = MaterialTheme.typography.bodyMedium,
             color = LocalHuedTextMuted.current,
             textAlign = TextAlign.End,
+            // A long value, or a large font, wraps here instead of squeezing the row's name out.
+            modifier = Modifier.widthIn(max = 168.dp),
         )
         Text(
             text = "\u203A",

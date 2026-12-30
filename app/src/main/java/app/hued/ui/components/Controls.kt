@@ -1,5 +1,6 @@
 package app.hued.ui.components
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -98,6 +99,7 @@ private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick:
     val color = if (enabled) ink else LocalHuedTextFaint.current.copy(alpha = 0.4f)
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .size(36.dp)
             .clip(CircleShape)
             .border(0.75.dp, color.copy(alpha = 0.35f), CircleShape)

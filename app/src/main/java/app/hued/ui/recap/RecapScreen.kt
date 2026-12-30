@@ -1,5 +1,8 @@
 package app.hued.ui.recap
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import app.hued.ui.components.SectionHeading
 import app.hued.ui.theme.HuedSpacing
@@ -223,9 +226,10 @@ fun RecapScreen(year: Int, onClose: () -> Unit) {
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onClose)
+                    .clickable(role = Role.Button, onClick = onClose)
                     .semantics { contentDescription = closeLabel }
-                    .padding(horizontal = 12.dp),
+                    .size(48.dp)
+                    .wrapContentSize(),
             )
         }
 

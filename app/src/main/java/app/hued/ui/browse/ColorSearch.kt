@@ -32,11 +32,16 @@ object ColorSearch {
     private val TONES = listOf(0.86f, 0.72f, 0.58f, 0.44f, 0.30f)
     private const val HUES = 12
 
+    /** How many swatches sit side by side: few enough that each is a comfortable target. */
+    const val SWATCH_COLUMNS = 6
+
     /**
-     * The colours offered to pick from: a row per tone, light to dark, a column per hue, and a
-     * last row of greys. Flat swatches, no blends — the same hard edges as a palette strip.
+     * The colours offered to pick from, in rows of [SWATCH_COLUMNS]: each tone, light to dark,
+     * takes two rows (warm hues, then cool), and the greys take the last two. Flat swatches, no
+     * blends — the same hard edges as a palette strip.
      */
-    val swatches: List<List<Color>> = TONES.map { tone ->
-        List(HUES) { hue -> Color.hsl(hue * 360f / HUES, 0.62f, tone) }
-    } + listOf(List(HUES) { step -> Color.hsl(0f, 0f, 0.92f - step * 0.07f) })
+    val swatches: List<List<Color>> = (
+        TONES.flatMap { tone -> List(HUES) { hue -> Color.hsl(hue * 360f / HUES, 0.62f, tone) } } +
+            List(HUES) { step -> Color.hsl(0f, 0f, 0.92f - step * 0.07f) }
+        ).chunked(SWATCH_COLUMNS)
 }

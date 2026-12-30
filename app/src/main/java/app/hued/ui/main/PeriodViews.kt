@@ -1,5 +1,7 @@
 package app.hued.ui.main
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.hued.ui.theme.HuedRadius
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -125,9 +127,9 @@ internal fun Hero(
             text = palette.title,
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         QuietAction(stringResource(if (palette.name == null) R.string.name else R.string.rename), onName)
     }

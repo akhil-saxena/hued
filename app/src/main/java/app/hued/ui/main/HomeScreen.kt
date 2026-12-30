@@ -1,5 +1,6 @@
 package app.hued.ui.main
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -396,7 +397,9 @@ internal fun QuietAction(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(HuedRadius.pill))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .heightIn(min = 48.dp)
+            .wrapContentHeight()
+            .padding(horizontal = 12.dp),
     )
 }
 

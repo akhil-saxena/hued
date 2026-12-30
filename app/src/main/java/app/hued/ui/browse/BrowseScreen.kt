@@ -1,5 +1,10 @@
 package app.hued.ui.browse
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -167,6 +172,7 @@ fun BrowseScreen(
 
     if (picking) {
         ColorPicker(
+            nameOf = { color -> colorNamer.getName(color.toHexString()).lowercase() },
             onPick = { color ->
                 pickedHex = color.toHexString()
                 picking = false
@@ -293,7 +299,7 @@ fun BrowseScreen(
 /** A sheet of flat swatches, a row per tone and a column per hue. Tapping one picks it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ColorPicker(onPick: (Color) -> Unit, onDismiss: () -> Unit) {
+private fun ColorPicker(nameOf: (Color) -> String, onPick: (Color) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -301,7 +307,11 @@ private fun ColorPicker(onPick: (Color) -> Unit, onDismiss: () -> Unit) {
         shape = RoundedCornerShape(topStart = HuedRadius.large, topEnd = HuedRadius.large),
         dragHandle = null,
     ) {
-        Column(modifier = Modifier.padding(HuedSpacing.screen)) {
+        Column(
+            modifier = Modifier
+                .padding(HuedSpacing.screen)
+                .verticalScroll(rememberScrollState()),
+        ) {
             SectionHeading(stringResource(R.string.pick_color))
             val pickLabel = stringResource(R.string.pick_color)
             Column(
@@ -310,12 +320,15 @@ private fun ColorPicker(onPick: (Color) -> Unit, onDismiss: () -> Unit) {
                 ColorSearch.swatches.forEach { row ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         row.forEach { color ->
+                            // Each swatch says its colour's name, so the grid can be picked from by ear.
+                            val name = nameOf(color)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                                     .background(color)
-                                    .clickable(onClickLabel = pickLabel) { onPick(color) },
+                                    .clickable(onClickLabel = pickLabel, role = Role.Button) { onPick(color) }
+                                    .semantics { contentDescription = name },
                             )
                         }
                     }
@@ -326,21 +339,21 @@ private fun ColorPicker(onPick: (Color) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HueChips(selected: HueFamily?, onSelect: (HueFamily) -> Unit) {
     val ink = MaterialTheme.colorScheme.onBackground
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
+    // Nine dots, each in a 48dp target. They wrap onto a second line on a narrow screen rather
+    // than shrink below what a finger can hit.
+    FlowRow(modifier = Modifier.fillMaxWidth()) {
         HueFamily.entries.forEach { hue ->
             val isSelected = hue == selected
             val description = stringResource(R.string.cd_filter_by_hue, stringResource(hue.labelRes))
-            // A 28dp dot inside a ring that appears when chosen; the row spreads nine of them
-            // across the width so each keeps a comfortable gap for the finger.
+            // A dot inside a ring that appears when chosen.
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(48.dp)
+                    .padding(8.dp)
                     .clip(CircleShape)
                     .border(1.5.dp, if (isSelected) ink else Color.Transparent, CircleShape)
                     .clickable(
@@ -399,14 +412,17 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
                 },
             )
             if (query.isNotEmpty()) {
+                val clearLabel = stringResource(R.string.clear)
                 Text(
                     text = "\u00D7",
                     style = MaterialTheme.typography.titleMedium,
                     color = LocalHuedTextMuted.current,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable(onClickLabel = stringResource(R.string.close)) { onQueryChange("") }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .clickable(onClickLabel = stringResource(R.string.clear), role = Role.Button) { onQueryChange("") }
+                        .semantics { contentDescription = clearLabel }
+                        .size(48.dp)
+                        .wrapContentSize(),
                 )
             }
         }

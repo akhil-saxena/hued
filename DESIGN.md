@@ -88,7 +88,15 @@ Tokens live in `ui/theme/Spacing.kt`.
 
 - Screen margin **24dp**. Content is held to a readable column on tablets and unfolded phones.
 - Between groups **28dp**; between a section label and its content **10dp**.
-- Rows are at least **48dp** tall with 12dp above and below their content; so is anything tappable.
+- Rows are at least **48dp** tall with 12dp above and below their content.
+- **Anything that can be tapped is at least 48dp in both directions**, whatever it looks like: a
+  pill is drawn 36dp tall inside a 48dp target. If that many targets do not fit in a row, the row
+  wraps or scrolls; the targets do not shrink.
+- Every screen has to work at 200% font size: text wraps or the row scrolls, nothing is clipped,
+  and no container that holds text has a fixed height.
+- For a screen reader: section labels and titles are headings; a control says what it is (button,
+  tab, switch) and its state; a picture that means something has a short lowercase description,
+  and one that does not has none.
 - Corners: **4dp** small strips and thumbnails, **6dp** hero strips, colour blocks and cards,
   **16dp** sheets, dialogs and whole-image previews, **full pill** for every control.
 - No shadows and no filled cards. Things are separated by space, then by a hairline.
